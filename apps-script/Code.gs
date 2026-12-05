@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v11.0';
+var VERSION = 'v11.1';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -20,6 +20,12 @@ var YEAR = '1448-1449';
 var PERIODS = { S1P1: { semester: 'الفصل الدراسي الأول', label: 'الفترة الأولى', issue: '2026-11-19' }, S1P2: { semester: 'الفصل الدراسي الأول', label: 'الفترة الثانية', issue: '2027-01-07' },
                 S2P1: { semester: 'الفصل الدراسي الثاني', label: 'الفترة الأولى', issue: '' }, S2P2: { semester: 'الفصل الدراسي الثاني', label: 'الفترة الثانية', issue: '' } };
 var DEFAULT_PERIOD = 'S1P1';
+// أسماء الموقِّعين في أسفل التقرير. تُقرأ من ورقة Config (المفتاح = اسم الدور كما هنا، والقيمة = الاسم)، وهذه القيم افتراضية إن غاب المفتاح.
+// الخانة الفارغة تظهر خط توقيع بلا اسم. مدير المدرسة واحد لكل الأقسام.
+var SIGN_KEYS = ['الأهلي - الابتدائي - الموجه', 'الأهلي - الابتدائي - الوكيل', 'الأهلي - المتوسط - الموجه', 'الأهلي - المتوسط - الوكيل',
+                 'الأهلي - الثانوي - الموجه', 'الأهلي - الثانوي - الوكيل', 'الدبلوما - الموجه', 'الدبلوما - الوكيل',
+                 'التربية الخاصة - الموجه', 'التربية الخاصة - الوكيل', 'مدير المدرسة', 'مدير المدرسة (EN)'];
+var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد حيدر', 'مدير المدرسة (EN)': 'Mr. Walid Haidar' };
 var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
 var STAGES = ['primary', 'middle', 'secondary'];
 var CATS = ['strength', 'improve', 'recommend'];
@@ -101,6 +107,14 @@ function issueDate_(c) {
   } catch (e) {}
   return d;
 }
+function signatures_() {
+  var cached = cget_('cfg_sign');
+  if (cached) return cached;
+  var out = {}; SIGN_KEYS.forEach(function (k) { out[k] = SIGN_DEFAULTS[k] || ''; });
+  try { table_('Config').forEach(function (r) { var k = trim_(r.key); if (SIGN_KEYS.indexOf(k) >= 0) out[k] = trim_(r.value); }); } catch (e) {}
+  cput_('cfg_sign', out, 60);
+  return out;
+}
 function periodInfo_() { var c = period_(); return { code: c, semester: PERIODS[c].semester, label: PERIODS[c].label, date: issueDate_(c) }; }
 function repOf_(r, P) { return r.year === YEAR && (trim_(r.period) || DEFAULT_PERIOD) === P; }
 
@@ -163,7 +177,7 @@ function tableC_(name, ttl) {
   v = table_(name); cput_(k, v, ttl); return v;
 }
 function bust_(name) { cdel_('tbl_' + name); }
-function bustAll_() { ['Staff', 'Students', 'Library', 'Reports'].forEach(bust_); CacheService.getScriptCache().remove('cfg_period'); }
+function bustAll_() { ['Staff', 'Students', 'Library', 'Reports'].forEach(bust_); CacheService.getScriptCache().remove('cfg_period'); cdel_('cfg_sign'); }
 /** شغّلها من المحرر بعد تعديل الأوراق يدوياً لتظهر التغييرات فوراً. */
 function refreshCache() { bustAll_(); Logger.log('تم مسح الذاكرة المؤقتة.'); }
 
@@ -277,6 +291,10 @@ function setup() {
   });
   var cf = ss.getSheetByName('Config');
   if (cf && cf.getLastRow() <= 1) { cf.appendRow(['الفترة الحالية', DEFAULT_PERIOD, 'S1P1 أولى/أول · S1P2 ثانية/أول · S2P1 أولى/ثاني · S2P2 ثانية/ثاني']); }
+  if (cf) {
+    var have = {}; table_('Config').forEach(function (r) { have[trim_(r.key)] = 1; });
+    SIGN_KEYS.forEach(function (k) { if (!have[k]) cf.appendRow([k, SIGN_DEFAULTS[k] || '', 'اسم الموقّع في أسفل التقرير (يُترك فارغاً إن لم يُحدَّد بعد)']); });
+  }
   msgs.push('تم التأكد من الأوراق. أضف مستخدمي الأدوار في Staff (اسم المستخدم، الدور، القسم، المرحلة، رمز الدخول، فعّال).');
   Logger.log(msgs.join('\n'));
   return msgs;
@@ -392,7 +410,7 @@ function stageOf_(s) { return norm_(STAGE_MAP, s.stage); }
 
 /* ───────────── واجهة برمجية (تُستدعى من الصفحة؛ الوسيط الأول دائماً token) ───────────── */
 
-function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION }; }
+function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_() }; }
 
 function api_students(token) { return listStudents_(ctx_(token)); }
 
@@ -439,7 +457,7 @@ function api_library(token) { return library_(ctx_(token)); }
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION },
+  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_() },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
 }
 
@@ -762,6 +780,7 @@ function selfTest() {
     ok(!!lg.token && lg.user.role === 'counselor', 'الموجه يدخل بلا رمز ويحصل على جلسة');
     ok(api_users().filter(function (u) { return u.username === 'TEST_مدير'; })[0].needsPin === true && api_users().filter(function (u) { return u.username === 'TEST_موجه ابتدائي'; })[0].needsPin === false, 'الرمز مطلوب للمدير فقط');
     ok(api_me(lg.token).stage === 'primary', 'الجلسة تعيد مرحلة المستخدم');
+    ok(api_me(lg.token).signatures['مدير المدرسة'] === 'أ. وليد حيدر' && api_me(lg.token).signatures['الأهلي - الابتدائي - الموجه'].length > 3, 'التوقيعات: مدير المدرسة والموجه/الوكيل (الابتدائي) من Config أو الافتراضي');
     ok(api_me(lg.token).period.code === period_() && !!PERIODS[period_()], 'الجلسة تعيد الفترة الحالية (' + period_() + ')');
     throws(function () { api_login('TEST_مدير', 'خطأ'); }, 'رمز المدير الخاطئ مرفوض');
     throws(function () { api_login('TEST_مدير', ''); }, 'دخول المدير بلا رمز مرفوض');

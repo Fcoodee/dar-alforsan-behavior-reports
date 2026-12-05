@@ -179,7 +179,7 @@ body{padding-bottom:52px}
 .sheet{position:relative;width:794px;height:1123px;overflow:hidden;background:#fff;font-family:'Tajawal','Segoe UI','SF Arabic','Noto Sans Arabic',Roboto,'Helvetica Neue',Tahoma,sans-serif;color:#16222d}
 .sheet .bg{position:absolute;left:0;top:0;width:794px;height:1123px}
 .sheet .wmbox{position:absolute;left:0;top:0;width:794px;height:1022px;overflow:hidden}
-.sheet .wmbox img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.18}
+.sheet .wmbox img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.08}
 .sheet .body{position:absolute;left:0;right:0;top:150px;height:860px;padding:0 64px;display:flex;flex-direction:column;gap:10px}
 .sheet h2{margin:0;text-align:center;font-size:24px;font-weight:800;line-height:1.3}
 .sheet p{margin:0;font-size:12.5px;line-height:1.7;text-align:justify}
@@ -191,6 +191,11 @@ body{padding-bottom:52px}
 .sheet .td+.td{border-right:1px solid #9fb0bd}
 .sheet .tr1{padding:5px 12px;min-height:32px;font-size:12.5px;line-height:1.5;display:flex;align-items:center;border-top:1px solid #9fb0bd}
 .sheet .ft{text-align:center;font-size:14px;font-weight:800}
+.sheet .sg{margin-top:auto;display:flex;gap:14px;justify-content:space-between}
+.sheet .sc{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-size:12.5px}
+.sheet .sc b{font-weight:800}.sheet .sn{min-height:18px;font-weight:700;color:#1d2b38}
+.sheet .sl{display:block;width:78%;height:26px;border-bottom:1.5px solid #55697a}
+.sheet .ps{text-align:center;font-size:11px;color:#4a5b69;margin-top:2px}
 .sheet .dlogo{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-height:80px;max-width:120px;object-fit:contain}
 .sheet.en{font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:left}
 .sheet h2 .dt{display:block;font-size:15px;font-weight:700;margin-top:4px;color:#2b3b49}
@@ -219,7 +224,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v11.0';
+const VERSION='v11.1';
 const MAX={strength:4,improve:4,recommend:3}, MAXC=120;
 const CATS=['strength','improve','recommend'];
 const STAGE_AR={primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي',all:'كل المراحل'};
@@ -587,12 +592,12 @@ const deptLogo=d=>/diploma|دبلوما/i.test(d||'')?'assets/logo_diploma.png':
 const T_AR={g1:'شريكنا ولي أمر الطالب/ ',g2:'السلام عليكم ورحمة الله وبركاته،،،',
  p1:'يسعدنا أن نتوجه إليكم بخالص الشكر على تعاونكم الدائم معنا في دعم مسيرة ابننا، ومن خلال مرافقتنا له طوال هذه الفترة وملاحظة أدائه الأكاديمي والسلوكي في مختلف المواقف التعليمية والتربوية، فقد أسعدتنا الكثير من الجوانب الإيجابية ونقاط القوة الرائعة التي يتميز بها. وفي المقابل، رصدنا بعض الجوانب التي نتطلع إلى التعاون معكم لمنحها مزيداً من الرعاية والتوجيه. ونحن في ذلك نراعي دائماً طبيعة مرحلته العمرية وخصائصها النمائية، بهدف تعزيز تميزه ودعم كل فرصة تسهم في نموه وتطوره المستمر.',
  s:'النقاط الإيجابية ونقاط القوة',i:'نقاط تحتاج إلى دعم وتحسين',r:'التوصيات',
- p2:b=>'نؤكد أن التعاون المستمر بين المدرسة والأسرة يمثل ركيزة أساسية في بناء شخصية الطالب ويعد من أهم عوامل نجاحه وتطوره سلوكيًا وأكاديميًا، ونأمل استثمار فترة '+b+' في تعزيز الجوانب الإيجابية لدى الطالب وتنمية مهاراته والتركيز على السلوكيات التي تحتاج إلى متابعة وتوجيه. سائلين الله له دوام التوفيق والتميز.',
+ p2:'نؤكد أن التعاون المستمر بين المدرسة والأسرة يمثل ركيزة أساسية في بناء شخصية الطالب ويعد من أهم عوامل نجاحه وتطوره سلوكيًا وأكاديميًا، ونأمل استثمار الوقت في تعزيز الجوانب الإيجابية لدى الطالب وتنمية مهاراته والتركيز على السلوكيات التي تحتاج إلى متابعة وتوجيه. سائلين الله له دوام التوفيق والتميز.',
  ft:'حفظكم الله ورعاكم، وكل عام وأنتم بخير'};
 const T_EN={g1:'Dear Parent/Guardian of the student: ',g2:'Assalamu Alaikum wa Rahmatullahi wa Barakatuh,',
  p1:'We are pleased to extend our sincere thanks for your continued cooperation in supporting our student\'s progress. Having accompanied him throughout this period and observed his academic and behavioral performance in a variety of learning and educational situations, we were delighted by many of the positive aspects and wonderful strengths that distinguish him. At the same time, we have noted a few areas in which we look forward to working with you to give him further care and guidance. In doing so, we always take into account the nature of his age group and its developmental characteristics, with the aim of strengthening his excellence and supporting every opportunity that contributes to his continued growth and development.',
  s:'Positive Aspects & Strengths',i:'Areas Needing Support & Improvement',r:'Recommendations',
- p2:b=>'We affirm that continued cooperation between school and family is a cornerstone in building the student\'s character and one of the most important factors in his behavioral and academic success and development. We hope the '+b+' will be used to reinforce his positive qualities, develop his skills and focus on the behaviors that need follow-up and guidance. We ask Allah to grant him continued success and excellence.',
+ p2:'We affirm that continued cooperation between school and family is a cornerstone in building the student\'s character and one of the most important factors in his behavioral and academic success and development. We hope this time will be well used to reinforce his positive qualities, develop his skills and focus on the behaviors that need follow-up and guidance. We ask Allah to grant him continued success and excellence.',
  ft:'May Allah protect you and keep you well. With our best wishes.'};
 const PERIOD_DEF={code:'S1P1',semester:'الفصل الدراسي الأول',label:'الفترة الأولى'};
 const ISSUE_DEF={S1P1:'2026-11-19',S1P2:'2027-01-07'};
@@ -607,8 +612,6 @@ function hijriParts(iso){
   const pr=f.formatToParts(new Date(iso+'T12:00:00Z')),g=t=>+((pr.find(x=>x.type===t)||{}).value);
   const d=g('day'),m=g('month'),y=g('year');return d>=1&&d<=30&&m>=1&&m<=12&&y>1300&&y<1600?[d,m,y]:null;}catch(e){return null;}}
 const hijriText=(iso,en)=>{const h=hijriParts(iso);return h?h[0]+' '+(en?HM_EN:HM_AR)[h[1]-1]+' '+h[2]+(en?' AH':' هـ'):'';};
-const BREAK_AR={S1P1:'إجازة الخريف',S1P2:'إجازة منتصف العام',S2P2:'الإجازة الصيفية'};
-const BREAK_EN={S1P1:'autumn break',S1P2:'mid-year break',S2P2:'summer break'};
 const PERIOD_EN={S1P1:'Period 1 Report - First Semester',S1P2:'Period 2 Report - First Semester',S2P1:'Period 1 Report - Second Semester',S2P2:'Period 2 Report - Second Semester'};
 const curPeriod=()=>{const p=Object.assign({},PERIOD_DEF,(S.user&&S.user.period)||{});if(!p.date)p.date=ISSUE_DEF[p.code]||'';return p;};
 const fmtIso=(iso,loc,o)=>{try{return new Intl.DateTimeFormat(loc,Object.assign({timeZone:'UTC'},o)).format(new Date(iso+'T12:00:00Z'));}catch(e){return '';}};
@@ -616,19 +619,38 @@ function issueDate(en){const p=curPeriod(),o={day:'numeric',month:'long',year:'n
  if(!p.date){return en?fmtDate('en-GB',o)||'':(fmtDate('ar-SA-u-ca-islamic-umalqura-nu-latn',o)+' الموافق '+fmtDate('ar-SA-u-ca-gregory-nu-latn',o)+'م');}
  const h=hijriText(p.date,en);
  return en?fmtIso(p.date,'en-GB',o)+(h?' · '+h:''):(h?h+' الموافق ':'')+fmtIso(p.date,'ar-SA-u-ca-gregory-nu-latn',o)+'م';}
-function sheetHtml(name,items,cls,dept){
+const HSTAGE={primary:'الابتدائية',middle:'المتوسطة',secondary:'الثانوية'},HSTAGE_K={primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي'};
+function hijriNow(){ // اليوم الهجري الآن بتوقيت الرياض (أرقام فقط من تقويم أم القرى؛ الأسماء من الكود لا من المتصفح)
+ try{const f=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric',year:'numeric'});
+  if(!/islamic/.test(f.resolvedOptions().calendar))return null;
+  const pr=f.formatToParts(new Date()),g=t=>+((pr.find(x=>x.type===t)||{}).value);const d=g('day'),m=g('month'),y=g('year');
+  return d>=1&&d<=30&&m>=1&&m<=12&&y>1300&&y<1600?[d,m,y]:null;}catch(e){return null;}}
+function printStamp(en){ // تاريخ ووقت الطباعة: اليوم + هجري + ميلادي + الوقت (يُحسب لحظة الطباعة/التصدير)
+ const o={weekday:'long',day:'numeric',month:'long',year:'numeric'};
+ const h=hijriNow(),hs=h?h[0]+' '+(en?HM_EN:HM_AR)[h[1]-1]+' '+h[2]+(en?' AH':' هـ'):'';
+ if(en){const dt=fmtDate('en-GB',o)||'',tm=fmtDate('en-GB',{hour:'numeric',minute:'2-digit',hour12:true})||'';return 'Printed: '+dt+(hs?' · '+hs:'')+(tm?' · '+tm:'');}
+ const dy=fmtDate('ar-SA-u-ca-gregory-nu-latn',{weekday:'long'})||'',g=fmtDate('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',year:'numeric'})||'',tm=fmtDate('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',hour12:true})||'';
+ return 'تاريخ الطباعة: '+dy+(hs?' '+hs:'')+(g?' الموافق '+g+'م':'')+(tm?' · '+tm:'');}
+function signHtml(dept,stage,en){
+ const sg=(S.user&&S.user.signatures)||{},dp=/diploma|دبلوما/i.test(dept||'')?'d':/special|خاصة/i.test(dept||'')?'s':'a';
+ const pre=dp==='d'?'الدبلوما':dp==='s'?'التربية الخاصة':'الأهلي - '+(HSTAGE_K[stage]||'الابتدائي');
+ const cn=sg[pre+' - الموجه']||'',dn=sg[pre+' - الوكيل']||'',pn=en?(sg['مدير المدرسة (EN)']||''):(sg['مدير المدرسة']||'');
+ const lab=en?['Student Counselor',dp==='d'?'Deputy Head (Diploma Section)':'Deputy Head','School Principal']
+  :['الموجه الطلابي',dp==='d'?'وكيل قسم الدبلوما':dp==='s'?'وكيل قسم التربية الخاصة':'وكيل المرحلة '+(HSTAGE[stage]||'الابتدائية'),'مدير المدرسة'];
+ return '<div class="sg">'+[[lab[0],cn],[lab[1],dn],[lab[2],pn]].map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl"></i></div>').join('')+'</div>';}
+function sheetHtml(name,items,cls,dept,stage){
  const en=isEnDept(dept),T=en?T_EN:T_AR,lg=deptLogo(dept),sep=en?'border-right':'border-left';
  const g=c=>items.filter(i=>i.category===c).map(i=>i.text);
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
  let rows='';for(let i=0;i<n;i++)rows+='<div class="gr"><div class="td">'+esc(a[i]||'')+'</div><div class="td">'+esc(b[i]||'')+'</div></div>';
  return '<div class="sheet'+(en?' en':'')+'" dir="'+(en?'ltr':'rtl')+'"><img class="bg" src="assets/bg.png" alt="">'+(lg?'<img class="dlogo" src="'+lg+'" alt="">':'')+'<div class="wmbox" aria-hidden="true"><img src="assets/wm.png" alt=""></div><div class="body">'+
- '<h2>'+esc(en?PERIOD_EN[curPeriod().code]||'Period Report':'تقرير '+curPeriod().label+' - '+curPeriod().semester)+'<span class="dt">'+esc((en?'Date: ':'بتاريخ: ')+issueDate(en))+'</span></h2>'+
+ '<h2>'+esc(en?PERIOD_EN[curPeriod().code]||'Period Report':'تقرير '+curPeriod().label+' - '+curPeriod().semester)+'</h2>'+
  '<div><div class="g1">'+esc(T.g1)+'<span class="nm" style="color:'+deptColor(dept)+'">'+esc(name)+'</span>'+(cls?' <span class="gcl" style="color:'+deptColor(dept)+'">( '+L(cls)+' )</span>':'')+'</div><div class="g2">'+esc(T.g2)+'</div></div>'+
  '<p>'+esc(T.p1)+'</p>'+
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
  '<div class="box"><div class="th" style="background:#d6e6f4;color:#123a5c">'+esc(T.r)+'</div>'+(r.length?r:['']).map(x=>'<div class="tr1">'+esc(x)+'</div>').join('')+'</div>'+
- '<p>'+esc(T.p2(en?BREAK_EN[curPeriod().code]||'upcoming break':BREAK_AR[curPeriod().code]||'الإجازة القادمة'))+'</p>'+
- '<div class="ft">'+esc(T.ft)+'</div></div></div>';
+ '<p>'+esc(T.p2)+'</p>'+
+ '<div class="ft">'+esc(T.ft)+'</div>'+signHtml(dept,stage,en)+'<div class="ps">'+esc(printStamp(en))+'</div></div></div>';
 }
 
 /* الرسم */
@@ -680,7 +702,7 @@ function render(){
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
   '<div class="wrap" id="pw"><div class="scaled"><div class="sheet-host" id="host"></div></div></div></section></div>';
  const host=$('#host');
- if(host&&stu){host.outerHTML=sheetHtml(stu.name,S.items,stu.class,stu.department).replace('class="sheet"','class="sheet"');}
+ if(host&&stu){host.outerHTML=sheetHtml(stu.name,S.items,stu.class,stu.department,stu.stage).replace('class="sheet"','class="sheet"');}
  else if(host){host.remove();}
  fit();
  bind();
@@ -699,7 +721,7 @@ function bind(){
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;
  const bk=$('#bulk');if(bk)bk.onclick=openBulk;
- const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.class,st.department);openDlg($('#zoomDlg'));};
+ const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.class,st.department,st.stage);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{const rows=await B.audit();$('#auditBody').innerHTML='<h3>سجل التدقيق (آخر 60)</h3><table class="au"><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.ts.slice(0,19).replace('T',' '))+'</td><td>'+esc(x.email)+'</td><td>'+x.action+'</td><td>'+esc(x.target)+'</td><td>'+esc(x.detail)+'</td></tr>').join('')+'</table>';openDlg($('#auditDlg'));};
 }
 
@@ -815,8 +837,8 @@ async function doPrint(){
  if(S.printScope==='class'){
   const ids=S.students.filter(s=>s.class===S.cls&&['APPROVED','PUBLISHED'].includes(s.status));
   if(!ids.length){say('لا تقارير معتمدة أو منشورة في هذا الفصل.','err');return;}
-  for(const s of ids){const r=await B.getReport(s.id);html+=sheetHtml(s.name,r.items||[],s.class,s.department);}
- }else{const s=curStudent();if(!s)return;html=sheetHtml(s.name,S.items,s.class,s.department);}
+  for(const s of ids){const r=await B.getReport(s.id);html+=sheetHtml(s.name,r.items||[],s.class,s.department,s.stage);}
+ }else{const s=curStudent();if(!s)return;html=sheetHtml(s.name,S.items,s.class,s.department,s.stage);}
  pa.innerHTML=html;
  setTimeout(()=>{try{window.print();}catch(e){say('الطباعة غير متاحة هنا.','err');}},150);
 }

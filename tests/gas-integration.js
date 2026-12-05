@@ -89,18 +89,23 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   cacheMap.clear();
 
   await login('موجه الابتدائي', ''); await p.waitForSelector('.hero');
-  const shAr = await p.evaluate(() => sheetHtml('طالب', [], 'الثالث الابتدائي أ', 'الأهلي'));
-  const shEn = await p.evaluate(() => sheetHtml('Anas Ahmed', [{ category: 'strength', text: 'Participates actively during lessons.' }], 'Grade 3', 'الدبلوما الأمريكية'));
-  const shSp = await p.evaluate(() => sheetHtml('طالب', [], 'الرابع الابتدائي فصل المجد', 'التربية الخاصة'));
+  const shAr = await p.evaluate(() => sheetHtml('طالب', [], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));
+  const shEn = await p.evaluate(() => sheetHtml('Anas Ahmed', [{ category: 'strength', text: 'Participates actively during lessons.' }], 'Grade 3', 'الدبلوما الأمريكية', 'primary'));
+  const shSp = await p.evaluate(() => sheetHtml('طالب', [], 'الرابع الابتدائي فصل المجد', 'التربية الخاصة', 'primary'));
   ok(shAr.includes('شريكنا ولي أمر الطالب') && shAr.includes('dir="rtl"') && !shAr.includes('dlogo'), 'تقرير الأهلي: عربي RTL بلا شعار قسم إضافي');
   ok(shEn.includes('Dear Parent/Guardian') && shEn.includes('Positive Aspects') && shEn.includes('Recommendations') && shEn.includes('dir="ltr"') && shEn.includes('logo_diploma.png') && !/[\u0600-\u06FF]/.test(shEn.replace(/<[^>]*>/g, '')), 'تقرير الدبلوما: مترجم بالكامل إلى الإنجليزية LTR مع شعار القسم');
   const opt = await p.evaluate(() => { const b = { l: S.lib, c: S.cur, s: S.students }; S.students = [{ id: 'X', name: 'A', class: 'Grade 3', department: 'الدبلوما الأمريكية', stage: 'primary', status: 'NONE' }]; S.cur = 'X'; S.lib = [{ category: 'strength', text: 'Participates actively.' }, { category: 'strength', text: 'يشارك بفاعلية' }]; const h = optsHtml('strength') + '||' + heroDeptLogo(); S.lib = b.l; S.cur = b.c; S.students = b.s; return h; });
   ok(opt.includes('Participates actively.') && !opt.includes('يشارك بفاعلية') && opt.includes('logo_diploma.png'), 'طالب الدبلوما: خيارات العبارات الإنجليزية تظهر (حتى لو لم يعد الخادم lang) وشعار القسم في الترويسة');
-  ok(shAr.includes('تقرير الفترة الأولى - الفصل الدراسي الأول') && shAr.includes('بتاريخ:') && shAr.includes('9 جمادى الآخرة 1448') && shAr.includes('19 نوفمبر 2026') && shAr.includes('يسعدنا أن نتوجه إليكم') && !shAr.includes('في ختام رحلة'), 'عنوان التقرير: «تقرير الفترة الأولى - الفصل الدراسي الأول» + بتاريخ (متغير) والمقدمة تبدأ بـ«يسعدنا أن نتوجه إليكم»');
-  ok(shAr.includes('ونأمل استثمار فترة إجازة الخريف') && !shAr.includes('الصيفية') && shEn.includes('the autumn break will be used') && !/summer/.test(shEn), 'الخاتمة: «إجازة الخريف» في الفترة الأولى (عربي/إنجليزي) بدل الصيفية');
-  ok(shEn.includes('Period 1 Report - First Semester') && shEn.includes('Date: 19 November 2026 · 9 Jumada al-Thani 1448 AH') && !/BC|June/.test(shEn) && shEn.includes('We are pleased to extend'), 'تقرير الدبلوما: العنوان والتاريخ والمقدمة بالإنجليزية');
+  ok(shAr.includes('تقرير الفترة الأولى - الفصل الدراسي الأول') && !shAr.includes('بتاريخ:') && shAr.includes('يسعدنا أن نتوجه إليكم') && !shAr.includes('في ختام رحلة'), 'العنوان بلا سطر تاريخ، والمقدمة تبدأ بـ«يسعدنا أن نتوجه إليكم»');
+  ok(/تاريخ الطباعة: \S+ \d+ [\u0621-\u064A ]+ \d{4} هـ الموافق \d+ \S+ \d{4}م · \d+:\d\d/.test(shAr.replace(/<[^>]*>/g, '')) && /Printed: \w+,? \d+ \w+ \d{4} · \d+ [A-Za-z -]+ \d{4} AH · \d+:\d\d/.test(shEn.replace(/<[^>]*>/g, '')), 'تاريخ الطباعة المرن: اليوم + هجري + ميلادي + الوقت (عربي وإنجليزي)');
+  ok(shAr.includes('الموجه الطلابي') && shAr.includes('وكيل المرحلة الابتدائية') && shAr.includes('مدير المدرسة') && shAr.includes('أ. أحمد كمال خلاف') && shAr.includes('أ. محمد بن ناصر آل عامر') && shAr.includes('أ. وليد حيدر'), 'التوقيعات (الأهلي/الابتدائي): الموجه والوكيل والمدير بأسمائهم من Config');
+  ok(shEn.includes('Student Counselor') && shEn.includes('Deputy Head (Diploma Section)') && shEn.includes('School Principal') && !shEn.includes('أحمد كمال') && !shEn.includes('Printed: Printed'), 'توقيعات الدبلوما: مسمّيات إنجليزية بلا أسماء موجّه/وكيل الأهلي');
+  const shMid = await p.evaluate(() => sheetHtml('طالب', [], 'الأول المتوسط أ', 'الأهلي', 'middle'));
+  ok(shMid.includes('وكيل المرحلة المتوسطة') && !shMid.includes('أحمد كمال') && !shMid.includes('آل عامر') && shMid.includes('أ. وليد حيدر'), 'توقيعات المتوسط: أسماء الموجه والوكيل فارغة (خط توقيع) ومدير المدرسة موجود');
+  ok(shAr.includes('ونأمل استثمار الوقت') && !shAr.includes('الصيفية') && !shAr.includes('الخريف') && shEn.includes('We hope this time will be well used') && !/summer|autumn/.test(shEn), 'الخاتمة: «استثمار الوقت» بدل ذكر الإجازة');
+  ok(shEn.includes('Period 1 Report - First Semester') && !shEn.includes('Date:') && !/BC|June/.test(shEn) && shEn.includes('We are pleased to extend'), 'تقرير الدبلوما: العنوان والمقدمة بالإنجليزية بلا سطر تاريخ');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v11.0'), 'رقم الإصدار v11.0 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v11.1'), 'رقم الإصدار v11.1 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -223,7 +228,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok((await pp.textContent('#bmsg')).includes('تخطّى'), 'التطبيق الجماعي: تُخطّى المرسَل/المعتمد ولا يُمَسّ');
   ok(data.Audit.filter(r => r.includes('BULK_APPLY')).length === expected, 'سجل التدقيق: سطر BULK_APPLY لكل طالب');
   const exp = await pp.evaluate(async () => {
-    const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي'));
+    const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));
     const pdf = Exp.pdf(j), z = Exp.zip([{ name: 'AHL-P-0001.pdf', data: pdf }, { name: 'AHL-P-0002.pdf', data: pdf }]);
     const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
     return { jpg: j.bytes.length, pdfHead: String.fromCharCode(...pdf.subarray(0, 8)), pdfTail: String.fromCharCode(...pdf.subarray(pdf.length - 6)), pdf64: b64(pdf), zip64: b64(z) };
