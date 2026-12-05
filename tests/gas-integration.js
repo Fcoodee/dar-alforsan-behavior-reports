@@ -104,6 +104,8 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok(shMid.includes('وكيل المرحلة المتوسطة') && !shMid.includes('أحمد كمال') && !shMid.includes('آل عامر') && shMid.includes('أ. وليد حيدر'), 'توقيعات المتوسط: أسماء الموجه والوكيل فارغة (خط توقيع) ومدير المدرسة موجود');
   ok(shAr.includes('ونأمل استثمار الوقت') && !shAr.includes('الصيفية') && !shAr.includes('الخريف') && shEn.includes('We hope this time will be well used') && !/summer|autumn/.test(shEn), 'الخاتمة: «استثمار الوقت» بدل ذكر الإجازة');
   ok(shEn.includes('Period 1 Report - First Semester') && !shEn.includes('Date:') && !/BC|June/.test(shEn) && shEn.includes('We are pleased to extend'), 'تقرير الدبلوما: العنوان والمقدمة بالإنجليزية بلا سطر تاريخ');
+  ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
+  ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
   ok((await p.textContent('#ver')).includes('v11.1'), 'رقم الإصدار v11.1 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });

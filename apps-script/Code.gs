@@ -859,5 +859,6 @@ function doPost(e) {
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('تقارير الأداء — دار الفرسان')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setFaviconUrl('https://fcoodee.github.io/dar-alforsan-behavior-reports/assets/favicon.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
