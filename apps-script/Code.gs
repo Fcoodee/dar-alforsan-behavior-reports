@@ -857,7 +857,7 @@ function doPost(e) {
 /* ───────────── تطبيق الويب ───────────── */
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('تقارير الأداء — دار الفرسان')
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('منصة تقارير الأداء السلوكي — دار الفرسان')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setFaviconUrl('https://fcoodee.github.io/dar-alforsan-behavior-reports/assets/favicon.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
