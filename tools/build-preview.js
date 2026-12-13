@@ -10,12 +10,12 @@ const out = path.resolve(process.argv[2] || path.join(root, 'preview-dist'));
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
 const src = fs.readFileSync(path.join(root, '_src', 'index.src.html'), 'utf8');
 const head = src.match(/<head>([\s\S]*?)<\/head>/)[1], body = src.match(/<body>([\s\S]*?)<\/body>/)[1];
-const title = '<title>منصة تقارير الأداء السلوكي</title>';
+const title = '<title>منصة تقرير الأداء السلوكي</title>';
 const font = (head.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
 const style = head.match(/<style>[\s\S]*?<\/style>/)[0];
 const tags = '<script src="data.js"></script>\n<script src="access.js"></script>';
 if (!body.includes(tags)) throw new Error('لم أجد وسمي data.js وaccess.js');
-const page = title + '\n<meta name="claude:search" content="معاينة حقيقية لمنصة تقارير الأداء السلوكي في مدارس دار الفرسان: شاشة الدخول بالأقسام والأدوار، وإعداد التقارير ومراجعتها واعتمادها، وتصدير الشكل النهائي للتقرير، ببيانات افتراضية. نسخة عمل للمراجعة قبل الإطلاق.">\n' + font + '\n' + style +
+const page = title + '\n<meta name="claude:search" content="معاينة حقيقية لمنصة تقرير الأداء السلوكي في مدارس دار الفرسان: شاشة الدخول بالأقسام والأدوار، وإعداد التقارير ومراجعتها واعتمادها، وتصدير الشكل النهائي للتقرير، ببيانات افتراضية. نسخة عمل للمراجعة قبل الإطلاق.">\n' + font + '\n' + style +
   '\n<script>document.documentElement.lang="ar";document.documentElement.dir="rtl";</script>\n' +
   body.replace(tags, '<script src="data.js"></script>\n<script src="prelude.js"></script>\n<script src="code.js"></script>\n<script src="boot.js"></script>');
 fs.writeFileSync(path.join(out, 'index.html'), page);
