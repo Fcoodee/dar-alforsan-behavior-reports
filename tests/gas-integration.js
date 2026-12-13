@@ -90,7 +90,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
   ok(girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && girlSheet.includes('وكيلة المرحلة الابتدائية') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
   ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
-  await p.click('#logout'); await p.waitForSelector('#gb'); await p.click('#gback'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
+  await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
   await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');
   ok(!(await p.content()).includes('1111') && !(await p.content()).includes('5555'), 'الرموز لا تظهر في الصفحة');
@@ -144,7 +144,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok(nz(data.Reports) === 2 && nz(data.Items) === 4, 'كُتب صف في Reports وثلاثة بنود في Items (+الرأس)');
   ok(data.Reports[1].includes('موجه الابتدائي'), 'منشئ التقرير مسجّل باسم الدور');
   ok(data.Items.slice(1).every(r => !String(r.join()).includes('طالب')), 'ورقة Items لا تحوي اسم الطالب (الربط بالرقم الداخلي فقط)');
-  await p.click('#logout'); await p.waitForSelector('#gu');
+  await p.click('#logout'); await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
   ok(await p.$('.hero') === null, 'تسجيل الخروج يعيد شاشة الدخول');
   await login('وكيل الابتدائي', ''); await p.waitForSelector('.hero');
   ok((await p.textContent('.hero .pl.act b')) === '1', 'شارة وكيل الابتدائي: بانتظارك 1 (من api_stats)');
@@ -195,7 +195,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await plogin('موجه الابتدائي', ''); await pp.waitForSelector('.hero');
   ok((await pp.$$eval('[data-stu]', e => e.length)) > 0, 'خادم قديم بلا api_boot: الواجهة تعود للاستدعاءات المنفصلة ويمكن الدخول');
   blockBoot = false;
-  await pp.click('#logout'); await pp.waitForSelector('#gu');
+  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
   await plogin('موجه الابتدائي', ''); await pp.waitForSelector('.hero');
   slowMs = 900;
   const nxt = await pp.$$eval('[data-stu]', e => e.map(x => x.dataset.stu));
@@ -233,7 +233,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await pp.click('[data-go=SUBMITTED]'); await pp.waitForTimeout(600);
   ok((await pp.textContent('.badge.b-SUBMITTED')) === 'بانتظار الوكيل', 'Pages: الإرسال يُكتب في ورقتي Reports وItems');
   ok(seen.length > 5 && seen.every(x => x.m === 'POST' && /^text\/plain/.test(x.ct)), 'Pages: كل الطلبات POST بنوع text/plain (بلا preflight): ' + seen.length + ' طلباً');
-  await pp.click('#logout'); await pp.waitForSelector('#gu');
+  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
   await plogin('وكيل الابتدائي', ''); await pp.waitForSelector('.hero');
   ok((await pp.textContent('.hero .pl.act b')) === '1', 'Pages: شارة الوكيل تعكس حالة القاعدة (بانتظارك 1)');
   // ───── الإجراءات الجماعية: تطبيق موحّد + تصدير PDF لكل طالب (وكيل الابتدائي على Pages) ─────

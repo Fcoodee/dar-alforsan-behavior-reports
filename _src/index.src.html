@@ -761,7 +761,7 @@ function bind(){
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  const r=$('#reason');if(r)r.oninput=()=>{S.reason=r.value;};
  const q=$('#q');if(q)q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};
- const lo=$('#logout');if(lo)lo.onclick=B.isMock?Auth.logout:(async()=>{await B.logout();S.user=null;S.cur=null;await boot();});
+ const lo=$('#logout');if(lo)lo.onclick=B.isMock?Auth.logout:(async()=>{await B.logout();setSec('');S.user=null;S.cur=null;await boot();});
  app.querySelectorAll('[data-flt]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.flt;render();});
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
