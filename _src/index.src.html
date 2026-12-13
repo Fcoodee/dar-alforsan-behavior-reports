@@ -721,7 +721,7 @@ function sheetHtml(name,items,cls,dept,stage,gender,branch){
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
  let rows='';for(let i=0;i<n;i++)rows+='<div class="gr"><div class="td">'+esc(a[i]||'')+'</div><div class="td">'+esc(b[i]||'')+'</div></div>';
  return '<div class="sheet'+(en?' en':'')+'" dir="'+(en?'ltr':'rtl')+'"><img class="bg" src="assets/bg.png" alt="">'+(lg?'<img class="dlogo" src="'+lg+'" alt="">':'')+'<div class="wmbox" aria-hidden="true"><img src="assets/wm.png" alt=""></div><div class="body">'+
- '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(DEMO.year+(en?'H':'هـ'))+'</span>'+'<span class="dt">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
+ '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(DEMO.year+(en?'H':'هـ'))+'</span>'+'<span class="dt" style="color:'+ICON_COL[BR_G[branch||'salamah-b']==='f'?'g':'b']+'">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
  '<div><div class="g1">'+esc(T.g1)+'<span class="nm" style="color:'+deptColor(dept)+'">'+esc(name)+'</span>'+(cls?' <span class="gcl" style="color:'+deptColor(dept)+'">( '+L(cls)+' )</span>':'')+'</div><div class="g2">'+esc(T.g2)+'</div></div>'+
  '<p>'+esc(T.p1)+'</p>'+
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
