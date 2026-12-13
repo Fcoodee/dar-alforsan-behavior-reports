@@ -167,7 +167,8 @@ function signatures_() {
   var cached = cget_('cfg_sign');
   if (cached) return cached;
   var out = {}; SIGN_KEYS.forEach(function (k) { out[k] = SIGN_DEFAULTS[k] || ''; });
-  try { table_('Config').forEach(function (r) { var k = trim_(r.key); if (SIGN_KEYS.indexOf(k) >= 0) out[k] = trim_(r.value); }); } catch (e) {}
+  try { table_('Config').forEach(function (r) { var k = trim_(r.key); if (SIGN_KEYS.indexOf(k) >= 0) out[k] = trim_(r.value);
+    else if (/ \(توقيع\)$/.test(k) && SIGN_KEYS.indexOf(k.replace(/ \(توقيع\)$/, '')) >= 0) { var v = trim_(r.value); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]{20,60000}$/.test(v)) out[k] = v; } }); } catch (e) {}
   cput_('cfg_sign', out, 60);
   return out;
 }
