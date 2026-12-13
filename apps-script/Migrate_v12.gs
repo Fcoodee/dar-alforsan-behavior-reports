@@ -13,6 +13,7 @@ function migrateV12() {
     log.push(sheetName + ': أُضيف «' + header + '» في العمود ' + col);
   }
   ensureHeader('Students', 'الفرع', ['branch']);
+  ensureHeader('Students', 'الجنس', ['gender']);
   ensureHeader('Staff', 'الفرع', ['branch']);
   ensureHeader('Library', 'lang', ['اللغة']);
   ensureHeader('Library', 'gender', ['الجنس']);

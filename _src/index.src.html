@@ -213,6 +213,7 @@ body{padding-bottom:52px}
  .sheet{break-after:page;margin:0}
  @page{size:A4;margin:0}
 }
+.gx{font-size:11px;font-weight:700;background:#fbecc8;color:#5c4306;border-radius:6px;padding:1px 6px;margin-inline-start:4px}
 .land{text-align:center;padding:26px 16px;display:flex;flex-direction:column;align-items:center}
 .sec-row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:8px}
 .sec-card{flex:1 1 220px;max-width:300px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;cursor:pointer;font-family:inherit;padding:16px}
@@ -653,6 +654,7 @@ function hijriParts(iso){
   const d=g('day'),m=g('month'),y=g('year');return d>=1&&d<=30&&m>=1&&m<=12&&y>1300&&y<1600?[d,m,y]:null;}catch(e){return null;}}
 const hijriText=(iso,en)=>{const h=hijriParts(iso);return h?h[0]+' '+(en?HM_EN:HM_AR)[h[1]-1]+' '+h[2]+(en?' AH':' هـ'):'';};
 const PERIOD_EN={S1P1:'Behavioral Performance Report - Period 1 - First Semester',S1P2:'Behavioral Performance Report - Period 2 - First Semester',S2P1:'Behavioral Performance Report - Period 1 - Second Semester',S2P2:'Behavioral Performance Report - Period 2 - Second Semester'};
+const BR_G={'salamah-b':'m','salamah-g':'f','salihiyah-g':'f'};
 const BR_NAME={'salamah-b':['السلامة','Salamah'],'salamah-g':['السلامة','Salamah'],'salihiyah-g':['الصالحية','Salihiyah']};
 const brSecLine=(b,g,en)=>{const n=BR_NAME[b||'salamah-b']||BR_NAME['salamah-b'];return en?'Branch: '+n[1]+' - Section: '+(g==='f'?'Girls':'Boys'):'فرع: '+n[0]+' - قسم: '+(g==='f'?'بنات':'بنين');};
 const curPeriod=()=>{const p=Object.assign({},PERIOD_DEF,(S.user&&S.user.period)||{});if(!p.date)p.date=ISSUE_DEF[p.code]||'';return p;};
@@ -693,13 +695,13 @@ function sheetHtml(name,items,cls,dept,stage,gender,branch){
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
  let rows='';for(let i=0;i<n;i++)rows+='<div class="gr"><div class="td">'+esc(a[i]||'')+'</div><div class="td">'+esc(b[i]||'')+'</div></div>';
  return '<div class="sheet'+(en?' en':'')+'" dir="'+(en?'ltr':'rtl')+'"><img class="bg" src="assets/bg.png" alt="">'+(lg?'<img class="dlogo" src="'+lg+'" alt="">':'')+'<div class="wmbox" aria-hidden="true"><img src="assets/wm.png" alt=""></div><div class="body">'+
- '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(DEMO.year+(en?'H':'هـ'))+'</span>'+'<span class="dt">'+esc(brSecLine(branch,gender,en))+'</span></h2>'+
+ '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(DEMO.year+(en?'H':'هـ'))+'</span>'+'<span class="dt">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
  '<div><div class="g1">'+esc(T.g1)+'<span class="nm" style="color:'+deptColor(dept)+'">'+esc(name)+'</span>'+(cls?' <span class="gcl" style="color:'+deptColor(dept)+'">( '+L(cls)+' )</span>':'')+'</div><div class="g2">'+esc(T.g2)+'</div></div>'+
  '<p>'+esc(T.p1)+'</p>'+
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
  '<div class="box"><div class="th" style="background:#d6e6f4;color:#123a5c">'+esc(T.r)+'</div>'+(r.length?r:['']).map(x=>'<div class="tr1">'+esc(x)+'</div>').join('')+'</div>'+
  '<p>'+esc(T.p2)+'</p>'+
- '<div class="ft">'+esc(T.ft)+'</div>'+signHtml(dept,stage,en,gender,branch)+'<div class="ps">'+esc(printStamp(en))+'</div></div></div>';
+ '<div class="ft">'+esc(T.ft)+'</div>'+signHtml(dept,stage,en,BR_G[branch||'salamah-b']||'m',branch)+'<div class="ps">'+esc(printStamp(en))+'</div></div></div>';
 }
 
 /* الرسم */
@@ -737,7 +739,7 @@ function render(){
  '<div class="cols">'+
  '<section class="card c1"><div style="font-weight:700">الفصل</div><div class="chips">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<button class="chip'+(c===S.cls&&!q?' sel':'')+'" data-cls="'+c+'"><b>'+L(c)+'</b><small>'+d+'/'+n.length+'</small></button>';}).join('')+'</div>'+
  '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
- '<div class="row"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل طلاب الفصل</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st'+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+'</b><span class="gc">'+L(s.class)+'</span><small>'+ST_AR[s.status]+'</small></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
+ '<div class="row"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل طلاب الفصل</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st'+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b><span class="gc">'+L(s.class)+'</span><small>'+ST_AR[s.status]+'</small></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
  '<section class="card c2">'+(stu?
   '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+ST_AR[S.status]+'</span></div>'+
   (editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
@@ -821,7 +823,7 @@ const Exp=(()=>{
   const reps=B.getReports?await B.getReports(eligible.map(s=>s.id)):null;
   const files=[];let i=0;
   for(const s of eligible){const r=reps?reps[s.id]:await B.getReport(s.id);
-   const j=await toJpeg(sheetHtml(s.name,(r&&r.items)||[],s.class,s.department));files.push({name:s.id+'.pdf',data:pdf(j)});
+   const j=await toJpeg(sheetHtml(s.name,(r&&r.items)||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch));files.push({name:s.id+'.pdf',data:pdf(j)});
    if(progress)progress(++i,eligible.length);}
   const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
   let blob,name;

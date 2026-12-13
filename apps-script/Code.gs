@@ -30,6 +30,17 @@ var BRANCHES = { 'salamah-b': { label: 'السلامة بنين', gender: 'm' },
 var DEFAULT_BRANCH = 'salamah-b';
 var BRANCH_MAP = { 'السلامة بنين': 'salamah-b', 'salamah-b': 'salamah-b', 'السلامة بنات': 'salamah-g', 'salamah-g': 'salamah-g', 'الصالحية بنات': 'salihiyah-g', 'الصالحية': 'salihiyah-g', 'salihiyah-g': 'salihiyah-g', 'الكل': 'all', 'all': 'all' };
 function branchOf_(v) { var t = String(v === null || v === undefined ? '' : v).trim(); return t ? (BRANCH_MAP[t] || t.toLowerCase()) : DEFAULT_BRANCH; }
+/** الصفوف المختلطة (بنين وبنات) لكل فرع: الاستثناء الوحيد لقاعدة «جنس الفرع». الصالحية: من الأول إلى الثالث الابتدائي. */
+var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) الابتدائي/ };
+/** جنس الطالب/ة يحدد صياغة التقرير. افتراضياً جنس الفرع؛ وعمود «الجنس» (بنين/بنات) يُعتمد **فقط** في الصفوف المختلطة المعرّفة أعلاه. التوقيعات بحسب الفرع دائماً. */
+function genderOf_(stu, bi) {
+  var key = branchOf_(stu && stu.branch), re = MIXED_GRADES[key], g = trim_(stu && stu.gender).toLowerCase();
+  if (re && re.test(trim_(stu.grade))) {
+    if (['بنين', 'ذكر', 'ولد', 'طالب', 'm', 'male', 'boy', 'boys'].indexOf(g) >= 0) return 'm';
+    if (['بنات', 'أنثى', 'انثى', 'بنت', 'طالبة', 'f', 'female', 'girl', 'girls'].indexOf(g) >= 0) return 'f';
+  }
+  return (bi && bi.gender) || 'm';
+}
 // الهيكل: الفرع ← المسار (القسم الحالي) ← المراحل
 var ORG = [
   { branch: 'salamah-b', tracks: [{ dept: 'الأهلي', stages: ['primary', 'middle', 'secondary'] }, { dept: 'الدبلوما الأمريكية', stages: ['primary', 'middle', 'secondary'] }, { dept: 'التربية الخاصة', stages: ['primary', 'middle', 'secondary'] }] },
@@ -84,7 +95,7 @@ var MAX_FAILS_ALL = 40;   // حدّ عام للمحاولات الخاطئة ف�
 // أسماء الأعمدة المقبولة لكل مفتاح داخلي (الأولى هي الاسم المعتمد عند الإنشاء)
 var HDR = {
   Students: { id: ['رقم الطالب (داخلي)', 'id'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'], grade: ['الصف', 'grade'],
-              section: ['الشعبة', 'section'], branch: ['الفرع', 'branch'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
+              section: ['الشعبة', 'section'], branch: ['الفرع', 'branch'], gender: ['الجنس', 'gender'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
   Staff:    { username: ['اسم المستخدم', 'username'], role: ['الدور', 'role'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'],
               pin: ['رمز الدخول', 'pin'], active: ['فعّال', 'active'], name: ['الاسم', 'name'], branch: ['الفرع', 'branch'], email: ['البريد (اختياري)', 'البريد (دومين المدرسة)', 'email'] },
   Library:  { id: ['id'], category: ['category'], text: ['text'], stage: ['stage'], active: ['active'], lang: ['lang', 'اللغة'], gender: ['gender', 'الجنس'] },
@@ -95,7 +106,7 @@ var HDR = {
   Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] }
 };
 var HDR_ORDER = {
-  Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active', 'branch'],
+  Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active', 'branch', 'gender'],
   Staff: ['username', 'role', 'department', 'stage', 'pin', 'active', 'name', 'email', 'branch'],
   Library: ['id', 'category', 'text', 'stage', 'active', 'lang', 'gender'],
   Config: ['key', 'value', 'note'],
@@ -484,7 +495,7 @@ function listStudents_(ctx, studs, reports) {
       var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b, gender: 'm' }, base = (trim_(s.grade) + ' ' + trim_(s.section)).trim();
       return { id: trim_(s.id), name: trim_(s.name), name_en: trim_(s.name_en), department: trim_(s.department), stage: stageOf_(s),
                grade: trim_(s.grade), section: trim_(s.section), classLabel: base, class: base + (multi ? ' — ' + bi.label : ''), status: reports[trim_(s.id)] || 'NONE',
-               branch: b, branchLabel: bi.label, gender: bi.gender };
+               branch: b, branchLabel: bi.label, gender: genderOf_(s, bi), branchGender: bi.gender };
     });
 }
 
@@ -746,6 +757,10 @@ function checkSetup() {
   function warn(m) { log.push('تنبيه: ' + m); }
   var staff = table_('Staff'), studs = table_('Students'), lib = table_('Library');
 
+  var mixed = studs.filter(function (x) { return branchOf_(x.branch) === 'salihiyah-g' && /^(الأول|الثاني|الثالث) الابتدائي/.test(trim_(x.grade)) && !trim_(x.gender); });
+  if (mixed.length) warn('الصالحية (صفوف 1–3 مختلطة): ' + mixed.length + ' طالب/ة بلا «الجنس»؛ يُعدّون بنات افتراضياً. حدّد «بنين» أو «بنات» لكل واحد/ة.');
+  var stray = studs.filter(function (x) { var re = MIXED_GRADES[branchOf_(x.branch)]; return trim_(x.gender) && !(re && re.test(trim_(x.grade))); });
+  if (stray.length) warn('«الجنس» مكتوب لـ ' + stray.length + ' طالب/ة خارج الصفوف المختلطة؛ يُتجاهل (يُعتمد جنس الفرع).');
   ok(staff.length > 0, 'ورقة Staff فارغة');
   log.push('عدد المستخدمين في Staff: ' + staff.length);
   var seen = {}, activeRoles = {}, cover = {};
@@ -838,6 +853,7 @@ function selfTest() {
     ok(lk.gender === 'f' && lk.stage === 'kg' && lk.branchLabel === 'السلامة بنات' && lk.classLabel === 'رياض أطفال 1 أ', 'قائمة الطالبات تعيد gender=f ومرحلة kg والفرع');
     ok(Object.keys(stats_(gk).stages).join() === 'kg', 'إحصاءات رياض الأطفال تظهر لموجهة الروضة فقط');
     ok(listStudents_(ad).some(function (x) { return x.id === 'TEST-4' && /—/.test(x.class); }), 'للمهندس: اسم الفصل يحمل اسم الفرع حين تتعدد الفروع');
+    ok(genderOf_({ branch: 'الصالحية بنات', grade: 'الثاني الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الرابع الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول المتوسط', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'السلامة بنين', grade: 'الأول الابتدائي', gender: 'بنات' }, { gender: 'm' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول الابتدائي' }, { gender: 'f' }) === 'f', 'جنس الطالب: العمود يُعتمد فقط في صفوف الصالحية 1–3 المختلطة، وغير ذلك جنس الفرع');
     ok(girlsAccounts_().length === 28, 'حسابات البنات مولّدة: 26 موجهة/وكيلة + مديرتان (' + girlsAccounts_().length + ')');
     throws(function () { getReport_(c, 'TEST-2'); }, 'موجه الابتدائي لا يقرأ طالباً من المتوسط');
     throws(function () { getReport_(c, 'TEST-3'); }, 'موجه الأهلي لا يقرأ طالباً من الدبلوما');

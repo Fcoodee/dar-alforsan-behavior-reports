@@ -38,7 +38,7 @@ DEMO.library.forEach(l => data.Library.push([l.id, l.category, l.text, 'all', 'T
 [['موجه الابتدائي', 'موجه الابتدائي', 'الأهلي', '', '1111'], ['وكيل الابتدائي', 'وكيل الابتدائي', 'الأهلي', '', '2222'], ['وكيل المتوسط', 'وكيل المتوسط', 'الأهلي', '', '3333'],
  ['مدير المدرسة', 'مدير المدرسة', 'الكل', 'الكل', '4444'], ['مدير النظام', 'مدير النظام', 'الكل', 'الكل', '5555']].forEach(r => data.Staff.push([...r, 'نعم', '', '']));
 [['موجهة الابتدائي - الصالحية بنات', 'موجهة', 'الأهلي', 'الابتدائي', '', 'نعم', '', '', 'الصالحية بنات'], ['مديرة فرع الصالحية', 'مديرة المدرسة', 'الكل', 'الكل', '6666', 'نعم', '', '', 'الصالحية بنات']].forEach(r => data.Staff.push(r));
-[1, 2, 3].forEach(n => data.Students.push(['SLH-P-000' + n, 'الأهلي', 'ابتدائي', 'الأول الابتدائي', 'أ', 'طالبة اختبار ' + n, '', 'نعم', 'الصالحية بنات']));
+[1, 2, 3].forEach(n => data.Students.push(['SLH-P-000' + n, 'الأهلي', 'ابتدائي', 'الأول الابتدائي', 'أ', (n === 3 ? 'طالب اختبار 3' : 'طالبة اختبار ' + n), '', 'نعم', 'الصالحية بنات', n === 3 ? 'بنين' : '']));
 data.Library.push(['S-1-F', 'strength', 'تلتزم بتعليمات المعلمة داخل الفصل.', 'all', 'TRUE', 'ar', 'f'], ['I-1-F', 'improve', 'تحتاج إلى تعزيز التركيز أثناء الشرح.', 'all', 'TRUE', 'ar', 'f'], ['R-3-F', 'recommend', 'تنمية مهارات التواصل والحوار الإيجابي', 'all', 'TRUE', 'ar', 'f']);
 
 const chk = __api.checkSetup();
@@ -90,6 +90,9 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
   ok(girlSheet.includes('فرع: الصالحية - قسم: بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && girlSheet.includes('وكيلة المرحلة الابتدائية') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
   ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
+  await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
+  const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
+  ok(!(/ابنتنا/.test(mixSheet)) && mixSheet.includes('ابننا') && mixSheet.includes('الموجهة الطلابية') && mixSheet.includes('فرع: الصالحية - قسم: بنات') && mixOpts.includes('يلتزم بتعليمات المعلم') && (await p.$$eval('.gx', e => e.length)) === 1, 'الصالحية المختلطة: الطالب (بنين) بصياغة المذكر، والتوقيعات بحسب الفرع (موجهة)، وشارة «بنين» في القائمة');
   await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
   await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');

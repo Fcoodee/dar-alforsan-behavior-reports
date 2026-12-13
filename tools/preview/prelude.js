@@ -1,7 +1,7 @@
 /* معاينة حقيقية للمنصة داخل المتصفح: خدمات Apps Script وهمية في الذاكرة (شيتات + ذاكرة مؤقتة)،
    ثم يُحمَّل Code.gs الحقيقي كما هو فوقها. بيانات افتراضية فقط، وتُحفظ في localStorage لهذه المعاينة وحدها. */
 (function () {
-  var LS = 'dfa_preview_v4';
+  var LS = 'dfa_preview_v5';
   window.__DATA = {};
   try { var raw = localStorage.getItem(LS); if (raw && location.hash !== '#reset') window.__DATA = JSON.parse(raw); else if (location.hash === '#reset') localStorage.removeItem(LS); } catch (e) {}
   window.__seeded = Object.keys(window.__DATA).length > 0;
