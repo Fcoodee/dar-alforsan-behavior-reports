@@ -88,7 +88,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok((await p.textContent('.hero .sub2')).includes('فرع الصالحية بنات') && (await p.$$eval('[data-stu]', e => e.length)) === 3, 'موجهة الصالحية: ترى طالبات فرعها فقط، والترويسة تذكر الفرع');
   await p.click('[data-stu] >> nth=0'); await p.waitForTimeout(600);
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
-  ok(girlSheet.includes('فرع: الصالحية - قسم: بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && girlSheet.includes('وكيلة المرحلة الابتدائية') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
+  ok(girlSheet.includes('فرع: الصالحية - قسم: بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && !girlSheet.includes('وكيلة') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
   ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
   await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
   const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
