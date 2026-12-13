@@ -37,6 +37,9 @@ const AR = { primary: 'ابتدائي', middle: 'متوسط', secondary: 'ثان
 DEMO.library.forEach(l => data.Library.push([l.id, l.category, l.text, 'all', 'TRUE']));
 [['موجه الابتدائي', 'موجه الابتدائي', 'الأهلي', '', '1111'], ['وكيل الابتدائي', 'وكيل الابتدائي', 'الأهلي', '', '2222'], ['وكيل المتوسط', 'وكيل المتوسط', 'الأهلي', '', '3333'],
  ['مدير المدرسة', 'مدير المدرسة', 'الكل', 'الكل', '4444'], ['مدير النظام', 'مدير النظام', 'الكل', 'الكل', '5555']].forEach(r => data.Staff.push([...r, 'نعم', '', '']));
+[['موجهة الابتدائي - الصالحية بنات', 'موجهة', 'الأهلي', 'الابتدائي', '', 'نعم', '', '', 'الصالحية بنات'], ['مديرة فرع الصالحية', 'مديرة المدرسة', 'الكل', 'الكل', '6666', 'نعم', '', '', 'الصالحية بنات']].forEach(r => data.Staff.push(r));
+[1, 2, 3].forEach(n => data.Students.push(['SLH-P-000' + n, 'الأهلي', 'ابتدائي', 'الأول الابتدائي', 'أ', 'طالبة اختبار ' + n, '', 'نعم', 'الصالحية بنات']));
+data.Library.push(['S-1-F', 'strength', 'تلتزم بتعليمات المعلمة داخل الفصل.', 'all', 'TRUE', 'ar', 'f'], ['I-1-F', 'improve', 'تحتاج إلى تعزيز التركيز أثناء الشرح.', 'all', 'TRUE', 'ar', 'f'], ['R-3-F', 'recommend', 'تنمية مهارات التواصل والحوار الإيجابي', 'all', 'TRUE', 'ar', 'f']);
 
 const chk = __api.checkSetup();
 ok(!chk.some(l => l.startsWith('راجع')), 'checkSetup: لا بنود «راجع» على بيانات سليمة');
@@ -57,22 +60,38 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const login = async (user, pin) => {
     await p.goto('file://' + path.join(root, 'apps-script', 'Index.html'));
     await p.evaluate(() => sessionStorage.clear()); await p.reload();
-    await p.waitForSelector('#gu'); await p.selectOption('#gu', user); if (await p.isVisible('#gp')) await p.fill('#gp', pin); await p.click('#lf button'); await p.waitForTimeout(700);
+    await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu'); await p.selectOption('#gu', user); if (await p.isVisible('#gp')) await p.fill('#gp', pin); await p.click('#lf button'); await p.waitForTimeout(700);
   };
 
-  await p.goto('file://' + path.join(root, 'apps-script', 'Index.html')); await p.waitForSelector('#gu');
+  await p.goto('file://' + path.join(root, 'apps-script', 'Index.html')); await p.waitForSelector('.sec-card');
+  ok((await p.$$('.sec-card')).length === 2 && (await p.textContent('.land')).includes('هي منصة لإعداد تقارير الأداء السلوكي') && (await p.$$('#gu')).length === 0, 'صفحة الهبوط: تعريف بالمنصة وبطاقتان (بنات/بنين) قبل الدخول');
+  await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
   const names = await p.$$eval('#gu option', e => e.map(x => x.textContent));
-  ok(names.join('|') === 'موجه الابتدائي|وكيل الابتدائي|موجه المتوسط والثانوي — قيد التهيئة|وكيل المتوسط والثانوي — قيد التهيئة|وكيل المتوسط|مدير المدرسة|مدير النظام', 'قائمة القسم الأهلي: الأدوار فقط (بلا رموز) مع وسم غير المهيّأ');
-  ok((await p.$$('.dl img')).length === 3 && (await p.$$eval('#gd option', e => e.map(x => x.textContent))).join('|') === 'القسم الأهلي|قسم الدبلوما|قسم التربية الخاصة', 'ثلاثة شعارات أقسام وقائمة الأقسام');
+  ok(names.join('|') === 'موجه الابتدائي|وكيل الابتدائي|وكيل المتوسط|مدير المدرسة|مدير النظام', 'قائمة فرع السلامة بنين / الأهلي: الأدوار فقط (بلا رموز) من الحسابات الفعلية');
+  ok((await p.$$('.dl img')).length === 3 && (await p.$$eval('#gd option', e => e.map(x => x.textContent))).join('|') === 'التعليم الأهلي|التعليم الدولي (الدبلوما)|التربية الخاصة' && (await p.$$eval('#gb option', e => e.map(x => x.textContent))).join('|') === 'فرع السلامة بنين', 'ثلاثة شعارات مسارات؛ قسم البنين: فرع السلامة فقط');
   await p.selectOption('#gd', 'diploma');
-  ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'موجه قسم الدبلوما|وكيل قسم الدبلوما|مدير المدرسة|مدير النظام', 'قسم الدبلوما: دوراه + المدير والمهندس');
+  ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'مدير المدرسة|مدير النظام', 'مسار الدبلوما (بلا حسابات بعد): المدير والمهندس فقط');
   ok((await p.textContent('#lerr')).includes('قيد عمليات تهيئة قواعد البيانات'), 'دور قسم غير مهيّأ: رسالة قيد التهيئة');
   await p.click('#lf button'); await p.waitForTimeout(300);
   ok(await p.$('.hero') === null && (await p.textContent('#lerr')).includes('قيد عمليات تهيئة'), 'لا دخول إلى قسم غير مهيّأ');
   await p.click('.dl[data-d=special]');
-  ok(await p.inputValue('#gd') === 'special' && (await p.$$eval('#gu option', e => e.length)) === 4, 'النقر على شعار القسم يختار القسم');
+  ok(await p.inputValue('#gd') === 'special' && (await p.$$eval('#gu option', e => e.length)) === 2, 'النقر على شعار المسار يختاره');
   await p.selectOption('#gu', 'مدير المدرسة');
   ok((await p.textContent('#lerr')) === '' && await p.isVisible('#gp'), 'المدير متاح في كل قسم ويطلب رمزاً');
+  // قسم البنات: الصالحية فعّال، والسلامة «قريباً» (معطّل)
+  await p.click('#gback'); await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=g]'); await p.waitForSelector('#gb');
+  ok((await p.$$eval('#gb option', e => e.map(x => x.textContent + (x.disabled ? '#off' : '')))).join('|') === 'فرع الصالحية بنات|فرع السلامة بنات — قريباً#off', 'قسم البنات: الصالحية فعّال والسلامة بنات قريباً');
+  ok(await p.inputValue('#gb') === 'salihiyah-g' && (await p.$$eval('#gd option', e => e.map(x => x.value))).join() === 'ahli', 'فرع الصالحية: مسار أهلي فقط');
+  ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'موجهة الابتدائي - الصالحية بنات|مدير النظام|مديرة فرع الصالحية', 'فرع الصالحية: الموجهة ومديرة الفرع والمهندس');
+  // دخول موجهة فرع الصالحية بنات: تقرير بالمؤنث وتوقيعات الفرع
+  await p.selectOption('#gu', 'موجهة الابتدائي - الصالحية بنات'); await p.click('#lf button'); await p.waitForSelector('.hero');
+  ok((await p.textContent('.hero .sub2')).includes('فرع الصالحية بنات') && (await p.$$eval('[data-stu]', e => e.length)) === 3, 'موجهة الصالحية: ترى طالبات فرعها فقط، والترويسة تذكر الفرع');
+  await p.click('[data-stu] >> nth=0'); await p.waitForTimeout(600);
+  const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
+  ok(girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && girlSheet.includes('وكيلة المرحلة الابتدائية') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
+  ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
+  await p.click('#logout'); await p.waitForSelector('#gb'); await p.click('#gback'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
+  await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');
   ok(!(await p.content()).includes('1111') && !(await p.content()).includes('5555'), 'الرموز لا تظهر في الصفحة');
   await login('مدير المدرسة', 'خطأ');
@@ -107,7 +126,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v11.1'), 'رقم الإصدار v11.1 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.0-dev'), 'رقم الإصدار v12.0-dev ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -165,8 +184,8 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const http = require('http');
   const srv = http.createServer((q, res) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); } else { res.writeHead(200, { 'Content-Type': f.endsWith('.png') ? 'image/png' : f.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }); res.end(d); } }); }).listen(0);
   const pageUrl = 'http://127.0.0.1:' + srv.address().port + '/index.html';
-  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('#gu'); await pp.selectOption('#gu', user); if (await pp.isVisible('#gp')) await pp.fill('#gp', pin); await pp.click('#lf button'); await pp.waitForTimeout(800); };
-  await pp.goto(pageUrl); await pp.waitForSelector('#gu');
+  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu'); await pp.selectOption('#gu', user); if (await pp.isVisible('#gp')) await pp.fill('#gp', pin); await pp.click('#lf button'); await pp.waitForTimeout(800); };
+  await pp.goto(pageUrl); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
   ok(JSON.stringify(await pp.$$eval('#gu option', e => e.map(x => x.textContent))).includes('وكيل الابتدائي'), 'Pages: قائمة المستخدمين تُقرأ من ورقة Staff عبر doPost');
   ok(!(await pp.content()).includes('طالب 1') , 'Pages: لا بيانات تجريبية في الوضع الحي');
   await plogin('مدير المدرسة', 'خطأ');

@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v11.1';
+var VERSION = 'v12.0-dev';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -22,12 +22,57 @@ var PERIODS = { S1P1: { semester: 'الفصل الدراسي الأول', label:
 var DEFAULT_PERIOD = 'S1P1';
 // أسماء الموقِّعين في أسفل التقرير. تُقرأ من ورقة Config (المفتاح = اسم الدور كما هنا، والقيمة = الاسم)، وهذه القيم افتراضية إن غاب المفتاح.
 // الخانة الفارغة تظهر خط توقيع بلا اسم. مدير المدرسة واحد لكل الأقسام.
-var SIGN_KEYS = ['الأهلي - الابتدائي - الموجه', 'الأهلي - الابتدائي - الوكيل', 'الأهلي - المتوسط - الموجه', 'الأهلي - المتوسط - الوكيل',
-                 'الأهلي - الثانوي - الموجه', 'الأهلي - الثانوي - الوكيل', 'الدبلوما - الموجه', 'الدبلوما - الوكيل',
-                 'التربية الخاصة - الموجه', 'التربية الخاصة - الوكيل', 'مدير المدرسة', 'مدير المدرسة (EN)'];
 var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد حيدر', 'مدير المدرسة (EN)': 'Mr. Walid Haidar' };
 var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
-var STAGES = ['primary', 'middle', 'secondary'];
+var STAGES = ['kg', 'primary', 'middle', 'secondary'];
+// الفروع: بنين/بنات. خانة «الفرع» الفارغة = السلامة بنين (للتوافق مع البيانات الحالية).
+var BRANCHES = { 'salamah-b': { label: 'السلامة بنين', gender: 'm' }, 'salihiyah-g': { label: 'الصالحية بنات', gender: 'f' }, 'salamah-g': { label: 'السلامة بنات', gender: 'f' } };
+var DEFAULT_BRANCH = 'salamah-b';
+var BRANCH_MAP = { 'السلامة بنين': 'salamah-b', 'salamah-b': 'salamah-b', 'السلامة بنات': 'salamah-g', 'salamah-g': 'salamah-g', 'الصالحية بنات': 'salihiyah-g', 'الصالحية': 'salihiyah-g', 'salihiyah-g': 'salihiyah-g', 'الكل': 'all', 'all': 'all' };
+function branchOf_(v) { var t = String(v === null || v === undefined ? '' : v).trim(); return t ? (BRANCH_MAP[t] || t.toLowerCase()) : DEFAULT_BRANCH; }
+// الهيكل: الفرع ← المسار (القسم الحالي) ← المراحل
+var ORG = [
+  { branch: 'salamah-b', tracks: [{ dept: 'الأهلي', stages: ['primary', 'middle', 'secondary'] }, { dept: 'الدبلوما الأمريكية', stages: ['primary', 'middle', 'secondary'] }, { dept: 'التربية الخاصة', stages: ['primary', 'middle', 'secondary'] }] },
+  { branch: 'salihiyah-g', tracks: [{ dept: 'الأهلي', stages: ['primary', 'middle'] }] },
+  { branch: 'salamah-g', tracks: [{ dept: 'الأهلي', stages: ['kg', 'primary', 'middle', 'secondary'] }, { dept: 'الدبلوما الأمريكية', stages: ['kg', 'primary', 'middle', 'secondary'] }, { dept: 'التربية الخاصة', stages: ['primary', 'middle', 'secondary'] }] }
+];
+var STAGE_LABEL = { kg: 'رياض الأطفال', primary: 'الابتدائي', middle: 'المتوسط', secondary: 'الثانوي' };
+var STAGE_LABEL_DIP = { kg: 'KG', primary: 'Primary', middle: 'Middle', secondary: 'High' };
+var TRACK_SHORT = { 'الأهلي': 'الأهلي', 'الدبلوما الأمريكية': 'الدبلوما', 'التربية الخاصة': 'التربية الخاصة' };
+/** مفتاح اسم الموقّع في Config. بنين: المفاتيح القديمة كما هي. بنات: الفرع - المسار - المرحلة - الدور. */
+function signKey_(branch, dept, stage, role) {
+  var tr = TRACK_SHORT[dept] || dept;
+  if (branch === 'salamah-b') return (tr === 'الأهلي' ? 'الأهلي - ' + STAGE_LABEL[stage] : tr) + ' - ' + role;
+  return BRANCHES[branch].label + ' - ' + tr + ' - ' + STAGE_LABEL[stage] + ' - ' + (role === 'الموجه' ? 'الموجهة' : 'الوكيلة');
+}
+/** حسابات الأدوار للبنات (موجهة ووكيلة لكل مرحلة في كل فرع ومسار) + مديرة لكل فرع. */
+function girlsAccounts_() {
+  var out = [];
+  ORG.forEach(function (o) {
+    if (BRANCHES[o.branch].gender !== 'f') return;
+    o.tracks.forEach(function (t) {
+      t.stages.forEach(function (st) {
+        var lab = t.dept === 'الأهلي' ? STAGE_LABEL[st] : t.dept === 'الدبلوما الأمريكية' ? 'الدبلوما ' + STAGE_LABEL_DIP[st] : 'التربية الخاصة ' + STAGE_LABEL[st];
+        [['موجهة', 'موجهة'], ['وكيلة', 'وكيلة']].forEach(function (w) {
+          out.push({ username: w[0] + ' ' + lab + ' - ' + BRANCHES[o.branch].label, role: w[1], dept: t.dept, stage: STAGE_LABEL[st], branch: BRANCHES[o.branch].label, pin: '' });
+        });
+      });
+    });
+    out.push({ username: 'مديرة فرع ' + BRANCHES[o.branch].label.replace(' بنات', ''), role: 'مديرة المدرسة', dept: 'الكل', stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
+  });
+  return out;
+}
+var SIGN_KEYS = (function () {
+  var k = [];
+  ORG.forEach(function (o) { o.tracks.forEach(function (t) {
+    if (o.branch === 'salamah-b' && t.dept === 'الأهلي') t.stages.forEach(function (st) { k.push(signKey_(o.branch, t.dept, st, 'الموجه'), signKey_(o.branch, t.dept, st, 'الوكيل')); });
+    else if (o.branch === 'salamah-b') k.push(signKey_(o.branch, t.dept, 'primary', 'الموجه'), signKey_(o.branch, t.dept, 'primary', 'الوكيل'));
+    else t.stages.forEach(function (st) { k.push(signKey_(o.branch, t.dept, st, 'الموجه'), signKey_(o.branch, t.dept, st, 'الوكيل')); });
+  }); });
+  k.push('مدير المدرسة', 'مدير المدرسة (EN)', 'مديرة فرع الصالحية', 'مديرة فرع السلامة بنات', 'مديرة فرع الصالحية (EN)', 'مديرة فرع السلامة بنات (EN)');
+  return k;
+})();
+
 var CATS = ['strength', 'improve', 'recommend'];
 var MAX = { strength: 4, improve: 4, recommend: 3 };
 var MAX_CUSTOM_LEN = 120;
@@ -39,10 +84,10 @@ var MAX_FAILS_ALL = 40;   // حدّ عام للمحاولات الخاطئة ف�
 // أسماء الأعمدة المقبولة لكل مفتاح داخلي (الأولى هي الاسم المعتمد عند الإنشاء)
 var HDR = {
   Students: { id: ['رقم الطالب (داخلي)', 'id'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'], grade: ['الصف', 'grade'],
-              section: ['الشعبة', 'section'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
+              section: ['الشعبة', 'section'], branch: ['الفرع', 'branch'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
   Staff:    { username: ['اسم المستخدم', 'username'], role: ['الدور', 'role'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'],
-              pin: ['رمز الدخول', 'pin'], active: ['فعّال', 'active'], name: ['الاسم', 'name'], email: ['البريد (اختياري)', 'البريد (دومين المدرسة)', 'email'] },
-  Library:  { id: ['id'], category: ['category'], text: ['text'], stage: ['stage'], active: ['active'], lang: ['lang', 'اللغة'] },
+              pin: ['رمز الدخول', 'pin'], active: ['فعّال', 'active'], name: ['الاسم', 'name'], branch: ['الفرع', 'branch'], email: ['البريد (اختياري)', 'البريد (دومين المدرسة)', 'email'] },
+  Library:  { id: ['id'], category: ['category'], text: ['text'], stage: ['stage'], active: ['active'], lang: ['lang', 'اللغة'], gender: ['gender', 'الجنس'] },
   Config:   { key: ['المفتاح', 'key'], value: ['القيمة', 'value'], note: ['ملاحظة', 'note'] },
   Reports:  { id: ['id'], studentId: ['studentId'], year: ['year'], period: ['period'], status: ['status'], createdBy: ['createdBy'], createdAt: ['createdAt'],
               updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'] },
@@ -50,9 +95,9 @@ var HDR = {
   Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] }
 };
 var HDR_ORDER = {
-  Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active'],
-  Staff: ['username', 'role', 'department', 'stage', 'pin', 'active', 'name', 'email'],
-  Library: ['id', 'category', 'text', 'stage', 'active', 'lang'],
+  Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active', 'branch'],
+  Staff: ['username', 'role', 'department', 'stage', 'pin', 'active', 'name', 'email', 'branch'],
+  Library: ['id', 'category', 'text', 'stage', 'active', 'lang', 'gender'],
   Config: ['key', 'value', 'note'],
   Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl'],
   Items: ['reportId', 'category', 'text', 'source', 'order'],
@@ -61,8 +106,8 @@ var HDR_ORDER = {
 
 var DEPT_MAP = { 'الأهلي': 'ahli', 'الاهلي': 'ahli', 'ahli': 'ahli', 'الدبلوما الأمريكية': 'diploma', 'الدبلوما': 'diploma', 'diploma': 'diploma',
                  'التربية الخاصة': 'special', 'special': 'special', 'الكل': 'all', 'all': 'all' };
-var STAGE_MAP = { 'ابتدائي': 'primary', 'primary': 'primary', 'متوسط': 'middle', 'middle': 'middle', 'ثانوي': 'secondary', 'secondary': 'secondary', 'الكل': 'all', 'all': 'all' };
-var ROLE_MAP = { 'موجه طلابي': 'counselor', 'counselor': 'counselor', 'وكيل شؤون الطلاب': 'deputy', 'deputy': 'deputy',
+var STAGE_MAP = { 'الابتدائي': 'primary', 'الابتدائية': 'primary', 'المتوسط': 'middle', 'المتوسطة': 'middle', 'الثانوي': 'secondary', 'الثانوية': 'secondary', 'رياض الأطفال': 'kg', 'رياض اطفال': 'kg', 'روضة': 'kg', 'kg': 'kg', 'kg school': 'kg', 'ابتدائي': 'primary', 'primary': 'primary', 'متوسط': 'middle', 'middle': 'middle', 'ثانوي': 'secondary', 'secondary': 'secondary', 'الكل': 'all', 'all': 'all' };
+var ROLE_MAP = { 'موجهة': 'counselor', 'موجهة طلابية': 'counselor', 'وكيلة': 'deputy', 'وكيلة شؤون الطالبات': 'deputy', 'مديرة المدرسة': 'principal', 'مديرة': 'principal', 'موجه طلابي': 'counselor', 'counselor': 'counselor', 'وكيل شؤون الطلاب': 'deputy', 'deputy': 'deputy',
                  'مدير المدرسة': 'principal', 'principal': 'principal', 'مدير النظام': 'admin', 'admin': 'admin' };
 // أدوار بمسمى الوظيفة والمرحلة معاً (اسم الدور = اسم المستخدم): تُستنتج المرحلة منها إن تُركت خانة المرحلة فارغة
 var POS_MAP = { 'موجه الابتدائي': ['counselor', 'primary'], 'موجه المتوسط': ['counselor', 'middle'], 'موجه الثانوي': ['counselor', 'secondary'],
@@ -274,6 +319,10 @@ function addMissingStaff() {
     if (have[r[0]]) return;
     appendObj_('Staff', { username: r[0], role: r[0], department: r[1], stage: '', pin: '', active: 'نعم' }); added.push(r[0]);
   });
+  girlsAccounts_().forEach(function (g) {
+    if (have[g.username]) return;
+    appendObj_('Staff', { username: g.username, role: g.role, department: g.dept, stage: g.stage, pin: g.pin, active: 'نعم', branch: g.branch }); added.push(g.username);
+  });
   Logger.log(added.length ? 'أُضيف: ' + added.join('، ') : 'كل حسابات الأدوار موجودة.');
 }
 
@@ -342,7 +391,9 @@ function ctxOfRow_(s) {
   if (['principal', 'admin'].indexOf(ri.role) >= 0) { if (!stages.length) stages = ['all']; if (!depts.length) depts = ['all']; }
   else if (!depts.length) depts = [ri.dept || 'ahli'];
   if (!stages.length) throw new Error('حساب بلا مرحلة.');
-  return { email: trim_(s.username), username: trim_(s.username), name: trim_(s.name) || trim_(s.username), role: ri.role, departments: depts, stages: stages };
+  var brs = list_(BRANCH_MAP, s.branch);
+  if (ri.role === 'admin') brs = ['all']; else if (!brs.length) brs = [DEFAULT_BRANCH];
+  return { email: trim_(s.username), username: trim_(s.username), name: trim_(s.name) || trim_(s.username), role: ri.role, departments: depts, stages: stages, branches: brs };
 }
 
 function ctx_(token) {
@@ -352,6 +403,7 @@ function ctx_(token) {
 }
 
 /** الرمز مطلوب لمدير المدرسة ومدير النظام فقط؛ الموجه والوكيل بلا رمز (قرار المالك). */
+function ctx_branches_(c) { return c.branches.map(function (b) { return b === 'all' ? { key: 'all', label: 'كل الفروع', gender: '' } : { key: b, label: (BRANCHES[b] || { label: b }).label, gender: (BRANCHES[b] || { gender: 'm' }).gender }; }); }
 function needsPin_(s) { var r = roleInfo_(s.role).role; return r === 'principal' || r === 'admin'; }
 
 /** قائمة الدخول: الاسم والدور والقسم، وهل يلزم رمز، وهل القسم/الدور مهيّأ (فيه طلاب ضمن صلاحيته). */
@@ -359,12 +411,12 @@ function api_users() {
   var studs = tableC_('Students', 300).filter(function (x) { return truthy_(x.active); });
   return tableC_('Staff', 60).filter(function (s) { return truthy_(s.active) && trim_(s.username); })
     .map(function (s) {
-      var ready = false, dept = 'all';
+      var ready = false, dept = 'all', branch = 'all', stage = 'all';
       try {
-        var c = ctxOfRow_(s); dept = c.departments.length === 1 ? c.departments[0] : 'all';
+        var c = ctxOfRow_(s); dept = c.departments.length === 1 ? c.departments[0] : 'all'; branch = c.branches.length === 1 ? c.branches[0] : 'all'; stage = c.stages.join('+');
         ready = c.role === 'principal' || c.role === 'admin' || studs.some(function (x) { return canSee_(c, x); });
       } catch (e) {}
-      return { username: trim_(s.username), role: trim_(s.role), needsPin: needsPin_(s), dept: dept, ready: ready };
+      return { username: trim_(s.username), role: trim_(s.role), needsPin: needsPin_(s), dept: dept, ready: ready, branch: branch, stage: stage };
     });
 }
 
@@ -395,7 +447,10 @@ function api_logout(token) { if (token) CacheService.getScriptCache().remove('to
 /* ───────────── الصلاحيات ───────────── */
 
 function canSee_(ctx, s) {
-  if (ctx.role === 'principal' || ctx.role === 'admin') return true;
+  if (ctx.role === 'admin') return true;
+  var b = branchOf_(s.branch);
+  if (ctx.branches.indexOf('all') < 0 && ctx.branches.indexOf(b) < 0) return false;
+  if (ctx.role === 'principal') return true;
   var d = norm_(DEPT_MAP, s.department), st = norm_(STAGE_MAP, s.stage);
   return (ctx.departments.indexOf('all') >= 0 || ctx.departments.indexOf(d) >= 0) && (ctx.stages.indexOf('all') >= 0 || ctx.stages.indexOf(st) >= 0);
 }
@@ -410,7 +465,7 @@ function stageOf_(s) { return norm_(STAGE_MAP, s.stage); }
 
 /* ───────────── واجهة برمجية (تُستدعى من الصفحة؛ الوسيط الأول دائماً token) ───────────── */
 
-function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_() }; }
+function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(c) }; }
 
 function api_students(token) { return listStudents_(ctx_(token)); }
 
@@ -423,10 +478,13 @@ function visibleStudents_(ctx) { return tableC_('Students', 300).filter(function
 
 function listStudents_(ctx, studs, reports) {
   reports = reports || statusMap_();
+  var multi = ctx.branches.indexOf('all') >= 0 || ctx.branches.length > 1;
   return (studs || visibleStudents_(ctx))
     .map(function (s) {
+      var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b, gender: 'm' }, base = (trim_(s.grade) + ' ' + trim_(s.section)).trim();
       return { id: trim_(s.id), name: trim_(s.name), name_en: trim_(s.name_en), department: trim_(s.department), stage: stageOf_(s),
-               grade: trim_(s.grade), section: trim_(s.section), class: (trim_(s.grade) + ' ' + trim_(s.section)).trim(), status: reports[trim_(s.id)] || 'NONE' };
+               grade: trim_(s.grade), section: trim_(s.section), classLabel: base, class: base + (multi ? ' — ' + bi.label : ''), status: reports[trim_(s.id)] || 'NONE',
+               branch: b, branchLabel: bi.label, gender: bi.gender };
     });
 }
 
@@ -450,14 +508,14 @@ function stats_(ctx, studs, status) {
 function library_(ctx) {
   var en = !ctx || ctx.role === 'principal' || ctx.role === 'admin' || ctx.departments.indexOf('diploma') >= 0 || ctx.departments.indexOf('all') >= 0;
   return tableC_('Library', 600).filter(function (l) { return truthy_(l.active) && (en || (trim_(l.lang) || 'ar') !== 'en'); })
-    .map(function (l) { return { id: l.id, category: trim_(l.category), text: trim_(l.text), stage: l.stage, lang: trim_(l.lang) || 'ar' }; });
+    .map(function (l) { return { id: l.id, category: trim_(l.category), text: trim_(l.text), stage: l.stage, lang: trim_(l.lang) || 'ar', gender: trim_(l.gender) || 'm' }; });
 }
 function api_library(token) { return library_(ctx_(token)); }
 
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_() },
+  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx) },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
 }
 
@@ -701,12 +759,13 @@ function checkSetup() {
     if (!ds.length && ['counselor', 'deputy'].indexOf(ri.role) >= 0) ds = [ri.dept || 'ahli'];
     ok(ds.every(function (d) { return ['ahli', 'diploma', 'special', 'all'].indexOf(d) >= 0; }), n + ': القسم معروف («' + trim_(s.department) + '»)');
     ok(ss.length > 0 && ss.every(function (x) { return STAGES.indexOf(x) >= 0 || x === 'all'; }), n + ': المرحلة معروفة («' + trim_(s.stage) + '»)');
+    ok(list_(BRANCH_MAP, s.branch).every(function (b) { return b === 'all' || !!BRANCHES[b]; }), n + ': الفرع معروف («' + trim_(s.branch) + '»)');
     if (needsPin_(s)) ok(trim_(s.pin).length >= 4, n + ': رمز الدخول موجود (4 خانات فأكثر)');
     if (trim_(s.pin) && trim_(s.pin).indexOf('sha256:') !== 0) warn(n + ': الرمز مخزّن صريحاً؛ الأفضل hashPin()');
     ok(['نعم', 'لا'].indexOf(trim_(s.active)) >= 0, n + ': «فعّال» نعم أو لا');
     if (truthy_(s.active)) {
       activeRoles[ri.role] = (activeRoles[ri.role] || 0) + 1;
-      if (['counselor', 'deputy'].indexOf(ri.role) >= 0 && ds.indexOf('ahli') >= 0) ss.forEach(function (x) { cover[ri.role + '|' + x] = true; });
+      if (['counselor', 'deputy'].indexOf(ri.role) >= 0 && ds.indexOf('ahli') >= 0 && branchOf_(s.branch) === DEFAULT_BRANCH) ss.forEach(function (x) { cover[ri.role + '|' + x] = true; });
     }
   });
   ok(activeRoles.principal >= 1, 'يوجد مدير مدرسة فعّال');
@@ -717,6 +776,7 @@ function checkSetup() {
     var id = trim_(s.id), st = norm_(STAGE_MAP, s.stage);
     ok(!!id && !ids[id], 'Students صف ' + s._row + ': رقم داخلي موجود وغير مكرر'); ids[id] = 1;
     ok(STAGES.indexOf(st) >= 0, 'Students صف ' + s._row + ': المرحلة معروفة («' + trim_(s.stage) + '»)');
+    ok(!trim_(s.branch) || !!BRANCHES[branchOf_(s.branch)], 'Students صف ' + s._row + ': الفرع معروف («' + trim_(s.branch) + '»)');
     ok(!!trim_(s.name) && !!trim_(s.grade), 'Students صف ' + s._row + ': الاسم والصف معبّأان');
     if (truthy_(s.active)) perStage[st] = (perStage[st] || 0) + 1;
   });
@@ -754,6 +814,11 @@ function selfTest() {
   appendObj_('Staff', { username: 'TEST_وكيل دبلوما', role: 'وكيل قسم الدبلوما', department: '', stage: '', pin: '', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-1', department: 'الأهلي', stage: 'ابتدائي', grade: 'الثالث الابتدائي', section: 'أ', name: 'TEST_طالب ابتدائي', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-2', department: 'الأهلي', stage: 'متوسط', grade: 'الأول المتوسط', section: 'أ', name: 'TEST_طالب متوسط', active: 'نعم' });
+  appendObj_('Students', { id: 'TEST-4', department: 'الأهلي', stage: 'رياض الأطفال', grade: 'رياض أطفال 1', section: 'أ', name: 'TEST_طالبة روضة', active: 'نعم', branch: 'السلامة بنات' });
+  appendObj_('Students', { id: 'TEST-5', department: 'الأهلي', stage: 'ابتدائي', grade: 'الأول الابتدائي', section: 'أ', name: 'TEST_طالبة صالحية', active: 'نعم', branch: 'الصالحية بنات' });
+  appendObj_('Staff', { username: 'TEST_موجهة روضة', role: 'موجهة', department: 'الأهلي', stage: 'رياض الأطفال', pin: '', active: 'نعم', branch: 'السلامة بنات' });
+  appendObj_('Staff', { username: 'TEST_مديرة الصالحية', role: 'مديرة المدرسة', department: 'الكل', stage: 'الكل', pin: '9999', active: 'نعم', branch: 'الصالحية بنات' });
+  appendObj_('Staff', { username: 'TEST_مهندس', role: 'مدير النظام', department: 'الكل', stage: 'الكل', pin: '9999', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-3', department: 'الدبلوما الأمريكية', stage: 'ابتدائي', grade: 'Grade 3', section: 'A', name: 'TEST_طالب دبلوما', active: 'نعم' });
   bustAll_();
   try {
@@ -763,7 +828,17 @@ function selfTest() {
     ok(ids(c) === 'TEST-1', 'موجه الأهلي/الابتدائي يرى TEST-1 فقط');
     ok(ids(d) === 'TEST-2', 'وكيل الأهلي/المتوسط يرى TEST-2 فقط');
     ok(ids(cd) === 'TEST-3', 'موجه الدبلوما يرى طلاب الدبلوما فقط');
-    ok(ids(p) === 'TEST-1,TEST-2,TEST-3', 'المدير يرى كل الأقسام');
+    ok(ids(p).split(',').sort().join() === 'TEST-1,TEST-2,TEST-3', 'مدير البنين يرى كل أقسام فرعه');
+    var gk = ctxFor_('TEST_موجهة روضة'), gp = ctxFor_('TEST_مديرة الصالحية'), ad = ctxFor_('TEST_مهندس');
+    ok(ids(gk) === 'TEST-4' && ids(gp) === 'TEST-5' && ids(ad).split(',').sort().join() === 'TEST-1,TEST-2,TEST-3,TEST-4,TEST-5', 'البنات: الموجهة ترى فرعها ومرحلتها فقط، ومديرة كل فرع ترى فرعها، والمهندس يرى الكل');
+    ok(ids(c).indexOf('TEST-4') < 0 && ids(p).indexOf('TEST-4') < 0 && ids(p).indexOf('TEST-5') < 0, 'مدير/موجه البنين لا يريان طالبات');
+    throws(function () { getReport_(c, 'TEST-4'); }, 'موجه البنين لا يقرأ طالبة');
+    throws(function () { getReport_(gk, 'TEST-1'); }, 'موجهة البنات لا تقرأ طالباً');
+    var lk = listStudents_(gk).filter(function (x) { return x.id === 'TEST-4'; })[0];
+    ok(lk.gender === 'f' && lk.stage === 'kg' && lk.branchLabel === 'السلامة بنات' && lk.classLabel === 'رياض أطفال 1 أ', 'قائمة الطالبات تعيد gender=f ومرحلة kg والفرع');
+    ok(Object.keys(stats_(gk).stages).join() === 'kg', 'إحصاءات رياض الأطفال تظهر لموجهة الروضة فقط');
+    ok(listStudents_(ad).some(function (x) { return x.id === 'TEST-4' && /—/.test(x.class); }), 'للمهندس: اسم الفصل يحمل اسم الفرع حين تتعدد الفروع');
+    ok(girlsAccounts_().length === 28, 'حسابات البنات مولّدة: 26 موجهة/وكيلة + مديرتان (' + girlsAccounts_().length + ')');
     throws(function () { getReport_(c, 'TEST-2'); }, 'موجه الابتدائي لا يقرأ طالباً من المتوسط');
     throws(function () { getReport_(c, 'TEST-3'); }, 'موجه الأهلي لا يقرأ طالباً من الدبلوما');
     throws(function () { ctxFor_('TEST_معطّل'); }, 'الحساب المعطّل مرفوض');

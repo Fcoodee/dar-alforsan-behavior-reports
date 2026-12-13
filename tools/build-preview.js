@@ -22,8 +22,9 @@ fs.writeFileSync(path.join(out, 'index.html'), page);
 fs.copyFileSync(path.join(root, 'data.js'), path.join(out, 'data.js'));
 fs.copyFileSync(path.join(root, 'tools', 'preview', 'prelude.js'), path.join(out, 'prelude.js'));
 // Code.gs داخل دالة معزولة حتى لا تتعارض متغيراته العامة (VERSION, MAX…) مع سكربت الواجهة؛ تُكشَف فقط دوال الواجهة البرمجية
-fs.writeFileSync(path.join(out, 'code.js'), '(function(){\n' + fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;Object.keys(API_MAP).forEach(function(k){window[k]=API_MAP[k];});window.setup=setup;window.selfTest=selfTest;window.checkSetup=checkSetup;\n})();');
+fs.writeFileSync(path.join(out, 'code.js'), '(function(){\n' + fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;Object.keys(API_MAP).forEach(function(k){window[k]=API_MAP[k];});window.setup=setup;window.addMissingStaff=addMissingStaff;window.selfTest=selfTest;window.checkSetup=checkSetup;\n})();');
 const en = fs.readFileSync(path.join(root, 'tools', 'preview', 'library_en.json'), 'utf8');
-fs.writeFileSync(path.join(out, 'boot.js'), 'window.__LIB_EN=' + en + ';\n' + fs.readFileSync(path.join(root, 'tools', 'preview', 'boot.js'), 'utf8'));
+const arf = fs.readFileSync(path.join(root, 'tools', 'preview', 'library_ar_f.json'), 'utf8'), enf = fs.readFileSync(path.join(root, 'tools', 'preview', 'library_en_f.json'), 'utf8');
+fs.writeFileSync(path.join(out, 'boot.js'), 'window.__LIB_EN=' + en + ';window.__LIB_AR_F=' + arf + ';window.__LIB_EN_F=' + enf + ';\n' + fs.readFileSync(path.join(root, 'tools', 'preview', 'boot.js'), 'utf8'));
 fs.readdirSync(path.join(root, 'assets')).filter(f => f.endsWith('.png')).forEach(f => fs.copyFileSync(path.join(root, 'assets', f), path.join(out, 'assets', f)));
 console.log('بُنيت المعاينة في', out, '·', (page.length / 1024).toFixed(0) + 'KB');
