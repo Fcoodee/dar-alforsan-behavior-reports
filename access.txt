@@ -9,3 +9,6 @@ dep0,pbkdf2:150000:5925224107d3d8ee:2852a0942ef36d245fa07da746d2ecd8b662d040abd9
 dep1,pbkdf2:150000:9bfb0e36acfd527a:351c281785a6f8cde05c3823c7c8b5c57df5741958f3321b87573de25ad91328,deputy,middle+secondary,وكيل شؤون الطلاب — المتوسط والثانوي
 mgr,pbkdf2:150000:56ada76f42eef7e3:54c16ca6037ed3dd6037b06184bbd814a1ef6cea7396caa526f0929b41797aca,principal,all,مدير المدرسة
 syseng,pbkdf2:150000:da45a584c8bd5c46:85facde265987d6372901463fa8067d4bdd4b4ec616c38acc27f8e72c8ae8b96,admin,all,مهندس النظام
+# رموز دخول الأقسام في صفحة الهبوط (الدور gate): gate-b للبنين وgate-g للبنات
+gate-b,pbkdf2:150000:51c4278f4ce1d154:beee1be015ab4d62b99bc83910d82797df83c34e962c5c933fef845675097054,gate,all,رمز قسم البنين
+gate-g,pbkdf2:150000:d7687a499da20c58:c4a7e5ead356a811cb1e90eb88209bcffcc608ad97dea792550b1d9b3eb953e9,gate,all,رمز قسم البنات

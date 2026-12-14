@@ -46,12 +46,15 @@ ok(!chk.some(l => l.startsWith('راجع')), 'checkSetup: لا بنود «راج
 ok(chk.some(l => l.startsWith('تنبيه')), 'checkSetup: ينبّه إلى مرحلة بلا موجه/وكيل أو رمز صريح');
 ok(!chk.join(' ').includes('1111'), 'checkSetup لا يطبع الرموز');
 const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجماعي مع التأكيد')) && st.some(l => l.includes('getReports')) && st.some(l => l.includes('api_boot')), 'selfTest: نُفّذت فحوص التطبيق الجماعي وgetReports وapi_boot كلها (' + st.length + ' سطراً)'); ok(Array.isArray(st) && st.length > 20 && !st.some(l => /^(فشل|خطأ)/.test(l)), 'selfTest على Code.gs: بلا فشل ' + (Array.isArray(st) ? st.filter(l => /^(فشل|خطأ)/.test(l)).join(' | ') : typeof st));
+const PINS = { b: '1448', g: '1449' };
+const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + ']'); await pg.waitForSelector('.pinp'); for (const d of PINS[sec]) await pg.click('.pinp [data-k="' + d + '"]'); await pg.waitForSelector('.pinp', { state: 'detached' }); };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.exposeFunction('__call', (fn, args) => { try { return { v: JSON.parse(JSON.stringify(__api[fn](...args) ?? null)) }; } catch (e) { return { e: e.message }; } });
+  await p.addInitScript(t => { window.ACCESS_TXT = t; }, fs.readFileSync(path.join(root, 'access.txt'), 'utf8'));
   await p.addInitScript(() => {
     const mk = (ok, fail) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => mk(f, fail) : k === 'withFailureHandler' ? f => mk(ok, f)
       : (...a) => { window.__call(k, a).then(r => r.e !== undefined ? fail && fail({ message: r.e }) : ok && ok(r.v)); } });
@@ -60,12 +63,20 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const login = async (user, pin) => {
     await p.goto('file://' + path.join(root, 'apps-script', 'Index.html'));
     await p.evaluate(() => sessionStorage.clear()); await p.reload();
-    await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu'); await p.selectOption('#gu', user); if (await p.isVisible('#gp')) await p.fill('#gp', pin); await p.click('#lf button'); await p.waitForTimeout(700);
+    await p.waitForSelector('.sec-card'); await secIn(p, 'b'); await p.waitForSelector('#gu'); await p.selectOption('#gu', user); if (await p.isVisible('#gp')) await p.fill('#gp', pin); await p.click('#lf button'); await p.waitForTimeout(700);
   };
 
   await p.goto('file://' + path.join(root, 'apps-script', 'Index.html')); await p.waitForSelector('.sec-card');
   ok((await p.$$('.sec-card')).length === 2 && (await p.textContent('.land')).includes('مكتبة عبارات معتمدة') && (await p.textContent('.land')).includes('منصة تقارير الأداء السلوكي') && (await p.$$('.steps li')).length === 4 && (await p.$$('#gu')).length === 0, 'صفحة الهبوط: تعريف بالمنصة وبطاقتان (بنات/بنين) قبل الدخول');
-  await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
+  // قفل رمز القسم: رمز خاطئ يُرفض، وصحيح يفتح، والبنات رمزها مختلف
+  await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('.pinp');
+  for (const d of '1449') await p.click('.pinp [data-k="' + d + '"]'); await p.waitForTimeout(700);
+  ok((await p.textContent('.pine')).includes('غير صحيح') && (await p.$('#gu')) === null, 'رمز قسم البنين: رمز البنات يُرفض');
+  await p.keyboard.press('Escape'); await p.waitForSelector('.pinp', { state: 'detached' });
+  await p.click('.sec-card[data-sec=g]'); await p.waitForSelector('.pinp'); for (const d of '1449') await p.keyboard.press(d); await p.waitForSelector('#gb', { timeout: 5000 }).catch(() => {});
+  ok((await p.$('#gb')) !== null || (await p.$('#gu')) !== null, 'رمز قسم البنات 1449 يفتح القسم (لوحة المفاتيح)');
+  await p.click('#gback'); await p.waitForSelector('.sec-card');
+  await secIn(p, 'b'); await p.waitForSelector('#gu');
   const names = await p.$$eval('#gu option', e => e.map(x => x.textContent));
   ok(names.join('|') === 'موجه الابتدائي|وكيل الابتدائي|وكيل المتوسط|مدير المدرسة|مدير النظام', 'قائمة فرع السلامة بنين / الأهلي: الأدوار فقط (بلا رموز) من الحسابات الفعلية');
   ok((await p.$$('.dl img')).length === 3 && (await p.$$eval('#gd option', e => e.map(x => x.textContent))).join('|') === 'التعليم الأهلي|التعليم الدولي (الدبلوما)|التربية الخاصة' && (await p.$$eval('#gb option', e => e.map(x => x.textContent))).join('|') === 'فرع السلامة بنين', 'ثلاثة شعارات مسارات؛ قسم البنين: فرع السلامة فقط');
@@ -79,7 +90,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await p.selectOption('#gu', 'مدير المدرسة');
   ok((await p.textContent('#lerr')) === '' && await p.isVisible('#gp'), 'المدير متاح في كل قسم ويطلب رمزاً');
   // قسم البنات: الصالحية فعّال، والسلامة «قريباً» (معطّل)
-  await p.click('#gback'); await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=g]'); await p.waitForSelector('#gb');
+  await p.click('#gback'); await p.waitForSelector('.sec-card'); await secIn(p, 'g'); await p.waitForSelector('#gb');
   ok((await p.$$eval('#gb option', e => e.map(x => x.textContent + (x.disabled ? '#off' : '')))).join('|') === 'فرع الصالحية بنات|فرع السلامة بنات — قريباً#off', 'قسم البنات: الصالحية فعّال والسلامة بنات قريباً');
   ok(await p.inputValue('#gb') === 'salihiyah-g' && (await p.$$eval('#gd option', e => e.map(x => x.value))).join() === 'ahli', 'فرع الصالحية: مسار أهلي فقط');
   ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'موجهة الابتدائي - الصالحية بنات|مدير النظام|مديرة فرع الصالحية', 'فرع الصالحية: الموجهة ومديرة الفرع والمهندس');
@@ -93,7 +104,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
   const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
   ok(!(/ابنتنا/.test(mixSheet)) && mixSheet.includes('ابننا') && mixSheet.includes('الموجهة الطلابية') && mixSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && mixOpts.includes('يلتزم بتعليمات المعلم') && (await p.$$eval('.gx', e => e.length)) === 1, 'الصالحية المختلطة: الطالب (بنين) بصياغة المذكر، والتوقيعات بحسب الفرع (موجهة)، وشارة «بنين» في القائمة');
-  await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
+  await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await secIn(p, 'b'); await p.waitForSelector('#gu');
   await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');
   ok(!(await p.content()).includes('1111') && !(await p.content()).includes('5555'), 'الرموز لا تظهر في الصفحة');
@@ -147,7 +158,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   ok(nz(data.Reports) === 2 && nz(data.Items) === 4, 'كُتب صف في Reports وثلاثة بنود في Items (+الرأس)');
   ok(data.Reports[1].includes('موجه الابتدائي'), 'منشئ التقرير مسجّل باسم الدور');
   ok(data.Items.slice(1).every(r => !String(r.join()).includes('طالب')), 'ورقة Items لا تحوي اسم الطالب (الربط بالرقم الداخلي فقط)');
-  await p.click('#logout'); await p.waitForSelector('.sec-card'); await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
+  await p.click('#logout'); await p.waitForSelector('.sec-card'); await secIn(p, 'b'); await p.waitForSelector('#gu');
   ok(await p.$('.hero') === null, 'تسجيل الخروج يعيد شاشة الدخول');
   await login('وكيل الابتدائي', ''); await p.waitForSelector('.hero');
   ok((await p.textContent('.hero .pl.act b')) === '1', 'شارة وكيل الابتدائي: بانتظارك 1 (من api_stats)');
@@ -187,8 +198,8 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   const http = require('http');
   const srv = http.createServer((q, res) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); } else { res.writeHead(200, { 'Content-Type': f.endsWith('.png') ? 'image/png' : f.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }); res.end(d); } }); }).listen(0);
   const pageUrl = 'http://127.0.0.1:' + srv.address().port + '/index.html';
-  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu'); await pp.selectOption('#gu', user); if (await pp.isVisible('#gp')) await pp.fill('#gp', pin); await pp.click('#lf button'); await pp.waitForTimeout(800); };
-  await pp.goto(pageUrl); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
+  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu'); await pp.selectOption('#gu', user); if (await pp.isVisible('#gp')) await pp.fill('#gp', pin); await pp.click('#lf button'); await pp.waitForTimeout(800); };
+  await pp.goto(pageUrl); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu');
   ok(JSON.stringify(await pp.$$eval('#gu option', e => e.map(x => x.textContent))).includes('وكيل الابتدائي'), 'Pages: قائمة المستخدمين تُقرأ من ورقة Staff عبر doPost');
   ok(!(await pp.content()).includes('طالب 1') , 'Pages: لا بيانات تجريبية في الوضع الحي');
   await plogin('مدير المدرسة', 'خطأ');
@@ -198,7 +209,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await plogin('موجه الابتدائي', ''); await pp.waitForSelector('.hero');
   ok((await pp.$$eval('[data-stu]', e => e.length)) > 0, 'خادم قديم بلا api_boot: الواجهة تعود للاستدعاءات المنفصلة ويمكن الدخول');
   blockBoot = false;
-  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
+  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu');
   await plogin('موجه الابتدائي', ''); await pp.waitForSelector('.hero');
   slowMs = 900;
   const nxt = await pp.$$eval('[data-stu]', e => e.map(x => x.dataset.stu));
@@ -236,7 +247,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   await pp.click('[data-go=SUBMITTED]'); await pp.waitForTimeout(600);
   ok((await pp.textContent('.badge.b-SUBMITTED')) === 'بانتظار الوكيل', 'Pages: الإرسال يُكتب في ورقتي Reports وItems');
   ok(seen.length > 5 && seen.every(x => x.m === 'POST' && /^text\/plain/.test(x.ct)), 'Pages: كل الطلبات POST بنوع text/plain (بلا preflight): ' + seen.length + ' طلباً');
-  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await pp.click('.sec-card[data-sec=b]'); await pp.waitForSelector('#gu');
+  await pp.click('#logout'); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu');
   await plogin('وكيل الابتدائي', ''); await pp.waitForSelector('.hero');
   ok((await pp.textContent('.hero .pl.act b')) === '1', 'Pages: شارة الوكيل تعكس حالة القاعدة (بانتظارك 1)');
   // ───── الإجراءات الجماعية: تطبيق موحّد + تصدير PDF لكل طالب (وكيل الابتدائي على Pages) ─────
