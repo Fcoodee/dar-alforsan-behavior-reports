@@ -16,6 +16,10 @@ async function suite(b,url,tag){
  ok((await p.textContent('.hero')).includes('موجه المرحلة الابتدائية'),tag+' دخول dar0 كموجه ابتدائي');
  ok((await p.$$eval('[data-cls]',e=>e.length))===8,tag+' الموجه يرى 8 شعب ابتدائية فقط');
  ok(await p.$('.ub')===null,tag+' الموجه لا يرى شريط الفريق');
+ {const c0=await p.evaluate(()=>S.cur);await p.click('#navNext');await p.waitForTimeout(300);const c1=await p.evaluate(()=>S.cur);
+  ok(c0!==c1&&await p.$('#clsSel')!==null&&(await p.textContent('.navb')).includes('2 من'),tag+' تنقّل «التالي» بين طلاب الفصل وقائمة الفصول المنسدلة');
+  await p.click('#navPrev');await p.waitForTimeout(300);ok(await p.evaluate(()=>S.cur)===c0,tag+' تنقّل «السابق» يعود للطالب الأول');
+  const total=await p.evaluate(()=>S.students.filter(s=>s.class===S.cls).length);ok((await p.$$eval('[data-stu]',e=>e.length))===total,tag+' قائمة الفصل تعرض كل طلابه');}
  // يحرر ويرسل AHL-P-0001
  await p.evaluate(async()=>{await pick('AHL-P-0001');await toggle('strength',S.lib.find(l=>l.category==='strength').text);await toggle('improve',S.lib.find(l=>l.category==='improve').text);await toggle('recommend',S.lib.find(l=>l.category==='recommend').text);});
  await p.click('[data-go=SUBMITTED]');await p.waitForTimeout(300);

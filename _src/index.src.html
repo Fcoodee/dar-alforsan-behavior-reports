@@ -33,6 +33,12 @@ h1{margin:0;font-size:21px;font-weight:800}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 .btn.sel{background:var(--pri);border-color:var(--pri);color:#fff}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
+.clsbox{display:flex;flex-direction:column;gap:6px}.clsrow{display:flex;gap:6px;align-items:stretch}.clsrow select{flex:1;min-width:0;min-height:48px;border:1px solid #9fb0bd;border-radius:8px;padding:0 6px;font:inherit;font-size:14px;font-weight:700;background:#fff}.clsrow .btn{min-width:44px;font-size:20px;padding:0}
+.cprog{display:flex;align-items:center;gap:8px}.cprog .bar{flex:1;height:8px}.cprog small{white-space:nowrap;color:var(--mut);font-weight:700}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg2 .btn{padding:0 8px;font-size:13px}
+.st2{flex-wrap:nowrap;gap:8px;min-height:44px;padding:4px 10px;border-inline-start:5px solid #c3cfd8}.st2 b{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st2 .badge{font-size:11.5px;padding:2px 8px;white-space:nowrap}
+.st2.k-DRAFT{border-inline-start-color:#8a99a6}.st2.k-SUBMITTED{border-inline-start-color:#d99a1e}.st2.k-REVIEWED{border-inline-start-color:#1b6a96}.st2.k-APPROVED,.st2.k-PUBLISHED{border-inline-start-color:#1d4a2c}.st2.sel{background:#e1eef8;border-color:#14425f;border-inline-start-color:#14425f}
+.navb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f4f8fb;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.navb .sub{flex:1;text-align:center;font-weight:700}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .chip{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;border:1px solid #9fb0bd;background:#fff;padding:2px 4px}
 .chip b{font-size:13.5px;line-height:1.35;text-align:center}.chip small{font-size:12px}
@@ -808,11 +814,23 @@ async function toggle(cat,t){
  else{if(S.items.filter(i=>i.category===cat).length>=MAX[cat])return;S.items=S.items.concat([{category:cat,text:t,source:'library'}]);}
  await persist();
 }
+/* تنقّل سريع: السابق/التالي داخل الفصل، و«التالي المطلوب» يقفز لأقرب طالب ينتظر إجراءً (للعمل بالعشرات) */
+const clsList=()=>S.students.filter(s=>s.class===S.cls);
+function clsProgHtml(vis){const n=vis.filter(s=>s.class===S.cls),t=todoSt(S.user),mine=n.filter(s=>t.includes(s.status)).length,dn=n.length-mine;
+ return n.length?'<div class="cprog" title="المنجز في هذا الفصل"><div class="bar"><i style="width:'+Math.round(dn/n.length*100)+'%"></i></div><small>'+(mine?'متبقٍ '+mine+' من '+n.length:'اكتمل الفصل ✓')+'</small></div>':'';}
+function navHtml(){const l=clsList(),k=l.findIndex(s=>s.id===S.cur);if(k<0)return '';const t=todoSt(S.user),has=l.some(s=>s.id!==S.cur&&t.includes(s.status));
+ return '<div class="navb" role="group" aria-label="التنقل بين الطلاب"><button class="btn" id="navPrev" type="button"'+(k?'':' disabled')+'>› السابق</button><span class="sub">'+(k+1)+' من '+l.length+'</span><button class="btn" id="navNext" type="button"'+(k<l.length-1?'':' disabled')+'>التالي ‹</button>'+(has?'<button class="btn pri" id="navTodo" type="button">التالي المطلوب ⏭</button>':'')+'</div>';}
+async function stepStu(d,todoOnly){const l=clsList(),k=l.findIndex(s=>s.id===S.cur);if(k<0)return;const t=todoSt(S.user);
+ let n=null;if(todoOnly){for(let i=1;i<=l.length;i++){const c=l[(k+i)%l.length];if(c.id!==S.cur&&t.includes(c.status)){n=c;break;}}}else n=l[k+d];
+ if(n)await pick(n.id);}
+function nextTodoAfter(id){const l=clsList(),k=l.findIndex(s=>s.id===id),t=todoSt(S.user);for(let i=1;i<=l.length;i++){const c=l[(k+i)%l.length];if(c.id!==id&&t.includes(c.status))return c;}return null;}
 async function go(to){
  await saveChain;
  const needReason=to==='DRAFT';
  try{const r=await B.transition(S.cur,to,needReason?S.reason:'');S.status=r.status;S.pdfUrl=r.pdfUrl||'';curStudent().status=r.status;S.stats=r.stats||await B.stats();S.reason='';say('تمت النقلة إلى «'+ST_AR[r.status]+'».','ok');}
  catch(e){say(e.message,'err');}
+ const nx=S.msgKind==='ok'?nextTodoAfter(S.cur):null,did=S.msg;
+ if(nx){await pick(nx.id);say(did+' وانتقلنا إلى «'+nx.name+'».','ok');}
  render();
 }
 
@@ -1069,7 +1087,7 @@ function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;
  const q=norm(S.q);
  const todo=vis.filter(s=>todoSt(u).includes(s.status));
- const list=(q?vis.filter(s=>norm(s.name).includes(q)):S.filter==='todo'?todo:vis.filter(s=>s.class===S.cls)).slice(0,60);
+ const list=(q?vis.filter(s=>norm(s.name).includes(q)):S.filter==='todo'?todo:vis.filter(s=>s.class===S.cls)).slice(0,200);
  const users=B.isMock?B.users():[];
  const stu=curStudent();
  $('#app').innerHTML=
@@ -1079,12 +1097,12 @@ function render(){
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+dashHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
- '<section class="card c1"><div style="font-weight:700">الفصل</div><div class="chips">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<button class="chip'+(c===S.cls&&!q?' sel':'')+'" data-cls="'+c+'"><b>'+L(c)+'</b><small>'+d+'/'+n.length+'</small></button>';}).join('')+'</div>'+
- '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
- '<div class="row"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل طلاب الفصل</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st'+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b><span class="gc">'+L(s.class)+'</span><small>'+ST_AR[s.status]+'</small></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
+ '<section class="card c1"><div class="clsbox"><label for="clsSel" style="font-weight:700">الفصل</label><div class="clsrow"><button class="btn" id="clsPrev" type="button" aria-label="الفصل السابق" title="الفصل السابق">›</button><select id="clsSel">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<option value="'+esc(c)+'" data-cls="'+esc(c)+'"'+(c===S.cls&&!q?' selected':'')+'>'+L(c)+' ('+d+'/'+n.length+')</option>';}).join('')+'</select><button class="btn" id="clsNext" type="button" aria-label="الفصل التالي" title="الفصل التالي">‹</button></div>'+clsProgHtml(vis)+'</div>'+
+  '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
+ '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+ST_AR[s.status]+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
  '<section class="card c2">'+(stu?
   '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+ST_AR[S.status]+'</span></div>'+
-  (editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
+  navHtml()+(editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
   [['strength','fs-s','النقاط الإيجابية ونقاط القوة'],['improve','fs-i','نقاط تحتاج إلى دعم وتحسين'],['recommend','fs-r','التوصيات']].map(([c,k,t])=>
    '<fieldset class="'+k+'"><legend>'+t+' ('+S.items.filter(i=>i.category===c).length+'/'+MAX[c]+')</legend><div class="opts">'+optsHtml(c)+'</div>'+
    '</fieldset>').join('')+
@@ -1102,7 +1120,11 @@ function render(){
 }
 function bind(){
  const app=$('#app');
- app.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{S.q='';S.filter='all';S.cls=b.dataset.cls;const f=S.students.find(s=>s.class===S.cls);f?pick(f.id):render();});
+ const gotoCls=c=>{S.q='';S.filter='all';S.cls=c;const f=S.students.find(s=>s.class===S.cls&&todoSt(S.user).includes(s.status))||S.students.find(s=>s.class===S.cls);f?pick(f.id):render();};
+ const cs=$('#clsSel');if(cs)cs.onchange=()=>gotoCls(cs.value);
+ const stepCls=d=>{const cl=classes(),k=cl.indexOf(S.cls),n=cl[(k+d+cl.length)%cl.length];if(n)gotoCls(n);};
+ const cp=$('#clsPrev'),cn=$('#clsNext');if(cp)cp.onclick=()=>stepCls(-1);if(cn)cn.onclick=()=>stepCls(1);
+ const nv=$('#navPrev'),nx=$('#navNext'),nt=$('#navTodo');if(nv)nv.onclick=()=>stepStu(-1);if(nx)nx.onclick=()=>stepStu(1);if(nt)nt.onclick=()=>stepStu(1,true);
  app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>pick(b.dataset.stu,false));
  app.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const p=b.dataset.sl.split('|');stList(p[0],p[1]);});
  app.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>toggle(c.dataset.cat,c.dataset.t));
