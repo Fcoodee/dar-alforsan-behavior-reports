@@ -48,6 +48,11 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 .fs-s{border:1px solid #b9d3bf;background:#f6fbf7}.fs-s legend{color:var(--ok)}
 .fs-i{border:1px solid #e3cf9a;background:#fffaf0}.fs-i legend{color:var(--warn)}
 .fs-r{border:1px solid #b4cde3;background:#f4f9fd}.fs-r legend{color:var(--info)}
+#apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
+#apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+#apprDlg .bmsg{min-height:24px;font-weight:700}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
+.pl.alert{background:#fff3cd;color:#7a4b00;border:1.5px solid #d99a1e;cursor:pointer;font-weight:800;animation:alp 1.4s ease-in-out infinite}
+@keyframes alp{0%,100%{box-shadow:0 0 0 0 rgba(217,154,30,.65);background:#fff3cd}50%{box-shadow:0 0 0 8px rgba(217,154,30,0);background:#ffe08a}}
 #bulkDlg{max-width:920px}
 #bulkDlg .bl{max-height:260px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #bulkDlg .bl label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13.5px}
@@ -269,6 +274,7 @@ body{padding-bottom:52px}
 <div id="app"></div>
 <div id="printArea" aria-hidden="true"></div>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="bulkDlg" aria-label="إجراءات جماعية"><div id="bulkBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="auditDlg"><div id="auditBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <script src="data.js"></script>
@@ -345,6 +351,7 @@ const Mock=(()=>{
     db.reports[id]={status:'DRAFT',items:items.map(x=>({category:x.category,text:x.text,source:'library'})),by:ctx.email,updated:new Date().toISOString()};log('BULK_APPLY','R-'+id,items.length+' بنود (تطبيق جماعي)');applied.push(id);});
    save();return wait({applied,skipped});}catch(e){return fail(e)}},
   audit:()=>wait(db.audit.slice(-60).reverse()),
+  async bulkTransition(ids,to,reason){const done=[],failed=[];for(const id of [...new Set(ids)]){try{const r=await this.transition(id,to,reason);done.push({id,status:r.status});}catch(e){failed.push({id,reason:e.message});}}return{done,failed,stats:await this.stats()};},
   reset(){db={reports:{},audit:[]};save();}
  };
 })();
@@ -373,7 +380,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -805,15 +812,15 @@ const trackKey=d=>/diploma|دبلوما/i.test(d||'')?'diploma':/special|خاص�
 function signKey(branch,dept,stage,role){const tk=trackKey(dept),tr=TRK_SHORT[tk];
  if(!branch||branch==='salamah-b')return (tk==='ahli'?'الأهلي - '+(STG_LBL[stage]||'الابتدائي'):tr)+' - '+role;
  return BR_LBL[branch]+' - '+tr+' - '+(STG_LBL[stage]||'')+' - '+(role==='الموجه'?'الموجهة':'الوكيلة');}
-function signHtml(dept,stage,en,gender,branch){
+function signHtml(dept,stage,en,gender,branch,status){
  const sg=(S.user&&S.user.signatures)||{},f=gender==='f',tk=trackKey(dept);
  const cn=sg[signKey(branch,dept,stage,'الموجه')]||'',dn=sg[signKey(branch,dept,stage,'الوكيل')]||'';
  const pk=PRINC_KEY[branch]||'مدير المدرسة',pn=en?(sg[pk+' (EN)']||''):(sg[pk]||'');
  const sw=stage==='kg'?'رياض الأطفال':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
  const lab=en?['Student Counselor',tk==='diploma'?'Deputy Head (Diploma Section)':'Deputy Head',f?'School Principal':'School Principal']
   :[f?'الموجهة الطلابية':'الموجه الطلابي',(f?'وكيلة ':'وكيل ')+(tk==='diploma'?'قسم الدبلوما':tk==='special'?'قسم التربية الخاصة':sw),f?'مديرة المدرسة':'مدير المدرسة'];
- return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&branch==='salihiyah-g')).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').join('')+(branch==='salihiyah-g'?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
-function sheetHtml(name,items,cls,dept,stage,gender,branch){
+ return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&branch==='salihiyah-g')).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').join('')+(branch==='salihiyah-g'&&(status==='APPROVED'||status==='PUBLISHED')?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
+function sheetHtml(name,items,cls,dept,stage,gender,branch,status){
  const en=isEnDept(dept),fem=gender==='f',T=en?(fem?T_EN_F:T_EN):(fem?T_AR_F:T_AR),lg=deptLogo(dept),sep=en?'border-right':'border-left';
  const g=c=>items.filter(i=>i.category===c).map(i=>i.text);
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
@@ -825,7 +832,7 @@ function sheetHtml(name,items,cls,dept,stage,gender,branch){
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
  '<div class="box"><div class="th" style="background:#d6e6f4;color:#123a5c">'+esc(T.r)+'</div>'+(r.length?r:['']).map(x=>'<div class="tr1">'+esc(x)+'</div>').join('')+'</div>'+
  '<p>'+esc(T.p2)+'</p>'+
- '<div class="ft">'+esc(T.ft)+'</div>'+signHtml(dept,stage,en,BR_G[branch||'salamah-b']||'m',branch)+'<div class="ps">'+esc(printStamp(en))+'</div></div></div>';
+ '<div class="ft">'+esc(T.ft)+'</div>'+signHtml(dept,stage,en,BR_G[branch||'salamah-b']||'m',branch,status)+'<div class="ps">'+esc(printStamp(en))+'</div></div></div>';
 }
 
 /* الرسم */
@@ -848,6 +855,47 @@ function actionsHtml(){
  if((t.DRAFT||[]).includes(u))reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
+
+/* ═════════ صندوق الاعتماد (الوكيل/المديرة): يعرض ما ينتظره فقط، مع تحديد الكل واعتماد جماعي ═════════ */
+const apprSt=u=>u.role==='deputy'?'SUBMITTED':u.role==='principal'?'REVIEWED':'';
+const apprTo=u=>u.role==='deputy'?'REVIEWED':'APPROVED';
+function apprPill(u){const st=apprSt(u);if(!st)return '';const n=S.students.filter(s=>s.status===st).length;
+ return n?'<button class="pl alert" id="apprOpen" type="button" aria-label="تقارير بانتظار اعتمادك"><b>'+n+'</b> بانتظار اعتمادك — افتح</button>':'';}
+function apprState(){if(!S.appr)S.appr={sel:new Set(),cls:'all',reason:'',msg:'',kind:'',confirm:''};return S.appr;}
+function amsg(t,k){const a=apprState();a.msg=t;a.kind=k||'';const m=$('#amsg');if(m){m.textContent=t;m.className='bmsg '+(k||'');}}
+function renderAppr(keep){
+ const u=S.user,a=apprState(),st=apprSt(u);if(!st)return;
+ const all=S.students.filter(s=>s.status===st),cl=[...new Set(all.map(s=>s.class))],shown=all.filter(s=>a.cls==='all'||s.class===a.cls);
+ [...a.sel].forEach(id=>{if(!all.some(s=>s.id===id))a.sel.delete(id);});
+ const old=$('#apprList'),sc=keep&&old?old.scrollTop:0,n=a.sel.size;
+ $('#apprBody').innerHTML='<h3 style="margin:0 0 4px">تقارير بانتظار '+(u.role==='deputy'?'مراجعتك واعتمادك':'اعتمادك')+' ('+all.length+')</h3>'+
+  '<div class="sub" style="margin-bottom:8px">هذه التقارير أرسلها '+(u.role==='deputy'?'الموجه':'مَن قبلك')+' وتنتظرك فقط. بعد اعتمادك '+(u.role==='deputy'?'تنتقل إلى المدير':'تصبح معتمدة ويمكن للموجه تصديرها')+'.</div>'+
+  (all.length?'<div class="row" style="margin-bottom:6px"><label class="sub">الفصل <select id="acls" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="all">كل الفصول</option>'+cl.map(c=>'<option value="'+esc(c)+'"'+(a.cls===c?' selected':'')+'>'+esc(L(c))+'</option>').join('')+'</select></label>'+
+   '<button class="btn" id="aall" type="button">تحديد الكل ('+shown.length+')</button><button class="btn" id="anone" type="button">إلغاء التحديد</button><span class="sub">المحدد: <b>'+n+'</b></span></div>'+
+   '<div class="bl" id="apprList" role="group" aria-label="التقارير بانتظار الاعتماد">'+shown.map(s=>'<label><input type="checkbox" data-as="'+esc(s.id)+'"'+(a.sel.has(s.id)?' checked':'')+'><span>'+esc(s.name)+'</span><span class="gc">'+esc(L(s.class))+'</span><button class="btn" type="button" data-av="'+esc(s.id)+'" style="min-height:34px;margin-inline-start:auto">عرض التقرير</button></label>').join('')+'</div>'+
+   '<div class="row" style="margin-top:8px">'+(a.confirm==='ok'?'<span>اعتماد <b>'+n+'</b> تقريراً؟</span><button class="btn pri" id="ayes" type="button">تأكيد الاعتماد</button><button class="btn" id="ano" type="button">إلغاء</button>':'<button class="btn pri" id="aok" type="button"'+(n?'':' disabled')+'>'+(u.role==='deputy'?'مراجعة واعتماد المحدد':'اعتماد المحدد')+' ('+n+')</button>')+'</div>'+
+   '<div class="row" style="margin-top:8px"><input id="arsn" placeholder="سبب الإعادة للموجه (مطلوب)" value="'+esc(a.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 220px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px"><button class="btn" id="aback" type="button"'+(n?'':' disabled')+'>إعادة المحدد للمسودة</button></div>'
+   :'<div class="sub" style="padding:14px 0">لا توجد تقارير بانتظارك الآن.</div>')+
+  '<div class="bmsg'+(a.kind?' '+a.kind:'')+'" id="amsg" role="status" aria-live="polite">'+esc(a.msg)+'</div>';
+ const nl=$('#apprList');if(nl)nl.scrollTop=sc;
+ const g=(id,f)=>{const e=$(id);if(e)e.onclick=f;};
+ const sel=$('#acls');if(sel)sel.onchange=()=>{a.cls=sel.value;a.confirm='';renderAppr();};
+ g('#aall',()=>{shown.forEach(s=>a.sel.add(s.id));a.confirm='';renderAppr();});g('#anone',()=>{a.sel.clear();a.confirm='';renderAppr();});
+ document.querySelectorAll('[data-as]').forEach(i=>i.onchange=()=>{i.checked?a.sel.add(i.dataset.as):a.sel.delete(i.dataset.as);a.confirm='';renderAppr(true);});
+ document.querySelectorAll('[data-av]').forEach(b=>b.onclick=async()=>{try{const s=S.students.find(x=>x.id===b.dataset.av),r=await B.getReport(s.id);$('#zoomBody').innerHTML=sheetHtml(s.name,r.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,s.status);openDlg($('#zoomDlg'));}catch(e){amsg(e.message,'err');}});
+ const rs=$('#arsn');if(rs)rs.oninput=()=>{a.reason=rs.value;};
+ g('#aok',()=>{a.confirm='ok';renderAppr(true);});g('#ano',()=>{a.confirm='';renderAppr(true);});
+ g('#ayes',()=>runAppr(apprTo(u),''));
+ g('#aback',()=>{if(!a.reason.trim())return amsg('اكتب سبب الإعادة أولاً.','err');runAppr('DRAFT',a.reason.trim());});
+}
+async function runAppr(to,reason){const a=apprState(),ids=[...a.sel];a.confirm='';amsg('جارٍ التنفيذ…');
+ try{const r=await B.bulkTransition(ids,to,reason);
+  r.done.forEach(d=>{const s=S.students.find(x=>x.id===d.id);if(s)s.status=d.status;if(S.cur===d.id)S.status=d.status;a.sel.delete(d.id);});
+  S.stats=r.stats||await B.stats();if(to==='DRAFT')a.reason='';
+  a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';a.kind=r.failed.length?'err':'ok';
+  render();renderAppr();}
+ catch(e){amsg(e.message,'err');}}
+function openAppr(){apprState();renderAppr();openDlg($('#apprDlg'));}
 function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;
  const q=norm(S.q);
@@ -858,7 +906,7 @@ function render(){
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
- "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
+ "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+dashHtml()+maintHtml()+
  '<div class="cols">'+
@@ -878,7 +926,7 @@ function render(){
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
   '<div class="wrap" id="pw"><div class="scaled"><div class="sheet-host" id="host"></div></div></div></section></div>';
  const host=$('#host');
- if(host&&stu){host.outerHTML=sheetHtml(stu.name,S.items,stu.classLabel||stu.class,stu.department,stu.stage,stu.gender,stu.branch).replace('class="sheet"','class="sheet"');}
+ if(host&&stu){host.outerHTML=sheetHtml(stu.name,S.items,stu.classLabel||stu.class,stu.department,stu.stage,stu.gender,stu.branch,S.status).replace('class="sheet"','class="sheet"');}
  else if(host){host.remove();}
  fit();
  bind();
@@ -896,8 +944,8 @@ function bind(){
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;
- const bk=$('#bulk');if(bk)bk.onclick=openBulk;
- const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch);openDlg($('#zoomDlg'));};
+ const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
+ const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{const rows=await B.audit();$('#auditBody').innerHTML='<h3>سجل التدقيق (آخر 60)</h3><table class="au"><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.ts.slice(0,19).replace('T',' '))+'</td><td>'+esc(x.email)+'</td><td>'+x.action+'</td><td>'+esc(x.target)+'</td><td>'+esc(x.detail)+'</td></tr>').join('')+'</table>';openDlg($('#auditDlg'));};
 }
 
@@ -948,7 +996,7 @@ const Exp=(()=>{
   const reps=B.getReports?await B.getReports(eligible.map(s=>s.id)):null;
   const files=[];let i=0;
   for(const s of eligible){const r=reps?reps[s.id]:await B.getReport(s.id);
-   const j=await toJpeg(sheetHtml(s.name,(r&&r.items)||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch));files.push({name:s.id+'.pdf',data:pdf(j)});
+   const j=await toJpeg(sheetHtml(s.name,(r&&r.items)||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,s.status));files.push({name:s.id+'.pdf',data:pdf(j)});
    if(progress)progress(++i,eligible.length);}
   const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
   let blob,name;
@@ -967,18 +1015,20 @@ function renderBulk(keepScroll){
  const b=bulkState(),canEdit=['counselor','deputy','admin'].includes(S.user.role),old=$('#bulkList');const sc=keepScroll&&old?old.scrollTop:0;
  const shown=S.students.filter(s=>b.cls==='all'||s.class===b.cls),lg=bulkLang(),want=lg.en?'en':'ar';
  const nApp=[...b.sel].filter(id=>{const s=S.students.find(x=>x.id===id);return s&&['APPROVED','PUBLISHED'].includes(s.status);}).length;
+ const nDraft=[...b.sel].filter(id=>{const s=S.students.find(x=>x.id===id);return s&&s.status==='DRAFT';}).length;
  const tpl=['strength','improve','recommend'].map(c=>{const lib=S.lib.filter(l=>l.category===c&&langOf(l)===want&&(l.gender||'m')===lg.g),n=b.tpl[c].size,t={strength:'النقاط الإيجابية ونقاط القوة',improve:'نقاط تحتاج إلى دعم وتحسين',recommend:'التوصيات'}[c];
   return '<fieldset class="'+{strength:'fs-s',improve:'fs-i',recommend:'fs-r'}[c]+'"><legend>'+t+' ('+n+'/'+MAX[c]+')</legend><div class="opts">'+(lib.length?lib.map(l=>{const ch=b.tpl[c].has(l.text),dis=!ch&&n>=MAX[c];return '<label class="o"'+(dis?' style="opacity:.5"':'')+'><input type="checkbox" data-bt="'+c+'" data-t="'+esc(l.text)+'"'+(ch?' checked':'')+(dis?' disabled':'')+'><span dir="auto">'+esc(l.text)+'</span></label>';}).join(''):'<div class="sub">لا عبارات '+(want==='en'?'إنجليزية':'عربية')+' في المكتبة.</div>')+'</div></fieldset>';}).join('');
  const total=b.tpl.strength.size+b.tpl.improve.size+b.tpl.recommend.size;
  $('#bulkBody').innerHTML='<h3 style="margin:0 0 8px">إجراءات جماعية</h3>'+
   '<div class="row" style="margin-bottom:6px"><label class="sub">الفصل <select id="bcls" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="all"'+(b.cls==='all'?' selected':'')+'>كل الفصول</option>'+classes().map(c=>'<option value="'+esc(c)+'"'+(b.cls===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
-  '<button class="btn" id="bsall" type="button">تحديد المعروضين ('+shown.length+')</button><button class="btn" id="bsnone" type="button">إلغاء التحديد</button><span class="sub" id="bcount">المحدد: '+b.sel.size+' · المعتمد/المنشور منهم: '+nApp+'</span></div>'+
+  '<button class="btn" id="bsall" type="button">تحديد الكل ('+shown.length+')</button><button class="btn" id="bsnone" type="button">إلغاء التحديد</button><span class="sub" id="bcount">المحدد: '+b.sel.size+' · المعتمد/المنشور منهم: '+nApp+'</span></div>'+
   '<div class="bl" id="bulkList" role="group" aria-label="الطلاب">'+shown.map(s=>'<label><input type="checkbox" data-bs="'+esc(s.id)+'"'+(b.sel.has(s.id)?' checked':'')+'><span>'+esc(s.name)+'</span><span class="gc">'+L(s.class)+'</span><span class="sub">'+ST_AR[s.status]+'</span></label>').join('')+'</div>'+
   (lg.mixed?'<div class="bmsg err">اختيارك يجمع طلاباً وطالبات أو لغتي تقرير مختلفتين؛ طبّق على كل مجموعة على حدة.</div>':'')+
   (canEdit?'<h4 style="margin:12px 0 4px">① تطبيق عبارات موحّدة كمسودات</h4><div class="sub" style="margin-bottom:6px">للتعميم على مجموعة متقاربة فقط؛ راجع كل تقرير وعدّله فردياً قبل الإرسال. لا يُرسَل شيء تلقائياً، ولا يُمَسّ المرسَل أو المعتمد.</div><div class="bgrid">'+tpl+'</div>'+
    '<label class="row" style="margin-top:6px;gap:8px"><input type="checkbox" id="bover"'+(b.over?' checked':'')+'><span>استبدال المسودات الموجودة (بتأكيد)</span></label>'+
    (b.confirm?'<div class="row" style="margin-top:6px;padding:8px;border:1px solid #e3cf9a;background:#fffaf0;border-radius:8px"><span>سيُحفظ '+total+' عبارة كمسودة لـ <b>'+b.sel.size+'</b> طالباً'+(b.over?' (مع استبدال المسودات الموجودة)':'')+'. هل تؤكد؟</span><button class="btn pri" id="bgo" type="button">تأكيد التطبيق</button><button class="btn" id="bno" type="button">إلغاء</button></div>':'<div class="row" style="margin-top:6px"><button class="btn pri" id="bapply" type="button">تطبيق على المحددين</button></div>'):'')+
-  '<h4 style="margin:12px 0 4px">② تصدير PDF لكل طالب</h4><div class="sub" style="margin-bottom:6px">يشمل المعتمد والمنشور فقط من المحددين، في ملف مضغوط (ZIP) لكل طالب فيه ملف باسم رقمه الداخلي.</div>'+
+  (['counselor','deputy','admin'].includes(S.user.role)?'<h4 style="margin:12px 0 4px">② إرسال المسودات المحددة للاعتماد</h4><div class="sub" style="margin-bottom:6px">يُرسل من المحددين ما كان «مسودة» فقط ('+nDraft+')؛ يُرفض غير المكتمل (نقطة قوة وتحسين وتوصية). لا تصل التقارير إلى الوكيل/المديرة إلا بعد هذا الإرسال.</div><div class="row"><button class="btn pri" id="bsend" type="button"'+(nDraft?'':' disabled')+'>إرسال '+nDraft+' مسودة للاعتماد</button></div>':'')+
+  '<h4 style="margin:12px 0 4px">③ تصدير PDF لكل طالب</h4><div class="sub" style="margin-bottom:6px">يشمل المعتمد والمنشور فقط من المحددين، في ملف مضغوط (ZIP) لكل طالب فيه ملف باسم رقمه الداخلي.</div>'+
   '<div class="row"><button class="btn pri" id="bexp" type="button">تصدير PDF لكل طالب ('+nApp+')</button></div>'+
   '<div class="bmsg'+(b.kind?' '+b.kind:'')+'" id="bmsg" role="status" aria-live="polite">'+esc(b.msg)+'</div>';
  const nl=$('#bulkList');if(nl)nl.scrollTop=sc;
@@ -1000,6 +1050,12 @@ function renderBulk(keepScroll){
    if(S.cur&&r.applied.includes(S.cur)){const rr=await B.getReport(S.cur);S.items=rr.items||[];S.status=rr.status||'DRAFT';}
    b.msg='طُبّقت العبارات على '+r.applied.length+' طالباً'+(r.skipped.length?'، وتخطّى '+r.skipped.length+' (لديه مسودة/مقفل/خارج الصلاحية)':'')+'.';b.kind='ok';render();renderBulk(true);}
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
+ const bs=$('#bsend');if(bs)bs.onclick=async()=>{
+  const ids=[...b.sel].filter(id=>{const x=S.students.find(y=>y.id===id);return x&&x.status==='DRAFT';});if(!ids.length)return bmsg('لا مسودات بين المحددين.','err');
+  bmsg('جارٍ الإرسال…');try{await saveChain;const r=await B.bulkTransition(ids,'SUBMITTED','');
+   r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();
+   b.msg='أُرسل '+r.done.length+' تقريراً للاعتماد'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';b.kind=r.failed.length?'err':'ok';render();renderBulk(true);}
+  catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
  $('#bexp').onclick=async()=>{
   if(!b.sel.size)return bmsg('اختر طلاباً أولاً.','err');
   try{bmsg('جارٍ التجهيز…');const r=await Exp.run([...b.sel],(i,n)=>bmsg('جارٍ توليد الملفات '+i+'/'+n+' …'));
@@ -1013,8 +1069,8 @@ async function doPrint(){
  if(S.printScope==='class'){
   const ids=S.students.filter(s=>s.class===S.cls&&['APPROVED','PUBLISHED'].includes(s.status));
   if(!ids.length){say('لا تقارير معتمدة أو منشورة في هذا الفصل.','err');return;}
-  for(const s of ids){const r=await B.getReport(s.id);html+=sheetHtml(s.name,r.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch);}
- }else{const s=curStudent();if(!s)return;html=sheetHtml(s.name,S.items,s.classLabel||s.class,s.department,s.stage,s.gender,s.branch);}
+  for(const s of ids){const r=await B.getReport(s.id);html+=sheetHtml(s.name,r.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,s.status);}
+ }else{const s=curStudent();if(!s)return;html=sheetHtml(s.name,S.items,s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,S.status);}
  pa.innerHTML=html;
  setTimeout(()=>{try{window.print();}catch(e){say('الطباعة غير متاحة هنا.','err');}},150);
 }

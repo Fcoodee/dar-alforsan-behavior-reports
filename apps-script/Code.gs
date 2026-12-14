@@ -427,6 +427,17 @@ function resetPin_(username) {
   bust_('Staff');
   Logger.log(trim_(username) + '  ←  ' + pin);
 }
+/** يضبط رمز مدير النظام (أرقام فقط، 4 فأكثر) ويخزّنه مجزّأً. للمالك فقط. */
+function setAdminPin_(pin) {
+  pin = String(pin);
+  if (!/^\d{4,12}$/.test(pin)) throw new Error('الرمز أرقام فقط (4 إلى 12).');
+  var n = 0;
+  table_('Staff').forEach(function (r) { if (trim_(r.username) && roleInfo_(r.role).role === 'admin') { setCells_('Staff', r._row, { pin: newPinLine_(pin) }); n++; } });
+  bust_('Staff'); audit_('owner', 'SET_ADMIN_PIN', 'Staff', n + ' حساب');
+  Logger.log('تم ضبط رمز مدير النظام (' + n + ' حساب).');
+}
+/** شغّلها مرة واحدة لجعل رمز مدير النظام 0101 (رمز ضعيف: يُنصح بـ 6 أرقام فأكثر). */
+function setAdminPin0101() { setAdminPin_('0101'); }
 /** مثال: غيّر الاسم ثم شغّلها. */
 function resetPinExample() { resetPin_('موجهة الابتدائي - الصالحية بنات'); }
 
@@ -744,6 +755,20 @@ function bulkApply_(ctx, ids, items, overwrite) {
   } finally { lock.releaseLock(); }
 }
 
+/** نقلة جماعية (إرسال/مراجعة/اعتماد/إعادة) لمجموعة طلاب: كل طالب يمرّ بالتحقق نفسه في transition_ (الدور، الحالة، السبب، الاكتمال). */
+function api_bulkTransition(token, ids, to, reason) {
+  var ctx = ctx_(token);
+  if (!ids || !ids.length) throw new Error('اختر تقارير أولاً.');
+  if (ids.length > 60) throw new Error('الحد الأقصى 60 تقريراً في المرة الواحدة.');
+  var done = [], failed = [], seen = {};
+  ids.forEach(function (id) {
+    if (seen[id]) return; seen[id] = true;
+    try { var r = transition_(ctx, id, to, reason); done.push({ id: id, status: r.status }); }
+    catch (e) { failed.push({ id: id, reason: String(e.message || e) }); }
+  });
+  return { done: done, failed: failed, stats: stats_(ctx) };
+}
+
 function api_transition(token, studentId, to, reason) { return transition_(ctx_(token), studentId, to, reason); }
 
 function transition_(ctx, studentId, to, reason) {
@@ -986,7 +1011,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

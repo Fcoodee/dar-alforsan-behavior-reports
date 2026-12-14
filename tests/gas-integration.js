@@ -268,6 +268,27 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(expected > 1 && data.Reports.length === repsBefore + expected && data.Items.length === itemsBefore + 3 * expected, 'التطبيق الجماعي: كُتبت مسودة وثلاثة بنود لكل طالب دفعة واحدة (' + expected + ' طلاب)');
   ok((await pp.textContent('#bmsg')).includes('تخطّى'), 'التطبيق الجماعي: تُخطّى المرسَل/المعتمد ولا يُمَسّ');
   ok(data.Audit.filter(r => r.includes('BULK_APPLY')).length === expected, 'سجل التدقيق: سطر BULK_APPLY لكل طالب');
+  // سير الاعتماد الجماعي: موجه يرسل ← وكيل (صندوق الاعتماد + تحديد الكل) ← مدير
+  await pp.click('#bsall');
+  const nDr = await pp.evaluate(() => [...S.bulk.sel].filter(id => S.students.find(x => x.id === id).status === 'DRAFT').length);
+  await pp.click('#bsend'); await pp.waitForFunction(() => /أُرسل \d+ تقريراً/.test(document.querySelector('#bmsg').textContent), null, { timeout: 25000 });
+  ok(nDr > 1 && await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) >= nDr, 'الإرسال الجماعي: المسودات المحددة صارت بانتظار الوكيل (' + nDr + ')');
+  await plogin('وكيل الابتدائي');
+  await pp.waitForSelector('#apprOpen'); ok(await pp.$eval('#apprOpen', e => e.classList.contains('alert') && /بانتظار اعتمادك/.test(e.textContent)), 'الوكيل: زر وامض «بانتظار اعتمادك»');
+  await pp.click('#apprOpen'); await pp.waitForSelector('#apprList');
+  const nSub = await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length);
+  ok((await pp.$$('[data-as]')).length === nSub, 'صندوق الاعتماد يعرض ما ينتظر الوكيل فقط (' + nSub + ')');
+  await pp.click('#aall'); ok(await pp.$$eval('[data-as]:checked', e => e.length) === nSub, 'تحديد الكل في صندوق الاعتماد');
+  await pp.click('#aok'); await pp.click('#ayes'); await pp.waitForFunction(() => /اعتُمد \d+ تقريراً/.test(document.querySelector('#amsg').textContent), null, { timeout: 25000 });
+  ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === 0 && await pp.evaluate(() => S.students.filter(x => x.status === 'REVIEWED').length) >= nSub, 'اعتماد جماعي من الوكيل ← بانتظار المدير');
+  await plogin('مدير المدرسة', '4444');
+  await pp.waitForSelector('#apprOpen'); await pp.click('#apprOpen'); await pp.waitForSelector('#apprList'); await pp.click('#aall'); await pp.click('#aok'); await pp.click('#ayes');
+  await pp.waitForFunction(() => /اعتُمد \d+ تقريراً/.test(document.querySelector('#amsg').textContent), null, { timeout: 25000 });
+  ok(await pp.evaluate(() => S.students.filter(x => x.status === 'APPROVED').length) >= nSub, 'اعتماد المدير الجماعي ← معتمد (يمكن تصديره)');
+  const stampDraft = await pp.evaluate(() => sheetHtml('ط', [], 'c', 'الأهلي', 'primary', 'f', 'salihiyah-g', 'DRAFT').includes('stamp_salihiyah'));
+  const stampOk = await pp.evaluate(() => sheetHtml('ط', [], 'c', 'الأهلي', 'primary', 'f', 'salihiyah-g', 'APPROVED').includes('stamp_salihiyah'));
+  const stampB = await pp.evaluate(() => sheetHtml('ط', [], 'c', 'الأهلي', 'primary', 'm', 'salamah-b', 'APPROVED').includes('stamp_salihiyah'));
+  ok(!stampDraft && stampOk && !stampB, 'الختم: بعد الاعتماد فقط وفي الصالحية بنات فقط');
   const exp = await pp.evaluate(async () => {
     const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));
     const pdf = Exp.pdf(j), z = Exp.zip([{ name: 'AHL-P-0001.pdf', data: pdf }, { name: 'AHL-P-0002.pdf', data: pdf }]);
