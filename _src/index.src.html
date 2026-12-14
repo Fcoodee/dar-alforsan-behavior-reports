@@ -646,8 +646,8 @@ function showLanding(){
   '<div class="lbody"><ol class="steps" aria-label="مراحل العمل">'+step(1,'كتابة الملاحظات','✎')+step(2,'مراجعة الوكيل','✔')+step(3,'اعتماد المدير','★')+step(4,'تقرير PDF لوليّ الأمر','⇩')+'</ol>'+
   '<p class="lg-p" style="max-width:600px;margin:6px auto 0">تُدوَّن الملاحظات من مكتبة عبارات معتمدة، ثم تُراجَع وتُعتمد، ويصدر تقرير الطالب بصيغة PDF.</p>'+
   '<div class="lg-h" style="text-align:center">اختر القسم للمتابعة</div><div class="sec-row">'+
-  card('b','قسم البنين','فرع السلامة',ICON_SVG.b,'#1d5a8a')+
-  card('g','قسم البنات','فرع الصالحية · فرع السلامة',ICON_SVG.g,'#8a3b6b')+
+  card('b','قسم البنين','جدة . حي السلامة',ICON_SVG.b,'#1d5a8a')+
+  card('g','قسم البنات','جدة . حي السلامة<br>جدة . حي الصالحية',ICON_SVG.g,'#8a3b6b')+
   '</div><div class="lprivacy">🔒 بيانات الطلاب محمية، ولا يطّلع عليها إلا المصرّح لهم بحسب دورهم ومرحلتهم.</div></div></div>';
  const enterAdmin=async(sc)=>{setSec(sc||'b');Gate.mark(sc||'b',true);try{await boot();}catch(er){setSec('');showLanding();}};
  document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){{const ua=Gate.takeAdmin();if(ua){await enterAdmin(ua.role==='admin'?'b':sec);return;}}setSec(sec);showGasLogin();}});
