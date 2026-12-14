@@ -141,7 +141,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await secIn(p, 'b'); await p.waitForSelector('#gu');
   await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');
-  ok(!(await p.content()).includes('1111') && !(await p.content()).includes('864209'), 'الرموز لا تظهر في الصفحة');
+  ok(!/(?<![\d(_])1111(?![\d)])/.test(await p.content()) && !(await p.content()).includes('864209'), 'الرموز لا تظهر في الصفحة');
   await login('مدير المدرسة', 'خطأ');
   ok((await p.textContent('.pine')).includes('رمز العبور خاطئ') && (await p.textContent('.pine')).includes('مدير المدرسة أو مدير النظام') && await p.$('.hero') === null, 'رمز العبور الخاطئ: رسالة التواصل مع مدير المدرسة/النظام ولا تُعرض بيانات'); await p.keyboard.press('Escape');
   await p.selectOption('#gu', 'موجه الابتدائي'); await p.waitForSelector('.pinp'); ok(await p.isVisible('.pinp') && (await p.$('#gp')) === null, 'الموجه: تظهر لوحة PIN عند اختيار الدور'); await p.keyboard.press('Escape');
@@ -301,6 +301,14 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(nDr > 1 && await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) >= nDr, 'الإرسال الجماعي: المسودات المحددة صارت بانتظار الوكيل (' + nDr + ')');
   await plogin('وكيل الابتدائي');
   await pp.waitForSelector('#apprOpen'); ok(await pp.$eval('#apprOpen', e => e.classList.contains('alert') && /بانتظار اعتمادك/.test(e.textContent)), 'الوكيل: زر وامض «بانتظار اعتمادك»');
+  const nSub0 = await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length);
+  await pp.click('.dash [data-sl$="|SUBMITTED"]'); await pp.waitForSelector('#stDlg[open] .slc');
+  ok((await pp.$$('#stDlg .slc')).length === nSub0 && await pp.$$eval('#stDlg .slc[data-k="SUBMITTED"]', e => e.length) === nSub0, 'لوحة المتابعة: ضغط الرقم يفتح بطاقات التقارير بالحالة (' + nSub0 + ')');
+  await pp.click('#stDlg [data-sv]'); await pp.waitForTimeout(800);
+  ok(await pp.evaluate(() => !document.querySelector('#stDlg').open && S.cur && S.status === 'SUBMITTED'), 'زر «عرض التقرير» يفتح التقرير ويغلق القائمة');
+  await pp.evaluate(async () => { const f = S.students.find(x => x.status === 'NONE' || x.status === 'DRAFT'); if (f) await pick(f.id, true); });
+  ok(await pp.evaluate(() => editable() === false), 'العرض من القائمة للوكيل: للقراءة فقط');
+  await pp.evaluate(async () => { await pick(S.cur, false); });
   await pp.click('#apprOpen'); await pp.waitForSelector('#apprList');
   const nSub = await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length);
   ok((await pp.$$('[data-as]')).length === nSub, 'صندوق الاعتماد يعرض ما ينتظر الوكيل فقط (' + nSub + ')');

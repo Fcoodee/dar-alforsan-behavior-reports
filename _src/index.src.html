@@ -121,6 +121,7 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .pl{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid #c3cfd8;background:#f4f7f9}
 .pl b{font-size:13px}.pl.ok{background:#dcecdc;border-color:#b9d3bf;color:#1d4a2c}.pl.act{background:#fbecc8;border-color:#e3cf9a;color:#5c4306}
+.nbtn{min-width:34px;min-height:30px;border:1px solid #9db4c4;background:#eaf3f9;color:#14425f;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.nbtn:hover,.nbtn:focus-visible{background:#14425f;color:#fff}.slc{border:1px solid #c3cfd8;border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:#fff;border-inline-start:6px solid var(--c,#9db4c4)}.slc b{font-size:15px}.slc small{color:#3d4e5c}.slc[data-k=DRAFT]{--c:#8a99a6}.slc[data-k=SUBMITTED]{--c:#d99a1e}.slc[data-k=REVIEWED]{--c:#1b6a96}.slc[data-k=APPROVED],.slc[data-k=PUBLISHED]{--c:#1d4a2c}.slc[data-k=NONE]{--c:#c3cfd8}
 .dash{display:flex;flex-direction:column;gap:10px}.dmsg{margin:0;font-size:15px}
 .dt{border-collapse:collapse;width:100%;font-size:13.5px}.dt th,.dt td{border:1px solid var(--line);padding:6px 10px;text-align:center}.dt thead th{background:#eef3f6}.dt tbody th{text-align:right;background:#f7f9fa}.dt tr.tot td,.dt tr.tot th{font-weight:800;background:#eef3f6}
 .sbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#e3eaf0}.sbar i{display:block;height:12px}
@@ -291,6 +292,7 @@ body{padding-bottom:52px}
 <div id="printArea" aria-hidden="true"></div>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="bulkDlg" aria-label="إجراءات جماعية"><div id="bulkBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="auditDlg"><div id="auditBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -461,10 +463,11 @@ function dashHtml(){
  else msg='إجمالي الطلاب <b>'+tot.total+'</b>.';
  const seg=(a)=>{const t=a.total||1,w=n=>(n/t*100).toFixed(1)+'%';
   return '<div class="sbar" role="img" aria-label="توزيع الحالات"><i style="width:'+w(finOk(a))+';background:#1d4a2c"></i><i style="width:'+w(a.REVIEWED)+';background:#1b6a96"></i><i style="width:'+w(a.SUBMITTED)+';background:#d99a1e"></i><i style="width:'+w(a.DRAFT)+';background:#9fb0bd"></i></div>';};
- const row=(label,a,strong)=>'<tr'+(strong?' class="tot"':'')+'><th scope="row">'+label+'</th><td>'+a.total+'</td><td>'+a.NONE+'</td><td>'+a.DRAFT+'</td><td>'+a.SUBMITTED+'</td><td>'+a.REVIEWED+'</td><td>'+finOk(a)+'</td><td>'+(a.total?Math.round(sent(a)/a.total*100):0)+'%</td><td style="min-width:140px">'+seg(a)+'</td></tr>';
+ const nb=(n,sk,k)=>n?'<button class="nbtn" data-sl="'+sk+'|'+k+'" aria-label="عرض قائمة: '+(k==='DONE'?'معتمد':ST_AR[k])+' ('+n+')">'+n+'</button>':'0';
+ const row=(label,a,strong,sk)=>'<tr'+(strong?' class="tot"':'')+'><th scope="row">'+label+'</th><td>'+a.total+'</td><td>'+nb(a.NONE,sk,'NONE')+'</td><td>'+nb(a.DRAFT,sk,'DRAFT')+'</td><td>'+nb(a.SUBMITTED,sk,'SUBMITTED')+'</td><td>'+nb(a.REVIEWED,sk,'REVIEWED')+'</td><td>'+nb(finOk(a),sk,'DONE')+'</td><td>'+(a.total?Math.round(sent(a)/a.total*100):0)+'%</td><td style="min-width:140px">'+seg(a)+'</td></tr>';
  return '<section class="card dash"><div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:18px">المتابعة وفاعلية العمل على التقارير</h2><span class="sub">'+stageLabel(u)+' · '+ROLE_AR[u.role]+'</span></div>'+
   '<p class="dmsg">'+msg+'</p><div class="wrap" style="justify-content:flex-start"><table class="dt"><thead><tr><th>المرحلة</th><th>الطلاب</th><th>لم يبدأ</th><th>مسودة</th><th>بانتظار الوكيل</th><th>بانتظار المدير</th><th>معتمد</th><th>نسبة الإرسال</th><th>التوزيع</th></tr></thead><tbody>'+
-  rowsSt.map(s=>row(STAGE_AR[s],agg(S.stats,[s]),false)).join('')+(rowsSt.length>1?row('الإجمالي',tot,true):'')+'</tbody></table></div>'+
+  rowsSt.map(s=>row(STAGE_AR[s],agg(S.stats,[s]),false,s)).join('')+(rowsSt.length>1?row('الإجمالي',tot,true,'all'):'')+'</tbody></table></div>'+
   '<div class="legend"><span><i style="background:#1d4a2c"></i>معتمد</span><span><i style="background:#1b6a96"></i>بانتظار المدير</span><span><i style="background:#d99a1e"></i>بانتظار الوكيل</span><span><i style="background:#9fb0bd"></i>مسودة</span></div></section>';}
 
 
@@ -752,9 +755,9 @@ async function loadAll(){
  }
  S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
-async function pick(id){
+async function pick(id,ro){
  await saveChain;
- S.cur=id;S.msg='';S.reason='';
+ S.cur=id;S.msg='';S.reason='';S.ro=ro===true;
  try{const r=await B.getReport(id);S.items=r.items||[];S.status=r.status||'NONE';S.pdfUrl=r.pdfUrl||'';}catch(e){S.items=[];S.status='NONE';say(e.message,'err');}
  S.cls=curStudent().class;render();
 }
@@ -765,7 +768,7 @@ const heroDeptName=()=>{const cs=curStudent(),d=(cs&&cs.department)||(S.user&&S.
  return (br?'فرع '+br+' · ':'')+tr;};
 const periodTxt=()=>{const p=(S.user&&S.user.period)||{semester:'الفصل الدراسي الأول',label:'الفترة الأولى'};return p.semester+' · '+p.label;};
 const has=(cat,t)=>S.items.some(i=>i.category===cat&&i.text===t);
-const editable=()=>['NONE','DRAFT'].includes(S.status)&&['counselor','deputy','admin'].includes(S.user.role);
+const editable=()=>!S.ro&&['NONE','DRAFT'].includes(S.status)&&['counselor','deputy','admin'].includes(S.user.role);
 let saveChain=Promise.resolve(),pendingSaves=0;
 const sv=(id,items)=>B.saveReportQ?B.saveReportQ(id,items):B.saveReport(id,items);
 async function reloadCur(){try{const r=await B.getReport(S.cur);S.items=r.items||[];S.status=r.status||'NONE';}catch(e){}}
@@ -1027,6 +1030,15 @@ async function runAppr(to,reason){const a=apprState(),ids=[...a.sel];a.confirm='
   a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';a.kind=r.failed.length?'err':'ok';
   render();renderAppr();}
  catch(e){amsg(e.message,'err');}}
+function stList(sk,k){
+ const u=S.user,ok=x=>k==='DONE'?['APPROVED','PUBLISHED'].includes(x.status):x.status===k;
+ const L2=S.students.filter(x=>ok(x)&&(sk==='all'||x.stage===sk));
+ const ttl=(k==='DONE'?'معتمد':ST_AR[k])+' — '+(sk==='all'?'كل المراحل':STAGE_AR[sk]);
+ const ro=u.role==='deputy'&&k==='DRAFT';
+ $('#stBody').innerHTML='<h3 style="margin:0 0 4px">'+esc(ttl)+' <span class="sub">('+L2.length+')</span></h3>'+(ro?'<p class="sub" style="margin:0 0 6px">عرض فقط: المسودات يحرّرها الموجه ويرسلها إليك للمراجعة.</p>':'')+
+  (L2.length?L2.slice(0,200).map(x=>'<div class="slc" data-k="'+x.status+'"><div><b>'+esc(x.name)+'</b><br><small>'+L(x.class)+' · '+STAGE_AR[x.stage]+'</small></div><div class="row" style="gap:8px"><span class="badge b-'+(x.status==='NONE'?'DRAFT':x.status)+'">'+ST_AR[x.status]+'</span><button class="btn" data-sv="'+esc(x.id)+'">عرض التقرير</button></div></div>').join('')+(L2.length>200?'<p class="sub">يعرض أول 200. استخدم البحث للباقي.</p>':''):'<p class="sub">لا توجد تقارير في هذه الحالة.</p>');
+ $('#stBody').querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{$('#stDlg').close();await pick(b.dataset.sv,ro);});
+ openDlg($('#stDlg'));}
 function openAppr(){apprState();renderAppr();openDlg($('#apprDlg'));}
 function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;
@@ -1066,7 +1078,8 @@ function render(){
 function bind(){
  const app=$('#app');
  app.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{S.q='';S.filter='all';S.cls=b.dataset.cls;const f=S.students.find(s=>s.class===S.cls);f?pick(f.id):render();});
- app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>pick(b.dataset.stu));
+ app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>pick(b.dataset.stu,false));
+ app.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const p=b.dataset.sl.split('|');stList(p[0],p[1]);});
  app.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>toggle(c.dataset.cat,c.dataset.t));
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  const r=$('#reason');if(r)r.oninput=()=>{S.reason=r.value;};
