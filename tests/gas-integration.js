@@ -24,9 +24,11 @@ global.SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || 
 global.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 global.Utilities = { getUuid: () => crypto.randomUUID(), formatDate: d => d.toISOString(), DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
   computeDigest: (alg, t) => Array.from(crypto.createHash('sha256').update(t, 'utf8').digest()).map(b => b > 127 ? b - 256 : b) };
+const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => __props[k] || null, setProperty: (k, v) => { __props[k] = v; } }) };
+Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -301,6 +303,14 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const runR = await pp.evaluate(async () => { const ids = S.students.filter(s => ['APPROVED', 'PUBLISHED'].includes(s.status)).map(s => s.id); const r = await Exp.run(ids.concat(['AHL-P-9999']), null, false); return { n: ids.length, count: r.count, skipped: r.skipped, name: r.name, size: r.blob.size }; });
   ok(runR.n >= 1 && runR.count === runR.n && runR.skipped === 1 && /\.pdf$|\.zip$/.test(runR.name), 'التصدير الجماعي: يشمل المعتمد/المنشور فقط ويتخطّى غيره (' + JSON.stringify(runR) + ')');
   ok(perrs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'Pages: لا أخطاء JavaScript ' + JSON.stringify(perrs));
+  await plogin('مدير النظام');
+  await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg table');
+  const hid = await pp.$eval('#pinsDlg .pv', e => e.textContent);
+  await pp.click('[data-ps] >> nth=0'); const shown = await pp.$eval('#pinsDlg .pv', e => e.textContent);
+  ok(/^•+$/.test(hid) && /^\d{4,}$/.test(shown), 'واجهة لوحة الرموز: الرمز مخفي افتراضياً ويظهر بزر «إظهار» (غير مرة واحدة)');
+  await pp.click('[data-pr] >> nth=0'); await pp.waitForFunction(() => /تم تعيين رمز/.test(document.querySelector('#pmsg').textContent), null, { timeout: 15000 });
+  await pp.screenshot({ path: path.join(require('os').tmpdir(), 'pins.png') });
+  ok(await pp.$eval('#pmsg', e => e.classList.contains('ok')), 'واجهة لوحة الرموز: إعادة تعيين الحساب تعرض الرمز الجديد');
   await pctx.close();
   srv.close();
   // generatePins: رموز فريدة من 6 أرقام لكل حساب عدا مدير النظام، وتُخزَّن مجزّأة
@@ -317,6 +327,23 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(msg.includes('رمز العبور خاطئ') && msg.includes('مدير النظام'), 'رمز خاطئ: رسالة التواصل مع المدير/المهندس');
     ok(!!__api.api_login(u, got[u]).token, 'الدخول بالرمز المولَّد ينجح');
     ok(adminBefore === 'ok' && !!__api.api_login('مدير النظام', '5555').token, 'رمز مدير النظام لم يتغيّر'); }
+  // لوحة رموز مدير النظام
+  { const A = __api.api_login('مدير النظام', '5555').token;
+    const first = __api.api_setPin(A, 'مدير المدرسة', '135790');
+    let denied = ''; try { __api.api_pinList(__api.api_login('مدير المدرسة', first.pin).token); } catch (e) { denied = e.message; }
+    ok(denied.includes('غير مصرّح'), 'لوحة الرموز: ممنوعة لغير مدير النظام');
+    const set = __api.api_setPin(A, 'مدير المدرسة', '');
+    ok(/^\d{6}$/.test(set.pin) && !!__api.api_login('مدير المدرسة', set.pin).token, 'إعادة تعيين عشوائي: يُنتج 6 أرقام ويعمل للدخول');
+    const man = __api.api_setPin(A, 'مدير المدرسة', '271828');
+    ok(man.pin === '271828' && !!__api.api_login('مدير المدرسة', '271828').token, 'تعيين يدوي يعمل للدخول');
+    let bad = ''; try { __api.api_setPin(A, 'مدير المدرسة', 'abc'); } catch (e) { bad = e.message; }
+    ok(bad.includes('أرقام فقط'), 'الرمز اليدوي يُرفض إن لم يكن أرقاماً');
+    const list = __api.api_pinList(A), row = list.find(x => x.username === 'مدير المدرسة');
+    ok(row && row.pin === '271828' && row.has, 'عرض الرمز الحالي (ليس لمرة واحدة) لمدير النظام');
+    ok(!data.Staff.flat().some(c => String(c) === '271828'), 'الرمز لا يُخزَّن صريحاً في الشيت');
+    ok(data.Audit.some(r => r.includes('SET_PIN')) && data.Audit.some(r => r.includes('VIEW_PINS')) && !data.Audit.flat().some(c => String(c).includes('271828')), 'التدقيق: تغيير الرمز وعرض اللوحة مسجّلان دون كتابة الرمز');
+    const all = __api.api_resetAllPins(A, true);
+    ok(all.length >= 5 && !all.some(x => x.username === 'مدير النظام') && !!__api.api_login('مدير النظام', '5555').token, 'إعادة تعيين الكل: عدا مدير النظام'); }
   ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

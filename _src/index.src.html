@@ -48,6 +48,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 .fs-s{border:1px solid #b9d3bf;background:#f6fbf7}.fs-s legend{color:var(--ok)}
 .fs-i{border:1px solid #e3cf9a;background:#fffaf0}.fs-i legend{color:var(--warn)}
 .fs-r{border:1px solid #b4cde3;background:#f4f9fd}.fs-r legend{color:var(--info)}
+#pinsDlg{max-width:820px}#pinsDlg table{width:100%;border-collapse:collapse;font-size:13.5px}#pinsDlg th,#pinsDlg td{border-bottom:1px solid #d6dfe6;padding:6px 8px;text-align:right}#pinsDlg .pv{font-family:monospace;font-size:16px;letter-spacing:2px;font-weight:700}#pinsDlg .bmsg{min-height:24px;font-weight:700}#pinsDlg .bmsg.ok{color:var(--ok)}#pinsDlg .bmsg.err{color:#a02020}
 #apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 #apprDlg .bmsg{min-height:24px;font-weight:700}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
@@ -274,6 +275,7 @@ body{padding-bottom:52px}
 <div id="app"></div>
 <div id="printArea" aria-hidden="true"></div>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="bulkDlg" aria-label="إجراءات جماعية"><div id="bulkBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="auditDlg"><div id="auditBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -380,7 +382,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),setPin:(u,p)=>au('api_setPin',u,p),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -856,6 +858,29 @@ function actionsHtml(){
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
 
+/* ═════════ لوحة رموز العبور (مدير النظام فقط) ═════════ */
+function pinsState(){if(!S.pins)S.pins={rows:[],show:new Set(),msg:'',kind:'',confirmAll:false,edit:''};return S.pins;}
+function pmsg(t,k){const a=pinsState();a.msg=t;a.kind=k||'';const m=$('#pmsg');if(m){m.textContent=t;m.className='bmsg '+(k||'');}}
+function renderPins(){
+ const a=pinsState();
+ $('#pinsBody').innerHTML='<h3 style="margin:0 0 4px">رموز العبور (لمدير النظام فقط)</h3><div class="sub" style="margin-bottom:8px">كل فتح للوحة وكل تغيير يُسجَّل في سجل التدقيق. لا تُرسل الرموز عبر قنوات عامة؛ سلّم كل صاحب رمزه سراً.</div>'+
+  '<div class="row" style="margin-bottom:8px">'+(a.confirmAll?'<span>إعادة تعيين رموز <b>كل</b> الحسابات (عدا مدير النظام)؟</span><button class="btn pri" id="pall2" type="button">تأكيد</button><button class="btn" id="pallx" type="button">إلغاء</button>':'<button class="btn" id="pall" type="button">إعادة تعيين الكل</button>')+'<button class="btn" id="pshowall" type="button">إظهار/إخفاء الكل</button></div>'+
+  '<div style="max-height:380px;overflow:auto"><table><thead><tr><th>الحساب</th><th>الدور</th><th>الرمز الحالي</th><th>إجراء</th></tr></thead><tbody>'+
+  a.rows.map(r=>'<tr><td>'+esc(r.username)+'</td><td>'+esc(ROLE_AR[r.role]||r.role)+'</td><td><span class="pv">'+(r.has?(a.show.has(r.username)?(r.pin?esc(r.pin):'غير متاح (أعد التعيين)'):'••••••'):'لا رمز')+'</span></td>'+
+   '<td><button class="btn" type="button" data-ps="'+esc(r.username)+'" style="min-height:34px">'+(a.show.has(r.username)?'إخفاء':'إظهار')+'</button> <button class="btn" type="button" data-pr="'+esc(r.username)+'" style="min-height:34px">إعادة تعيين</button> <button class="btn" type="button" data-pm="'+esc(r.username)+'" style="min-height:34px">رمز يدوي</button>'+
+   (a.edit===r.username?'<div class="row" style="margin-top:4px"><input id="pmin" inputmode="numeric" maxlength="12" placeholder="4–12 رقماً" style="min-height:40px;width:140px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px" aria-label="رمز جديد"><button class="btn pri" type="button" id="pmok" style="min-height:34px">حفظ</button></div>':'')+'</td></tr>').join('')+'</tbody></table></div>'+
+  '<div class="bmsg'+(a.kind?' '+a.kind:'')+'" id="pmsg" role="status" aria-live="polite">'+esc(a.msg)+'</div>';
+ document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{const u=b.dataset.ps;a.show.has(u)?a.show.delete(u):a.show.add(u);renderPins();});
+ document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>setPin(b.dataset.pr,''));
+ document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{a.edit=b.dataset.pm;renderPins();const i=$('#pmin');if(i)i.focus();});
+ const ok=$('#pmok');if(ok)ok.onclick=()=>{const v=($('#pmin').value||'').trim();if(!/^\d{4,12}$/.test(v))return pmsg('الرمز أرقام فقط (4 إلى 12).','err');setPin(a.edit,v);};
+ const sa=$('#pshowall');if(sa)sa.onclick=()=>{a.show.size?a.show.clear():a.rows.forEach(r=>a.show.add(r.username));renderPins();};
+ const pa=$('#pall');if(pa)pa.onclick=()=>{a.confirmAll=true;renderPins();};const px=$('#pallx');if(px)px.onclick=()=>{a.confirmAll=false;renderPins();};
+ const p2=$('#pall2');if(p2)p2.onclick=async()=>{a.confirmAll=false;try{const r=await B.resetAllPins();const m={};r.forEach(x=>m[x.username]=x.pin);a.rows.forEach(x=>{if(m[x.username]){x.pin=m[x.username];x.has=true;a.show.add(x.username);}});a.msg='أُعيد تعيين '+r.length+' حساباً. الرموز الجديدة ظاهرة في الجدول.';a.kind='ok';renderPins();}catch(e){pmsg(e.message,'err');}};
+}
+async function setPin(u,v){const a=pinsState();try{const r=await B.setPin(u,v);const x=a.rows.find(y=>y.username===u);if(x){x.pin=r.pin;x.has=true;}a.show.add(u);a.edit='';a.msg='تم تعيين رمز «'+u+'»: '+r.pin;a.kind='ok';renderPins();}catch(e){pmsg(e.message,'err');}}
+async function openPins(){const a=pinsState();a.show.clear();a.edit='';a.msg='';try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));}
+
 /* ═════════ صندوق الاعتماد (الوكيل/المديرة): يعرض ما ينتظره فقط، مع تحديد الكل واعتماد جماعي ═════════ */
 const apprSt=u=>u.role==='deputy'?'SUBMITTED':u.role==='principal'?'REVIEWED':'';
 const apprTo=u=>u.role==='deputy'?'REVIEWED':'APPROVED';
@@ -922,7 +947,7 @@ function render(){
   actionsHtml()+'<div id="msg" role="status" class="'+S.msgKind+'">'+esc(S.msg)+'</div>':'<div class="sub">اختر طالباً.</div>')+'</section>'+
  '<section class="c3"><div class="card" style="width:100%;max-width:640px"><div class="row"><button class="btn pri" id="print">طباعة / حفظ PDF</button>'+
   '<label class="sub">النطاق <select id="scope" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="student"'+(S.printScope==='student'?' selected':'')+'>الطالب الحالي</option><option value="class"'+(S.printScope==='class'?' selected':'')+'>فصل '+(S.cls||'')+' (المعتمد/المنشور)</option></select></label>'+
-  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+'</div>'+
+  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(S.user.role==='admin'&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
   '<div class="wrap" id="pw"><div class="scaled"><div class="sheet-host" id="host"></div></div></div></section></div>';
  const host=$('#host');
@@ -944,7 +969,7 @@ function bind(){
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;
- const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
+ const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;const pn=$('#pins');if(pn)pn.onclick=openPins;
  const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{const rows=await B.audit();$('#auditBody').innerHTML='<h3>سجل التدقيق (آخر 60)</h3><table class="au"><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.ts.slice(0,19).replace('T',' '))+'</td><td>'+esc(x.email)+'</td><td>'+x.action+'</td><td>'+esc(x.target)+'</td><td>'+esc(x.detail)+'</td></tr>').join('')+'</table>';openDlg($('#auditDlg'));};
 }

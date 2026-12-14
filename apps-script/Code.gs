@@ -395,7 +395,58 @@ function randomPin_(len) {
   }
   return s;
 }
-function newPinLine_(pin) { var salt = Utilities.getUuid().replace(/-/g, '').slice(0, 12); return 'sha256:' + salt + ':' + sha256hex_(salt + ':' + pin); }
+/** مفتاح تشفير نسخة الرمز القابلة للعرض لمدير النظام: يُحفظ في خصائص السكربت (Script Properties) لا في الشيت. */
+function pinKey_() {
+  var sp = PropertiesService.getScriptProperties(), k = sp.getProperty('PIN_KEY');
+  if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); sp.setProperty('PIN_KEY', k); }
+  return k;
+}
+function pinStream_(salt, n) { var b = Utilities.computeHmacSha256Signature(salt, pinKey_()), o = []; for (var i = 0; i < n; i++) o.push(b[i % b.length] & 255); return o; }
+function pinEnc_(salt, pin) { var ks = pinStream_(salt, pin.length); return pin.split('').map(function (c, i) { return ('0' + (c.charCodeAt(0) ^ ks[i]).toString(16)).slice(-2); }).join(''); }
+/** صيغة التخزين: sha256:salt:hash:enc — hash للتحقق عند الدخول، وenc نسخة مشفّرة بمفتاح خصائص السكربت لعرضها لمدير النظام فقط. */
+function newPinLine_(pin) { pin = String(pin); var salt = Utilities.getUuid().replace(/-/g, '').slice(0, 12); return 'sha256:' + salt + ':' + sha256hex_(salt + ':' + pin) + ':' + pinEnc_(salt, pin); }
+/** يعيد الرمز الحالي إن أمكن (نص صريح قديم أو نسخة مشفّرة)، وإلا ''. */
+function pinReveal_(stored) {
+  var st = trim_(stored); if (!st) return '';
+  if (st.indexOf('sha256:') !== 0) return st;
+  var q = st.split(':'); if (q.length < 4 || !q[3]) return '';
+  var ks = pinStream_(q[1], q[3].length / 2), out = '';
+  for (var i = 0; i < q[3].length / 2; i++) out += String.fromCharCode(parseInt(q[3].substr(i * 2, 2), 16) ^ ks[i]);
+  return sha256hex_(q[1] + ':' + out) === q[2] ? out : '';
+}
+
+/* ───────── لوحة رموز العبور (مدير النظام فقط) ───────── */
+function adminCtx_(token) { var c = ctx_(token); if (c.role !== 'admin') throw new Error('غير مصرّح.'); return c; }
+function api_pinList(token) {
+  var c = adminCtx_(token);
+  audit_(c.username, 'VIEW_PINS', 'Staff', 'عرض لوحة الرموز');
+  return table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active); }).map(function (r) {
+    var cur = pinReveal_(r.pin);
+    return { username: trim_(r.username), role: roleInfo_(r.role).role, branch: trim_(r.branch), has: !!trim_(r.pin), pin: cur };
+  });
+}
+/** pin فارغ = توليد رمز عشوائي من 6 أرقام. يعيد الرمز الجديد لمدير النظام. */
+function api_setPin(token, username, pin) {
+  var c = adminCtx_(token), u = trim_(username);
+  var r = table_('Staff').filter(function (x) { return trim_(x.username) === u && truthy_(x.active); })[0];
+  if (!r) throw new Error('الحساب غير موجود.');
+  pin = trim_(pin);
+  if (pin && !/^\d{4,12}$/.test(pin)) throw new Error('الرمز أرقام فقط (4 إلى 12).');
+  var manual = !!pin; if (!pin) pin = randomPin_(6);
+  setCells_('Staff', r._row, { pin: newPinLine_(pin) });
+  bust_('Staff'); audit_(c.username, 'SET_PIN', u, manual ? 'تعيين يدوي' : 'إعادة تعيين عشوائي');
+  return { username: u, pin: pin };
+}
+/** إعادة تعيين عشوائية لكل الحسابات الفعّالة عدا مدير النظام. */
+function api_resetAllPins(token, confirm) {
+  var c = adminCtx_(token); if (confirm !== true) throw new Error('يلزم التأكيد.');
+  var out = [];
+  table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active) && roleInfo_(r.role).role !== 'admin'; }).forEach(function (r) {
+    var pin = randomPin_(6); setCells_('Staff', r._row, { pin: newPinLine_(pin) }); out.push({ username: trim_(r.username), pin: pin });
+  });
+  bust_('Staff'); audit_(c.username, 'RESET_ALL_PINS', 'Staff', out.length + ' حساب');
+  return out;
+}
 
 /**
  * تولّد رمز عبور (6 أرقام، فريداً لكل مستخدم) لكل حساب فعّال في Staff ما عدا مدير النظام (يبقى رمزه كما هو).
@@ -1011,7 +1062,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)
