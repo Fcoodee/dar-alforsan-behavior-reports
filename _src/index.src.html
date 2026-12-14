@@ -135,6 +135,7 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .pl{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid #c3cfd8;background:#f4f7f9}
 .pl b{font-size:13px}.pl.ok{background:#dcecdc;border-color:#b9d3bf;color:#1d4a2c}.pl.act{background:#fbecc8;border-color:#e3cf9a;color:#5c4306}
+.tsw{display:inline-flex;align-items:center;gap:6px;background:#fff4df;color:#6b3f00;border:1px solid #e6b866;border-radius:10px;padding:2px 8px;font-size:12.5px;font-weight:800}.tsw select{min-height:36px;border:1px solid #c9a05a;border-radius:8px;background:#fff;font:inherit;font-size:13px;max-width:210px}.tmode{background:#fff4df!important;color:#6b3f00!important;border:1px solid #e6b866}
 .sess{font-variant-numeric:tabular-nums}.sess.low{background:#fbd9d9;color:#8c1c1c;font-weight:700}
 .dt.dtm th.c-NONE{background:#e9eef2;border-top:4px solid #aab8c3}.dt.dtm th.c-DRAFT{background:#e6ebef;border-top:4px solid #8a99a6}.dt.dtm th.c-SUBMITTED{background:#fbecc8;border-top:4px solid #d99a1e;color:#5c4306}.dt.dtm th.c-REVIEWED{background:#d6e6f4;border-top:4px solid #1b6a96;color:#123a5c}.dt.dtm th.c-DONE{background:#dcecdc;border-top:4px solid #1d4a2c;color:#1d4a2c}
 .dt.dtm td.c-NONE{background:#f6f8fa}.dt.dtm td.c-DRAFT{background:#f1f4f6}.dt.dtm td.c-SUBMITTED{background:#fff8e6}.dt.dtm td.c-REVIEWED{background:#eaf3fa}.dt.dtm td.c-DONE{background:#eef6ee}
@@ -427,7 +428,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -786,7 +787,7 @@ async function showGasLogin(msg){
 function applySec(){const f=S.secFilter;S.students=(S.user&&S.user.role==='admin'&&f&&f!=='all')?S.allStudents.filter(s=>(BR_G[s.branch||'salamah-b']||'m')===(f==='g'?'f':'m')):S.allStudents;}
 async function loadAll(){
  if(B.boot){ // استدعاء واحد؛ وإن كان الخادم المنشور أقدم (بلا api_boot) نعود للاستدعاءات المنفصلة
-  try{const r=await B.boot();S.user=r.user;S.exp=r.user.ttl?Date.now()+r.user.ttl*1000:0;S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
+  try{const r=await B.boot();S.user=r.user;S.exp=r.user.ttl?Date.now()+r.user.ttl*1000:0;S.swList=null;if(r.user.test&&r.user.test.canSwitch){try{S.swList=await B.switchList();}catch(e){S.swList=null;}}S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
   catch(e){if(!/طلب غير مسموح|api_boot|not a function/.test(e.message))throw e;}
  }
  S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
@@ -1094,6 +1095,12 @@ function sessHtml(){if(B.isMock||!S.exp)return '';const l=S.exp-Date.now();retur
 setInterval(async()=>{if(B.isMock||!S.exp||!S.user)return;const l=S.exp-Date.now(),e=document.getElementById('sessT');
  if(e){e.textContent='⏱ '+fmtLeft(l);e.classList.toggle('low',l<300e3);}
  if(l<=0){S.exp=0;try{await B.logout();}catch(x){}setSec('');S.user=null;S.cur=null;await showLanding();const m=document.createElement('div');m.setAttribute('role','alert');m.style.cssText='position:fixed;top:12px;inset-inline:12px;z-index:99;background:#fbecc8;border:1px solid #d99a1e;border-radius:10px;padding:10px 14px;font-weight:700;text-align:center';m.textContent='انتهت مدة جلستك. سجّل الدخول من جديد.';document.body.appendChild(m);setTimeout(()=>m.remove(),8000);}},1000);
+/* وضع الاختبار المؤقت: تبديل المستخدم بلا رمز لمن دخل مدير نظام أو مدير/مديرة (يفعّله مالك السكربت ويُعطَّل تلقائياً) */
+const RL2={counselor:'موجه',deputy:'وكيل',principal:'مدير',admin:'مدير النظام'};
+function testSwHtml(){const t=S.user&&S.user.test;if(!t||B.isMock)return '';
+ if(!S.swList||!S.swList.length)return '<span class="badge tmode" title="وضع الاختبار مفعّل">⚠ وضع الاختبار</span>';
+ return '<label class="tsw"><span>⚠ وضع الاختبار — المستخدم:</span><select id="tswSel" aria-label="تبديل المستخدم بلا رمز (وضع الاختبار)">'+S.swList.map(x=>'<option value="'+esc(x.username)+'"'+(x.username===S.user.username?' selected':'')+'>'+esc(x.username)+(x.self?' (حسابي)':'')+'</option>').join('')+'</select></label>';}
+async function switchTo(u){await saveChain;try{await B.switchUser(u);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(x=>x.class===S.cls&&todoSt(S.user).includes(x.status))||S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);}catch(e){say(e.message,'err');}}
 function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;
  const q=norm(S.q);
@@ -1104,7 +1111,7 @@ function render(){
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
- "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
+ "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+testSwHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+dashHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
@@ -1132,6 +1139,7 @@ function render(){
 function bind(){
  const app=$('#app');
  const gotoCls=c=>{S.q='';S.filter='all';S.cls=c;const f=S.students.find(s=>s.class===S.cls&&todoSt(S.user).includes(s.status))||S.students.find(s=>s.class===S.cls);f?pick(f.id):render();};
+ const tsw=$('#tswSel');if(tsw)tsw.onchange=()=>switchTo(tsw.value);
  const cs=$('#clsSel');if(cs)cs.onchange=()=>gotoCls(cs.value);
  const stepCls=d=>{const cl=classes(),k=cl.indexOf(S.cls),n=cl[(k+d+cl.length)%cl.length];if(n)gotoCls(n);};
  const cp=$('#clsPrev'),cn=$('#clsNext');if(cp)cp.onclick=()=>stepCls(-1);if(cn)cn.onclick=()=>stepCls(1);

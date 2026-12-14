@@ -24,11 +24,11 @@ global.SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || 
 global.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 global.Utilities = { getUuid: () => crypto.randomUUID(), formatDate: d => d.toISOString(), DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
   computeDigest: (alg, t) => Array.from(crypto.createHash('sha256').update(t, 'utf8').digest()).map(b => b > 127 ? b - 256 : b) };
-const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => __props[k] || null, setProperty: (k, v) => { __props[k] = v; } }) };
+const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => __props[k] || null, setProperty: (k, v) => { __props[k] = v; }, deleteProperty: k => { delete __props[k]; } }) };
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -123,6 +123,27 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     try { __api.api_setPin(AD, 'مدير المدرسة', '864209'); } catch (e) { e3 = e.message; }
     ok(/6 أرقام/.test(e1) && /مستخدم لحساب آخر/.test(e2) && /مستخدم لحساب آخر/.test(e3), 'رمز المدير: 6 أرقام فأكثر وفريد بين الحسابات');
     ok(__api.api_login('موجه الابتدائي', '1111').user.ttl === 21600 && __api.api_login('مدير المدرسة', '482916').user.ttl === 3600, 'مدة الجلسة بحسب الدور: الموجه 6 ساعات، المدير ساعة'); }
+  { const AD = __api.api_login('مدير النظام', '864209').token, PR = __api.api_login('مدير المدرسة', '482916').token;
+    let off = ''; try { __api.api_switchList(AD); } catch (e) { off = e.message; }
+    ok(/غير مفعّل/.test(off), 'وضع الاختبار: معطّل افتراضياً فلا تبديل');
+    __api.enableTestMode(1);
+    const L = __api.api_switchList(AD); ok(L.some(x => x.username === 'موجه الابتدائي') && L.some(x => x.role === 'principal'), 'وضع الاختبار: مدير النظام يرى كل الحسابات');
+    const LP = __api.api_switchList(PR); ok(LP.length > 1 && LP.every(x => x.self || ['counselor', 'deputy'].includes(x.role)) && !LP.some(x => x.username === 'مدير النظام'), 'وضع الاختبار: المدير يرى موجهي/وكلاء فرعه فقط');
+    const sw = __api.api_switchUser(AD, 'موجه الابتدائي'); ok(sw.user.role === 'counselor' && __api.api_boot(sw.token).user.username === 'موجه الابتدائي', 'التبديل بلا رمز يفتح جلسة الحساب');
+    ok(__api.api_boot(sw.token).user.test.canSwitch === true && __api.api_switchList(sw.token).length === L.length, 'الجلسة المبدَّلة تحتفظ بصلاحية التبديل (الأصل)');
+    ok(__api.api_switchUser(sw.token, 'مدير النظام').user.role === 'admin', 'العودة لحساب الأصل بلا رمز');
+    let e1 = ''; try { __api.api_switchUser(PR, 'مدير النظام'); } catch (e) { e1 = e.message; } ok(/خارج صلاحيتك/.test(e1), 'المدير لا يتبدّل إلى مدير النظام');
+    let e2 = ''; try { __api.api_switchUser(__api.api_login('موجه الابتدائي', '1111').token, 'مدير المدرسة'); } catch (e) { e2 = e.message; } ok(/غير مصرّح/.test(e2), 'الموجه لا يملك التبديل');
+    ok(data.Audit.some(r => r.includes('SWITCH_USER')), 'التدقيق: SWITCH_USER');
+    ok(__api.checkSetup().some(l => l.startsWith('تنبيه') && l.includes('وضع الاختبار')), 'checkSetup ينبّه إلى وضع الاختبار المفعّل');
+    __api.disableTestMode(); let e3 = ''; try { __api.api_switchList(AD); } catch (e) { e3 = e.message; } ok(/غير مفعّل/.test(e3), 'التعطيل يعيد الرموز كاملة'); }
+  __api.enableTestMode(1);
+  await p.click('.sec-card[data-sec=b]'); await adminKeys('864209'); await p.waitForSelector('#tswSel', { timeout: 15000 });
+  await p.selectOption('#tswSel', 'موجه الابتدائي'); await p.waitForFunction(() => S.user && S.user.role === 'counselor', null, { timeout: 15000 }); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => S.user.username === 'موجه الابتدائي') && await p.$('#tswSel') !== null && await p.$('.navb') !== null, 'وضع الاختبار (واجهة): مدير النظام يبدّل إلى الموجه بلا رمز ويبقى المبدّل ظاهراً');
+  await p.selectOption('#tswSel', 'مدير النظام'); await p.waitForFunction(() => S.user && S.user.role === 'admin', null, { timeout: 15000 });
+  ok(true, 'وضع الاختبار (واجهة): العودة لمدير النظام');
+  await p.click('#logout'); await p.waitForSelector('.sec-card'); __api.disableTestMode();
   await p.dispatchEvent('.llogo', 'pointerdown'); await p.dispatchEvent('.llogo', 'pointerup'); await p.waitForTimeout(1800);
   ok(await p.$('.pinp') === null, 'ضغطة قصيرة على الشعار لا تفعل شيئاً');
   await secIn(p, 'b'); await p.waitForSelector('#gu');

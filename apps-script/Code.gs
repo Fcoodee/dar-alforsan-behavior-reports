@@ -616,6 +616,48 @@ function api_login(username, pin) {
   return { token: token, user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), ttl: secs } };
 }
 
+/* ───────────── وضع الاختبار المؤقت: تبديل المستخدم بلا رموز عبور ─────────────
+ * يُفعَّل من المحرر فقط (enableTestMode) ويُعطَّل تلقائياً بعد المدة (افتراضياً 7 أيام) أو بـ disableTestMode().
+ * من دخل **برمز عبوره** كمدير نظام (كل الحسابات) أو مدير/مديرة مدرسة (موجهو/وكلاء فرعه فقط) يتنقل بين الحسابات بلا رموز،
+ * وتبقى الجلسة مرتبطة بالأصل (origin) فيعود لحسابه دون رمز. كل تبديل يُسجَّل SWITCH_USER. لا يُخزَّن أي رمز. */
+function testMode_() { var v = Number(PropertiesService.getScriptProperties().getProperty('TEST_NOPIN_UNTIL') || 0); return v > Date.now() ? v : 0; }
+function enableTestMode(days) {
+  days = Number(days) > 0 ? Number(days) : 7;
+  PropertiesService.getScriptProperties().setProperty('TEST_NOPIN_UNTIL', String(Date.now() + days * 86400000));
+  audit_('owner', 'TEST_MODE_ON', '-', days + ' يوم'); bustAll_();
+  Logger.log('وضع الاختبار مفعّل ' + days + ' يوماً: التبديل بين المستخدمين بلا رموز لمن دخل كمدير نظام أو مدير/مديرة. عطّله بـ disableTestMode().');
+}
+function disableTestMode() { PropertiesService.getScriptProperties().setProperty('TEST_NOPIN_UNTIL', '0'); audit_('owner', 'TEST_MODE_OFF', '-', ''); Logger.log('تم تعطيل وضع الاختبار؛ عادت الرموز مطلوبة لكل الأدوار.'); }
+function tokRec_(token) { var raw = token ? CacheService.getScriptCache().get('tok_' + token) : null; if (!raw) throw new Error('انتهت الجلسة، سجّل الدخول من جديد.'); return JSON.parse(raw); }
+/** سياق الأصل (من دخل برمزه) إن كان الوضع مفعّلاً وكان مدير نظام أو مدير/مديرة، وإلا خطأ. */
+function switchOrigin_(token) {
+  if (!testMode_()) throw new Error('وضع الاختبار غير مفعّل.');
+  var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username);
+  if (o.role !== 'admin' && o.role !== 'principal') throw new Error('غير مصرّح.');
+  return { ctx: o, rec: rec };
+}
+function switchTargets_(o) {
+  return table_('Staff').filter(function (r) {
+    if (!trim_(r.username) || !truthy_(r.active)) return false;
+    if (trim_(r.username) === o.username) return true;
+    return o.role === 'admin' || pinScope_(o, r);
+  });
+}
+function api_switchList(token) {
+  var o = switchOrigin_(token).ctx;
+  return switchTargets_(o).map(function (r) { var ri = roleInfo_(r.role); return { username: trim_(r.username), role: ri.role, branch: branchOf_(r.branch), self: trim_(r.username) === o.username }; });
+}
+function api_switchUser(token, username) {
+  var so = switchOrigin_(token), o = so.ctx, u = trim_(username);
+  var t = switchTargets_(o).filter(function (r) { return trim_(r.username) === u; })[0];
+  if (!t) throw new Error('الحساب خارج صلاحيتك.');
+  var ctx = ctxFor_(u), secs = tokLeft_(token); if (secs <= 0) throw new Error('انتهت الجلسة، سجّل الدخول من جديد.');
+  var nt = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('tok_' + nt, JSON.stringify({ username: ctx.username, origin: o.username, exp: Date.now() + secs * 1000 }), secs);
+  audit_(o.username, 'SWITCH_USER', u, 'وضع الاختبار (بلا رمز)');
+  return { token: nt, user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), ttl: secs } };
+}
+
 /** الدخول من صفحة الهبوط بالرمز وحده (6 أرقام فأكثر): مدير النظام دائماً، ومدير/مديرة المدرسة إن كان فرعه من جنس القسم المختار
  *  (section: 'b' بنين | 'g' بنات؛ الفارغ = مدير النظام فقط، كالضغطة المطوّلة على الشعار). عدّاد محاولات مستقل ومحدود، والرسالة عامة. */
 function api_adminLogin(pin, section) {
@@ -718,8 +760,13 @@ function api_library(token) { return library_(ctx_(token)); }
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token) },
+  return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token), test: testInfo_(token) },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
+}
+
+function testInfo_(token) {
+  var until = testMode_(); if (!until) return null;
+  try { var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username); return { until: until, canSwitch: o.role === 'admin' || o.role === 'principal', origin: o.username }; } catch (e) { return { until: until, canSwitch: false }; }
 }
 
 function api_audit(token) {
@@ -966,6 +1013,7 @@ function checkSetup() {
   function ok(c, m) { if (c) pass++; else { log.push('راجع: ' + m); bad++; } }
   function warn(m) { log.push('تنبيه: ' + m); }
   var staff = table_('Staff'), studs = table_('Students'), lib = table_('Library');
+  var tm = testMode_(); if (tm) warn('وضع الاختبار مفعّل حتى ' + Utilities.formatDate(new Date(tm), 'Asia/Riyadh', 'yyyy-MM-dd HH:mm') + ': التبديل بين المستخدمين بلا رموز لمن دخل كمدير نظام أو مدير/مديرة. عطّله بتشغيل disableTestMode() عند انتهاء الاختبارات.');
 
   var mixed = studs.filter(function (x) { return branchOf_(x.branch) === 'salihiyah-g' && /^(الأول|الثاني|الثالث) الابتدائي/.test(trim_(x.grade)) && !trim_(x.gender); });
   if (mixed.length) warn('الصالحية (صفوف 1–3 مختلطة): ' + mixed.length + ' طالب/ة بلا «الجنس»؛ يُعدّون بنات افتراضياً. حدّد «بنين» أو «بنات» لكل واحد/ة.');
@@ -1136,7 +1184,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)
