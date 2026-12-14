@@ -64,7 +64,7 @@ const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجم
   };
 
   await p.goto('file://' + path.join(root, 'apps-script', 'Index.html')); await p.waitForSelector('.sec-card');
-  ok((await p.$$('.sec-card')).length === 2 && (await p.textContent('.land')).includes('هي منصة لإعداد تقارير الأداء السلوكي') && (await p.$$('#gu')).length === 0, 'صفحة الهبوط: تعريف بالمنصة وبطاقتان (بنات/بنين) قبل الدخول');
+  ok((await p.$$('.sec-card')).length === 2 && (await p.textContent('.land')).includes('مكتبة عبارات معتمدة') && (await p.textContent('.land')).includes('منصة تقارير الأداء السلوكي') && (await p.$$('.steps li')).length === 4 && (await p.$$('#gu')).length === 0, 'صفحة الهبوط: تعريف بالمنصة وبطاقتان (بنات/بنين) قبل الدخول');
   await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('#gu');
   const names = await p.$$eval('#gu option', e => e.map(x => x.textContent));
   ok(names.join('|') === 'موجه الابتدائي|وكيل الابتدائي|وكيل المتوسط|مدير المدرسة|مدير النظام', 'قائمة فرع السلامة بنين / الأهلي: الأدوار فقط (بلا رموز) من الحسابات الفعلية');
