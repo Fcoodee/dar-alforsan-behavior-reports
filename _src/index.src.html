@@ -165,6 +165,11 @@ body{padding-bottom:52px}
 .busy{position:fixed;inset:0;z-index:100;background:rgba(20,40,55,.45);display:none;align-items:center;justify-content:center;padding:16px}
 .busy.on{display:flex}
 .busy .bx{background:#fff;border-radius:12px;padding:22px 24px;width:min(420px,100%);box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center;font-weight:700;color:#14425f}
+.busy .bic{display:flex;justify-content:center;gap:18px;margin-bottom:8px}.busy .bic span{display:block;height:54px;transform-origin:50% 90%}.busy .bic svg{height:54px;width:auto;display:block}
+.busy .b1{animation:bh 1.3s ease-in-out infinite}.busy .b2{animation:bh 1.3s ease-in-out .65s infinite}
+@keyframes bh{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-9px) rotate(-14deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-5px) rotate(14deg)}}
+@media (prefers-reduced-motion:reduce){.busy .b1,.busy .b2{animation-name:bh2}}@keyframes bh2{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.busy .bt{font-size:14px;line-height:1.7;font-weight:800;margin-bottom:2px}.busy .bv{font-size:12px;font-weight:700;color:#5a7183;margin-bottom:10px}
 .busy .tm{margin-top:10px;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#14577a;letter-spacing:.5px}
 .busy .ind{margin-top:14px;background:#d6e6f4}.busy .ind i{background:#14577a}
 @media print{.busy{display:none!important}}
@@ -243,6 +248,10 @@ body{padding-bottom:52px}
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
 const VERSION='v12.0';
+/* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
+const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
+const yearBoth=(en)=>DEMO.year+(en?'H':'هـ')+' / '+yearG()+(en?'':'م');
 const MAX={strength:4,improve:4,recommend:3}, MAXC=120;
 const CATS=['strength','improve','recommend'];
 const STAGE_AR={kg:'رياض الأطفال',primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي',all:'كل المراحل'};
@@ -319,7 +328,8 @@ const remoteCall=async(fn,...a)=>{
 const gasCall=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error((e&&e.message)||e)))[fn](...a));
 const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,lastEnd=0,fz=0;
  const mk=()=>{if(el)return el;el=document.createElement('div');el.className='busy';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','فضلا الانتظار');
-  el.innerHTML='<div class="bx"><div>فضلا الانتظار .. جاري العمل على قاعدة البيانات ..</div><div class="ind" role="progressbar" aria-busy="true"><i></i></div><div class="tm" role="timer" dir="ltr" aria-label="زمن الانتظار بالثواني">0.00 ث</div></div>';document.body.appendChild(el);return el;};
+  let ic='';try{ic='<div class="bic" aria-hidden="true"><span class="b1" style="color:#1d5a8a">'+ICON_SVG.b+'</span><span class="b2" style="color:#8a3b6b">'+ICON_SVG.g+'</span></div>';}catch(e){}
+  el.innerHTML='<div class="bx">'+ic+'<div class="bt">منصة تقارير الأداء السلوكي لمدارس دار الفرسان الأهلية ( بنين - بنات ) للعام الدراسي '+toAr(DEMO.year.replace('-',' - '))+' هـ / '+toAr(yearG().replace('-',' - '))+' م</div><div class="bv">الإصدار '+VERSION+'</div><div>فضلا الانتظار .. جاري العمل على قاعدة البيانات ..</div><div class="ind" role="progressbar" aria-busy="true"><i></i></div><div class="tm" role="timer" dir="ltr" aria-label="زمن الانتظار بالثواني">0.00 ث</div></div>';document.body.appendChild(el);return el;};
  const tick=()=>{const m=el&&el.querySelector('.tm');if(m)m.textContent=(((fz||performance.now())-t0)/1000).toFixed(2)+' ث';};
  const show=()=>{on=true;since=Date.now();mk().classList.add('on');tick();clearInterval(iv);iv=setInterval(tick,50);document.body.setAttribute('aria-busy','true');};
  const hide=()=>{on=false;clearInterval(iv);if(el)el.classList.remove('on');document.body.removeAttribute('aria-busy');};
@@ -474,7 +484,7 @@ function showLogin(msg){
   '<label style="font-weight:700">اسم المستخدم<input id="lu" autocomplete="username" required style="'+IN+'"></label>'+
   '<label style="font-weight:700">كلمة المرور<input id="lp" type="password" autocomplete="current-password" required style="'+IN+'"></label>'+
   '<button class="btn pri" type="submit">دخول</button><div id="lerr" role="alert" style="color:#a02020;font-weight:700;min-height:22px">'+esc(msg||'')+'</div></form>';
- $('#app').innerHTML='<div class="card lg"><div class="lg-info"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:92px;height:76px;object-fit:contain"><div><h1 style="font-size:20px">منصة تقرير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc(DEMO.year)+'هـ</div></div></div>'+
+ $('#app').innerHTML='<div class="card lg"><div class="lg-info"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:92px;height:76px;object-fit:contain"><div><h1 style="font-size:20px">منصة تقرير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc(yearBoth(false))+'</div></div></div>'+
   '<p class="lg-p">هي منصة لإعداد تقارير الأداء السلوكي لطلاب وطالبات مدارس دار الفرسان الأهلية، تُدوَّن فيها الملاحظات من مكتبة عبارات معتمدة، وتُراجَع وتُعتمد، ثم يصدر التقرير بصيغة PDF لوليّ الأمر.</p>'+
   '<div class="lg-h">المستخدمون ومهامهم</div>'+
   role('الموجه الطلابي','يدوّن النقاط الإيجابية ونقاط التحسين والتوصيات لطلاب مرحلته ويرسل التقرير للوكيل.',['#dcecdc','#1d4a2c'])+
@@ -533,11 +543,11 @@ const ICON_SVG={g:'<svg viewBox="0 0 275 444" height="130" fill="currentColor" a
 const PREP_MSG='القسم المطلوب قيد عمليات تهيئة قواعد البيانات.';
 function showLanding(){
  const card=(k,t,sub,icon,c)=>'<button type="button" class="sec-card" data-sec="'+k+'" style="--c:'+c+'"><span class="sec-ic" aria-hidden="true">'+icon+'</span><span class="sec-t">'+t+'</span><span class="sec-s">'+sub+'</span></button>';
- $('#app').innerHTML='<div class="card land"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:110px;height:90px;object-fit:contain"><h1 style="font-size:24px;margin:6px 0 0">منصة تقرير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc((window.DEMO&&DEMO.year)||'1448-1449')+'هـ</div>'+
+ $('#app').innerHTML='<div class="card land"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:110px;height:90px;object-fit:contain"><h1 style="font-size:24px;margin:6px 0 0">منصة تقارير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc(yearBoth(false))+'</div>'+
   '<p class="lg-p" style="max-width:640px;margin:10px auto">هي منصة لإعداد تقارير الأداء السلوكي لطلاب وطالبات مدارس دار الفرسان الأهلية، تُدوَّن فيها الملاحظات من مكتبة عبارات معتمدة، وتُراجَع وتُعتمد، ثم يصدر التقرير بصيغة PDF لوليّ الأمر.</p>'+
   '<div class="lg-h" style="text-align:center">اختر القسم للمتابعة</div><div class="sec-row">'+
-  card('g','قسم البنات','فرع الصالحية · فرع السلامة',ICON_SVG.g,'#8a3b6b')+
   card('b','قسم البنين','فرع السلامة',ICON_SVG.b,'#1d5a8a')+
+  card('g','قسم البنات','فرع الصالحية · فرع السلامة',ICON_SVG.g,'#8a3b6b')+
   '</div></div>';
  document.querySelectorAll('.sec-card').forEach(b=>b.onclick=()=>{setSec(b.dataset.sec);showGasLogin();});
 }
@@ -569,7 +579,7 @@ async function showGasLogin(msg){
  const IN='width:100%;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400;background:#fff';
  const role=(t,d,c)=>'<div class="rl"><span class="rt" style="background:'+c[0]+';color:'+c[1]+'">'+t+'</span><span>'+d+'</span></div>';
  const logos='<div class="dlogos" role="group" aria-label="مسارات الفرع">'+TRACKS.map(d=>'<button type="button" class="dl" data-d="'+d.k+'" aria-pressed="false" aria-label="'+d.n+'" title="'+d.n+'"><img src="'+d.logo+'" alt="شعار '+d.n+'"></button>').join('')+'</div>';
- $('#app').innerHTML='<div class="card lg"><div class="lg-info"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:92px;height:76px;object-fit:contain"><div><h1 style="font-size:20px">منصة تقرير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc(DEMO.year)+'هـ</div></div></div>'+
+ $('#app').innerHTML='<div class="card lg"><div class="lg-info"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="assets/logo.png" alt="شعار مدارس دار الفرسان الأهلية" style="width:92px;height:76px;object-fit:contain"><div><h1 style="font-size:20px">منصة تقرير الأداء السلوكي</h1><div class="sub">مدارس دار الفرسان الأهلية · العام الدراسي '+esc(yearBoth(false))+'</div></div></div>'+
   '<p class="lg-p">هي منصة لإعداد تقارير الأداء السلوكي لطلاب وطالبات مدارس دار الفرسان الأهلية، تُدوَّن فيها الملاحظات من مكتبة عبارات معتمدة، وتُراجَع وتُعتمد، ثم يصدر التقرير بصيغة PDF لوليّ الأمر.</p>'+logos+
   '<div class="lg-h">المستخدمون ومهامهم</div>'+
   role('الموجه / الموجهة الطلابية','يدوّن النقاط الإيجابية ونقاط التحسين والتوصيات لطلاب مرحلته أو قسمه ويرسل التقرير للوكيل.',['#dcecdc','#1d4a2c'])+
@@ -727,7 +737,7 @@ function sheetHtml(name,items,cls,dept,stage,gender,branch){
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
  let rows='';for(let i=0;i<n;i++)rows+='<div class="gr"><div class="td">'+esc(a[i]||'')+'</div><div class="td">'+esc(b[i]||'')+'</div></div>';
  return '<div class="sheet'+(en?' en':'')+'" dir="'+(en?'ltr':'rtl')+'"><img class="bg" src="assets/'+(branch==='salihiyah-g'?'bg_salihiyah':'bg')+'.png" alt="">'+(lg?'<img class="dlogo" src="'+lg+'" alt="">':'')+'<div class="wmbox" aria-hidden="true"><img src="assets/wm.png" alt=""></div><div class="body">'+
- '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(DEMO.year+(en?'H':'هـ'))+'</span>'+'<span class="dt" style="color:'+ICON_COL[BR_G[branch||'salamah-b']==='f'?'g':'b']+'">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
+ '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(yearBoth(en))+'</span>'+'<span class="dt" style="color:'+ICON_COL[BR_G[branch||'salamah-b']==='f'?'g':'b']+'">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
  '<div><div class="g1">'+esc(T.g1)+'<span class="nm" style="color:'+deptColor(dept)+'">'+esc(name)+'</span>'+(cls?' <span class="gcl" style="color:'+deptColor(dept)+'">( '+L(cls)+' )</span>':'')+'</div><div class="g2">'+esc(T.g2)+'</div></div>'+
  '<p>'+esc(T.p1)+'</p>'+
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
@@ -764,7 +774,7 @@ function render(){
  const stu=curStudent();
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
- "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(DEMO.year)+"هـ</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقرير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
+ "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقرير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
  "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+dashHtml()+maintHtml()+
