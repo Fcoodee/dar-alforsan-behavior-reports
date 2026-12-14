@@ -228,7 +228,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.textContent('.badge.b-APPROVED')) === 'معتمد', 'المدير يعتمد');
   ok(await p.$('#audit') !== null, 'زر سجل التدقيق يظهر للمدير');
   await p.click('#audit'); await p.waitForTimeout(500);
-  ok((await p.textContent('#auditBody')).includes('TRANSITION') && (await p.textContent('#auditBody')).includes('وكيل الابتدائي'), 'سجل التدقيق يُقرأ من ورقة Audit باسم الدور');
+  ok((await p.textContent('#auditBody')).includes('نقل حالة') && (await p.textContent('#auditBody')).includes('وكيل الابتدائي'), 'سجل التدقيق يُقرأ من ورقة Audit باسم الدور');
   await p.click('#auditDlg button');
   await login('مدير النظام', '864209'); await p.waitForSelector('.hero');
   const allc2 = await p.$$eval('[data-cls]', e => e.map(x => x.textContent).join('|'));
