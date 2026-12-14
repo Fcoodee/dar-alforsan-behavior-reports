@@ -959,10 +959,32 @@ async function resetAll(){const a=pinsState(),us=a.rows.filter(r=>r.role!=='admi
  a.busy.clear();a.prog=null;renderPins();}
 function printPins(){const a=pinsState(),rows=a.rows.filter(r=>r.role!=='admin'&&pinOf(a,r));
  if(!rows.length){pmsg('لا رموز ظاهرة للطباعة. أعد التعيين أو اضغط «إظهار الكل» أولاً (الرموز القديمة غير المتاحة لا تُطبع).','err');return;}
- const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:0;height:0;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة توزيع رموز العبور</title><style>body{font-family:Tajawal,Arial,sans-serif;margin:18mm;color:#1d2b38}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px;font-size:12px;color:#a02020;font-weight:700}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #9fb0bd;padding:7px 9px;text-align:right}th{background:#e8f1f7}td.pn{font-family:monospace;font-size:17px;letter-spacing:3px;font-weight:700}tr{break-inside:avoid}</style></head><body><h1>منصة تقارير الأداء السلوكي — رموز العبور</h1><p>سرّي: يُسلَّم كل رمز لصاحبه يداً ثم تُتلف هذه الورقة. التاريخ: '+new Date().toLocaleDateString('ar-SA')+'</p><table><thead><tr><th>الحساب</th><th>الدور</th><th>الرمز</th><th>استلام (توقيع)</th></tr></thead><tbody>'+
-  rows.map(r=>'<tr><td>'+esc(r.username)+'</td><td>'+esc((PIN_ROLE[r.role]||[''])[0])+'</td><td class="pn">'+esc(pinOf(a,r))+'</td><td></td></tr>').join('')+'</tbody></table></body></html>');d.close();
- setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){pmsg('تعذّرت الطباعة من هذا المتصفح.','err');}setTimeout(()=>f.remove(),4000);},400);}
+ const per=14,pages=[];for(let k=0;k<rows.length;k+=per)pages.push(rows.slice(k,k+per));
+ const col=r=>{const g=BR_G[(r.branch||'').split('+')[0]]||'';return g==='f'?'#8a3b6b':g==='m'?'#1d5a8a':'#43206a';};
+ const stamp=esc(printStamp(false)),who=esc(S.user.name||'مدير النظام');
+ const pg=(rs,n)=>'<section class="pg"><img class="bg" src="assets/bg.png" alt=""><div class="wm"><img src="assets/wm.png" alt=""></div><div class="body">'+
+  '<h2>ورقة توزيع رموز العبور <span class="sec">سرّي</span></h2>'+
+  '<div class="sub">منصة تقارير الأداء السلوكي · مدارس دار الفرسان الأهلية · '+esc(yearBoth(false))+'</div>'+
+  '<p>منصة لإعداد تقارير الأداء السلوكي لطلاب وطالبات مدارس دار الفرسان الأهلية، تُدوَّن فيها الملاحظات من مكتبة عبارات معتمدة، وتُراجَع وتُعتمد، ثم يصدر التقرير بصيغة PDF. رمز العبور شخصي لصاحبه، ولا يُشارَك ولا يُرسَل عبر قنوات عامة.</p>'+
+  '<table><thead><tr><th style="width:36px">م</th><th>الحساب</th><th style="width:76px">الدور</th><th style="width:130px">رمز العبور</th><th style="width:130px">توقيع الاستلام</th></tr></thead><tbody>'+
+  rs.map((r,k)=>'<tr style="--c:'+col(r)+'"><td>'+(n*per+k+1)+'</td><td class="nm"><b>'+esc(r.username)+'</b><small>'+esc(PBR_NAME[(r.branch||'').split('+')[0]]||'')+'</small></td><td><span class="rl" style="background:'+(PIN_ROLE[r.role]||['','#e3eaf0'])[1]+';color:'+(PIN_ROLE[r.role]||['','','#334'])[2]+'">'+esc((PIN_ROLE[r.role]||[''])[0])+'</span></td><td class="pn">'+esc(pinOf(a,r))+'</td><td></td></tr>').join('')+'</tbody></table>'+
+  '<div class="warn">⚠ تُسلَّم الرموز يداً لأصحابها، وتُتلف هذه الورقة بعد الاستلام. لا تُصوَّر ولا تُحفظ.</div>'+
+  '<div class="foot"><span>طُبعت بواسطة: '+who+'</span><span>صفحة '+(n+1)+' من '+pages.length+'</span></div><div class="ps">'+stamp+'</div></div></section>';
+ const css='@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:"Tajawal","Segoe UI","SF Arabic","Noto Sans Arabic",Tahoma,sans-serif;color:#16222d}'+
+  '.pg{position:relative;width:794px;height:1123px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}.bg{position:absolute;left:0;top:0;width:794px;height:1123px}'+
+  '.wm{position:absolute;left:0;top:0;width:794px;height:1022px;overflow:hidden}.wm img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.08}'+
+  '.body{position:absolute;left:0;right:0;top:150px;height:860px;padding:0 56px;display:flex;flex-direction:column;gap:8px}'+
+  'h2{margin:0;text-align:center;font-size:22px;font-weight:800;color:#14577a}h2 .sec{display:inline-block;margin-inline-start:10px;font-size:13px;background:#a02020;color:#fff;border-radius:999px;padding:1px 12px;vertical-align:middle}'+
+  '.sub{text-align:center;font-size:14.5px;font-weight:700;color:#8a3b6b}p{margin:0;font-size:12.5px;line-height:1.65;text-align:justify;font-weight:500;color:#101c27}'+
+  'table{width:100%;border-collapse:collapse;font-size:13px}th{background:#14577a;color:#fff;padding:6px 8px;font-weight:800;text-align:center;border:1px solid #14577a}td{padding:5px 8px;border:1px solid #9fb0bd;vertical-align:middle}'+
+  'tbody tr:nth-child(even) td{background:rgba(20,87,122,.06)}td:first-child{text-align:center;width:36px}tr td:nth-child(2){border-right:5px solid var(--c)}.nm small{display:block;font-size:11px;color:#4a5b69}.rl{border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;white-space:nowrap}'+
+  '.pn{font-family:Consolas,monospace;font-size:18px;font-weight:800;letter-spacing:3px;text-align:center;color:#14425f}'+
+  '.warn{border:1px solid #e3cf9a;background:#fffaf0;color:#7a4b00;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center}.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:12px;color:#4a5b69}.ps{text-align:center;font-size:11px;color:#4a5b69}';
+ const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:900px;height:1200px;border:0';document.body.appendChild(f);
+ const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة توزيع رموز العبور</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body>'+pages.map(pg).join('')+'</body></html>');d.close();
+ const go=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){pmsg('تعذّرت الطباعة من هذا المتصفح.','err');}setTimeout(()=>f.remove(),5000);};
+ const imgs=[...d.images].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.onload=im.onerror=r;}));
+ Promise.race([Promise.all(imgs.concat([d.fonts?d.fonts.ready:Promise.resolve()])),new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(go,250));}
 async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
  const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}
 
