@@ -718,7 +718,8 @@ const hijriText=(iso,en)=>{const h=hijriParts(iso);return h?h[0]+' '+(en?HM_EN:H
 const PERIOD_EN={S1P1:'Behavioral Performance Report - Period 1 - First Semester',S1P2:'Behavioral Performance Report - Period 2 - First Semester',S2P1:'Behavioral Performance Report - Period 1 - Second Semester',S2P2:'Behavioral Performance Report - Period 2 - Second Semester'};
 const BR_G={'salamah-b':'m','salamah-g':'f','salihiyah-g':'f'};
 const BR_NAME={'salamah-b':['السلامة','Salamah'],'salamah-g':['السلامة','Salamah'],'salihiyah-g':['الصالحية','Salihiyah']};
-const brSecLine=(b,g,en)=>{const n=BR_NAME[b||'salamah-b']||BR_NAME['salamah-b'];return en?'Branch: '+n[1]+' - Section: '+(g==='f'?'Girls':'Boys'):'فرع: '+n[0]+' - قسم: '+(g==='f'?'بنات':'بنين');};
+const TRK_LBL={ahli:['التعليم الأهلي','Private Education'],diploma:['التعليم الدولي','International Education'],special:['التربية الخاصة','Special Education']};
+const brSecLine=(b,g,en,dept)=>{const n=BR_NAME[b||'salamah-b']||BR_NAME['salamah-b'],t=TRK_LBL[trackKey(dept)];return en?n[1]+' - '+t[1]+' Track - '+(g==='f'?'Girls':'Boys'):n[0]+' - مسار '+t[0]+' - '+(g==='f'?'بنات':'بنين');};
 const curPeriod=()=>{const p=Object.assign({},PERIOD_DEF,(S.user&&S.user.period)||{});if(!p.date)p.date=ISSUE_DEF[p.code]||'';return p;};
 const fmtIso=(iso,loc,o)=>{try{return new Intl.DateTimeFormat(loc,Object.assign({timeZone:'UTC'},o)).format(new Date(iso+'T12:00:00Z'));}catch(e){return '';}};
 function issueDate(en){const p=curPeriod(),o={day:'numeric',month:'long',year:'numeric'};
@@ -757,7 +758,7 @@ function sheetHtml(name,items,cls,dept,stage,gender,branch){
  const a=g('strength'),b=g('improve'),r=g('recommend'),n=Math.max(a.length,b.length,1);
  let rows='';for(let i=0;i<n;i++)rows+='<div class="gr"><div class="td">'+esc(a[i]||'')+'</div><div class="td">'+esc(b[i]||'')+'</div></div>';
  return '<div class="sheet'+(en?' en':'')+'" dir="'+(en?'ltr':'rtl')+'"><img class="bg" src="assets/'+(branch==='salihiyah-g'?'bg_salihiyah':'bg')+'.png" alt="">'+(lg?'<img class="dlogo" src="'+lg+'" alt="">':'')+'<div class="wmbox" aria-hidden="true"><img src="assets/wm.png" alt=""></div><div class="body">'+
- '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(yearBoth(en))+'</span>'+'<span class="dt" style="color:'+ICON_COL[BR_G[branch||'salamah-b']==='f'?'g':'b']+'">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en))+'</span></h2>'+
+ '<h2>'+esc(en?(PERIOD_EN[curPeriod().code]||'Behavioral Performance Report'):'تقرير الأداء السلوكي - '+curPeriod().label+' - '+curPeriod().semester)+' <span class="nb">'+esc(yearBoth(en))+'</span>'+'<span class="dt" style="color:'+ICON_COL[BR_G[branch||'salamah-b']==='f'?'g':'b']+'">'+esc(brSecLine(branch,BR_G[branch||'salamah-b']||'m',en,dept))+'</span></h2>'+
  '<div><div class="g1">'+esc(T.g1)+'<span class="nm" style="color:'+deptColor(dept)+'">'+esc(name)+'</span>'+(cls?' <span class="gcl" style="color:'+deptColor(dept)+'">( '+L(cls)+' )</span>':'')+'</div><div class="g2">'+esc(T.g2)+'</div></div>'+
  '<p>'+esc(T.p1)+'</p>'+
  '<div class="box"><div class="gr"><div class="th" style="background:#dcecdc;color:#1d4a2c;'+sep+':1px solid #9fb0bd">'+esc(T.s)+'</div><div class="th" style="background:#fbecc8;color:#5c4306">'+esc(T.i)+'</div></div>'+rows+'</div>'+
