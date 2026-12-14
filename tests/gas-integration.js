@@ -26,7 +26,7 @@ global.Utilities = { getUuid: () => crypto.randomUUID(), formatDate: d => d.toIS
   computeDigest: (alg, t) => Array.from(crypto.createHash('sha256').update(t, 'utf8').digest()).map(b => b > 127 ? b - 256 : b) };
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -37,7 +37,7 @@ const AR = { primary: 'ابتدائي', middle: 'متوسط', secondary: 'ثان
 DEMO.library.forEach(l => data.Library.push([l.id, l.category, l.text, 'all', 'TRUE']));
 [['موجه الابتدائي', 'موجه الابتدائي', 'الأهلي', '', '1111'], ['وكيل الابتدائي', 'وكيل الابتدائي', 'الأهلي', '', '2222'], ['وكيل المتوسط', 'وكيل المتوسط', 'الأهلي', '', '3333'],
  ['مدير المدرسة', 'مدير المدرسة', 'الكل', 'الكل', '4444'], ['مدير النظام', 'مدير النظام', 'الكل', 'الكل', '5555']].forEach(r => data.Staff.push([...r, 'نعم', '', '']));
-[['موجهة الابتدائي - الصالحية بنات', 'موجهة', 'الأهلي', 'الابتدائي', '', 'نعم', '', '', 'الصالحية بنات'], ['مديرة المدرسة - الصالحية بنات', 'مديرة المدرسة', 'الكل', 'الكل', '6666', 'نعم', '', '', 'الصالحية بنات']].forEach(r => data.Staff.push(r));
+[['موجهة الابتدائي - الصالحية بنات', 'موجهة', 'الأهلي', 'الابتدائي', '7777', 'نعم', '', '', 'الصالحية بنات'], ['مديرة المدرسة - الصالحية بنات', 'مديرة المدرسة', 'الكل', 'الكل', '6666', 'نعم', '', '', 'الصالحية بنات']].forEach(r => data.Staff.push(r));
 [1, 2, 3].forEach(n => data.Students.push(['SLH-P-000' + n, 'الأهلي', 'ابتدائي', 'الأول الابتدائي', 'أ', (n === 3 ? 'طالب اختبار 3' : 'طالبة اختبار ' + n), '', 'نعم', 'الصالحية بنات', n === 3 ? 'بنين' : '']));
 data.Library.push(['S-1-F', 'strength', 'تلتزم بتعليمات المعلمة داخل الفصل.', 'all', 'TRUE', 'ar', 'f'], ['I-1-F', 'improve', 'تحتاج إلى تعزيز التركيز أثناء الشرح.', 'all', 'TRUE', 'ar', 'f'], ['R-3-F', 'recommend', 'تنمية مهارات التواصل والحوار الإيجابي', 'all', 'TRUE', 'ar', 'f']);
 
@@ -47,6 +47,9 @@ ok(chk.some(l => l.startsWith('تنبيه')), 'checkSetup: ينبّه إلى م�
 ok(!chk.join(' ').includes('1111'), 'checkSetup لا يطبع الرموز');
 const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجماعي مع التأكيد')) && st.some(l => l.includes('getReports')) && st.some(l => l.includes('api_boot')), 'selfTest: نُفّذت فحوص التطبيق الجماعي وgetReports وapi_boot كلها (' + st.length + ' سطراً)'); ok(Array.isArray(st) && st.length > 20 && !st.some(l => /^(فشل|خطأ)/.test(l)), 'selfTest على Code.gs: بلا فشل ' + (Array.isArray(st) ? st.filter(l => /^(فشل|خطأ)/.test(l)).join(' | ') : typeof st));
 const PINS = { b: '1448', g: '1449' };
+const PW = { 'موجه الابتدائي': '1111', 'وكيل الابتدائي': '2222', 'وكيل المتوسط': '3333', 'مدير المدرسة': '4444', 'مدير النظام': '5555', 'موجهة الابتدائي - الصالحية بنات': '7777', 'مديرة المدرسة - الصالحية بنات': '6666' };
+const enterPin = async (pg, pin) => { await pg.waitForSelector('.pinp'); for (const d of (/^\d+$/.test(pin) ? pin : '9999')) await pg.click('.pinp [data-k="' + d + '"]'); await pg.click('.pinp .pkc'); };
+const userIn = async (pg, user, pin) => { await pg.selectOption('#gu', user); await enterPin(pg, pin || PW[user]); };
 const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + ']'); await pg.waitForSelector('.pinp'); for (const d of PINS[sec]) await pg.click('.pinp [data-k="' + d + '"]'); await pg.waitForSelector('.pinp', { state: 'detached' }); };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -63,7 +66,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const login = async (user, pin) => {
     await p.goto('file://' + path.join(root, 'apps-script', 'Index.html'));
     await p.evaluate(() => sessionStorage.clear()); await p.reload();
-    await p.waitForSelector('.sec-card'); await secIn(p, 'b'); await p.waitForSelector('#gu'); await p.selectOption('#gu', user); if (await p.isVisible('#gp')) await p.fill('#gp', pin); await p.click('#lf button'); await p.waitForTimeout(700);
+    await p.waitForSelector('.sec-card'); await secIn(p, 'b'); await p.waitForSelector('#gu'); await userIn(p, user, pin); await p.waitForTimeout(700);
   };
 
   await p.goto('file://' + path.join(root, 'apps-script', 'Index.html')); await p.waitForSelector('.sec-card');
@@ -84,18 +87,19 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'مدير المدرسة|مدير النظام', 'مسار الدبلوما (بلا حسابات بعد): المدير والمهندس فقط');
   ok((await p.textContent('#lerr')).includes('قيد عمليات تهيئة قواعد البيانات'), 'دور قسم غير مهيّأ: رسالة قيد التهيئة');
   await p.click('#lf button'); await p.waitForTimeout(300);
-  ok(await p.$('.hero') === null && (await p.textContent('#lerr')).includes('قيد عمليات تهيئة'), 'لا دخول إلى قسم غير مهيّأ');
+  await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.pinov').forEach(x => x.remove())); await p.waitForTimeout(200);
+  ok(await p.$('.hero') === null, 'لا دخول إلى قسم غير مهيّأ');
   await p.click('.dl[data-d=special]');
   ok(await p.inputValue('#gd') === 'special' && (await p.$$eval('#gu option', e => e.length)) === 2, 'النقر على شعار المسار يختاره');
-  await p.selectOption('#gu', 'مدير المدرسة');
-  ok((await p.textContent('#lerr')) === '' && await p.isVisible('#gp'), 'المدير متاح في كل قسم ويطلب رمزاً');
+  await p.selectOption('#gu', 'مدير المدرسة'); await p.waitForSelector('.pinp');
+  ok((await p.textContent('#lerr')) === '', 'المدير متاح في كل قسم ويطلب رمزاً (لوحة PIN)'); await p.keyboard.press('Escape');
   // قسم البنات: الصالحية فعّال، والسلامة «قريباً» (معطّل)
   await p.click('#gback'); await p.waitForSelector('.sec-card'); await secIn(p, 'g'); await p.waitForSelector('#gb');
   ok((await p.$$eval('#gb option', e => e.map(x => x.textContent + (x.disabled ? '#off' : '')))).join('|') === 'فرع الصالحية بنات|فرع السلامة بنات — قريباً#off', 'قسم البنات: الصالحية فعّال والسلامة بنات قريباً');
   ok(await p.inputValue('#gb') === 'salihiyah-g' && (await p.$$eval('#gd option', e => e.map(x => x.value))).join() === 'ahli', 'فرع الصالحية: مسار أهلي فقط');
   ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'موجهة الابتدائي - الصالحية بنات|مدير النظام|مديرة المدرسة - الصالحية بنات', 'فرع الصالحية: الموجهة ومديرة الفرع والمهندس');
   // دخول موجهة فرع الصالحية بنات: تقرير بالمؤنث وتوقيعات الفرع
-  await p.selectOption('#gu', 'موجهة الابتدائي - الصالحية بنات'); await p.click('#lf button'); await p.waitForSelector('.hero');
+  await userIn(p, 'موجهة الابتدائي - الصالحية بنات'); await p.waitForSelector('.hero');
   ok((await p.textContent('.hero .sub2')).includes('فرع الصالحية بنات') && (await p.$$eval('[data-stu]', e => e.length)) === 3, 'موجهة الصالحية: ترى طالبات فرعها فقط، والترويسة تذكر الفرع');
   await p.click('[data-stu] >> nth=0'); await p.waitForTimeout(600);
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
@@ -113,16 +117,14 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.selectOption('#gd', 'ahli');
   ok(!(await p.content()).includes('1111') && !(await p.content()).includes('5555'), 'الرموز لا تظهر في الصفحة');
   await login('مدير المدرسة', 'خطأ');
-  ok((await p.textContent('#lerr')).includes('غير صحيحة') && await p.$('.hero') === null, 'رمز المدير الخاطئ يُرفض ولا تُعرض بيانات');
-  await p.selectOption('#gu', 'موجه الابتدائي');
-  ok(!(await p.isVisible('#gp')), 'الموجه: حقل الرمز مخفي');
-  await p.selectOption('#gu', 'مدير النظام');
-  ok(await p.isVisible('#gp'), 'مدير النظام: حقل الرمز ظاهر');
+  ok((await p.textContent('.pine')).includes('رمز العبور خاطئ') && (await p.textContent('.pine')).includes('مدير المدرسة أو مدير النظام') && await p.$('.hero') === null, 'رمز العبور الخاطئ: رسالة التواصل مع مدير المدرسة/النظام ولا تُعرض بيانات'); await p.keyboard.press('Escape');
+  await p.selectOption('#gu', 'موجه الابتدائي'); await p.waitForSelector('.pinp'); ok(await p.isVisible('.pinp') && (await p.$('#gp')) === null, 'الموجه: تظهر لوحة PIN عند اختيار الدور'); await p.keyboard.press('Escape');
+  await p.selectOption('#gu', 'مدير النظام'); await p.waitForSelector('.pinp'); ok(await p.isVisible('.pinp'), 'مدير النظام: تظهر لوحة PIN'); await p.keyboard.press('Escape');
   ok((await p.textContent('#ticker')).includes('تم اختبار اتصال قاعدة بيانات القسم الأهلي لجميع المراحل بنجاح') && (await p.evaluate(() => getComputedStyle(document.getElementById('tkt')).animationName)) === 'tkmove', 'شريط التحديثات في بيئة Apps Script: يتضمن التحديثات ومتحرك');
   await p.selectOption('#gu', 'مدير المدرسة');
-  for (let i = 0; i < 5; i++) { await p.fill('#gp', 'x' + i); await p.click('#lf button'); await p.waitForTimeout(250); }
-  await p.fill('#gp', '4444'); await p.click('#lf button'); await p.waitForTimeout(400);
-  ok((await p.textContent('#lerr')).includes('محاولات كثيرة'), 'قفل بعد 5 محاولات خاطئة حتى مع الرمز الصحيح');
+  for (let i = 0; i < 5; i++) { await enterPin(p, '90' + i + '0'); await p.waitForTimeout(250); }
+  await enterPin(p, '4444'); await p.waitForTimeout(400);
+  ok((await p.textContent('.pine')).includes('محاولات كثيرة'), 'قفل بعد 5 محاولات خاطئة حتى مع الرمز الصحيح'); await p.keyboard.press('Escape');
   cacheMap.clear();
 
   await login('موجه الابتدائي', ''); await p.waitForSelector('.hero');
@@ -202,12 +204,12 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const http = require('http');
   const srv = http.createServer((q, res) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); } else { res.writeHead(200, { 'Content-Type': f.endsWith('.png') ? 'image/png' : f.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }); res.end(d); } }); }).listen(0);
   const pageUrl = 'http://127.0.0.1:' + srv.address().port + '/index.html';
-  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu'); await pp.selectOption('#gu', user); if (await pp.isVisible('#gp')) await pp.fill('#gp', pin); await pp.click('#lf button'); await pp.waitForTimeout(800); };
+  const plogin = async (user, pin) => { await pp.goto(pageUrl); await pp.evaluate(() => sessionStorage.clear()); await pp.reload(); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu'); await userIn(pp, user, pin); await pp.waitForTimeout(800); };
   await pp.goto(pageUrl); await pp.waitForSelector('.sec-card'); await secIn(pp, 'b'); await pp.waitForSelector('#gu');
   ok(JSON.stringify(await pp.$$eval('#gu option', e => e.map(x => x.textContent))).includes('وكيل الابتدائي'), 'Pages: قائمة المستخدمين تُقرأ من ورقة Staff عبر doPost');
   ok(!(await pp.content()).includes('طالب 1') , 'Pages: لا بيانات تجريبية في الوضع الحي');
   await plogin('مدير المدرسة', 'خطأ');
-  ok((await pp.textContent('#lerr')).includes('غير صحيحة'), 'Pages: رمز المدير الخاطئ يُرفض من الخادم');
+  ok((await pp.textContent('.pine')).includes('رمز العبور خاطئ'), 'Pages: رمز المدير الخاطئ يُرفض من الخادم برسالة التواصل');
   cacheMap.clear();
   blockBoot = true;
   await plogin('موجه الابتدائي', ''); await pp.waitForSelector('.hero');
@@ -280,6 +282,20 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(perrs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'Pages: لا أخطاء JavaScript ' + JSON.stringify(perrs));
   await pctx.close();
   srv.close();
+  // generatePins: رموز فريدة من 6 أرقام لكل حساب عدا مدير النظام، وتُخزَّن مجزّأة
+  { const logs = []; global.Logger = { log: m => logs.push(String(m)) };
+    const adminBefore = __api.api_login('مدير النظام', '5555').token ? 'ok' : 'no'; try { __api.api_login('مدير النظام', '5555'); } catch (e) {}
+    __api.generatePins(true);
+    const got = {}; logs.join('\n').split('\n').forEach(l => { const m = l.match(/^(.+?)\s+←\s+(\d{6})$/); if (m) got[m[1]] = m[2]; });
+    const names = Object.keys(got);
+    ok(names.length >= 6 && !names.includes('مدير النظام'), 'generatePins: رمز لكل حساب فعّال عدا مدير النظام (' + names.length + ')');
+    ok(new Set(Object.values(got)).size === names.length, 'generatePins: الرموز فريدة');
+    ok(!/sha256|:/.test(Object.values(got).join('')), 'generatePins: رموز أرقام فقط');
+    const u = names[0]; let msg = '';
+    try { __api.api_login(u, '000000'); } catch (e) { msg = e.message; }
+    ok(msg.includes('رمز العبور خاطئ') && msg.includes('مدير النظام'), 'رمز خاطئ: رسالة التواصل مع المدير/المهندس');
+    ok(!!__api.api_login(u, got[u]).token, 'الدخول بالرمز المولَّد ينجح');
+    ok(adminBefore === 'ok' && !!__api.api_login('مدير النظام', '5555').token, 'رمز مدير النظام لم يتغيّر'); }
   ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

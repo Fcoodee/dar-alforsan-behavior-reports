@@ -245,7 +245,7 @@ body{padding-bottom:52px}
 .pind{display:flex;gap:12px;justify-content:center;margin-bottom:6px}.pind i{width:16px;height:16px;border-radius:50%;border:2px solid var(--c);display:block}.pind i.on{background:var(--c)}
 .pine{min-height:20px;font-size:13px;font-weight:700;color:#a1262b;margin-bottom:6px}
 .pinp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pinp button{font-family:inherit;font-size:22px;font-weight:800;padding:12px 0;border-radius:12px;border:1.5px solid var(--line);background:#f3f7fa;color:#14425f;cursor:pointer}
-.pinp button:active,.pinp button:focus-visible{background:var(--c);color:#fff;outline:none}.pinp .pk2{font-size:14px;background:#fff}
+.pinp button:active,.pinp button:focus-visible{background:var(--c);color:#fff;outline:none}.pinp .pk2{font-size:14px;background:#fff}.pinp .pkc{grid-column:1/-1;background:var(--c);color:#fff;font-size:17px}.pind{flex-wrap:wrap}
 .pinbx.shake{animation:pinsh .4s}@keyframes pinsh{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 @media (prefers-reduced-motion:reduce){.pinbx.shake{animation:none}}
 @media print{.pinov{display:none!important}}
@@ -599,8 +599,29 @@ function iconFx(){
 }
 iconFx();
 
-/* قفل رمز القسم (PIN) في صفحة الهبوط: يتحقق من access.txt (صفوف الدور gate، معرّفاتها gate-b وgate-g)، مجزّأة PBKDF2.
-   ⚠ قفل واجهة لا خادم: يردع الاطلاع العابر فقط. الحماية الفعلية للبيانات تبقى برمز مدير المدرسة/النظام وصلاحيات الخادم. */
+/* لوحة أرقام PIN موحّدة. (1) قفل القسم في صفحة الهبوط: يتحقق من access.txt (صفوف الدور gate، المعرّفان gate-b وgate-g، PBKDF2).
+   ⚠ قفل واجهة لا خادم. (2) رمز عبور كل مستخدم: يُرسل إلى الخادم الذي يتحقق منه (Staff، مجزّأ)؛ لا يُنشر في ملف عام. */
+const PinPad=(()=>{
+ const esc2=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ function pad(o){return new Promise(res=>{
+  const col=o.color||'#14577a',ov=document.createElement('div');ov.className='pinov';const max=o.max||4,confirm=!!o.confirm;
+  ov.innerHTML='<div class="pinbx" role="dialog" aria-modal="true" aria-label="'+esc2(o.label)+'" style="--c:'+col+'">'+(o.icon?'<div class="pinic" aria-hidden="true" style="color:'+col+'">'+o.icon+'</div>':'')+'<div class="pint">'+esc2(o.title)+'</div><div class="pins">'+esc2(o.sub||'أدخل رمز الدخول (PIN)')+'</div><div class="pind" dir="ltr" aria-hidden="true"></div><div class="pine" role="alert" aria-live="assertive"></div><div class="pinp" dir="ltr">'+
+   [1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="pk2" data-k="x">إلغاء</button><button type="button" data-k="0">0</button><button type="button" class="pk2" data-k="b" aria-label="حذف">⌫</button>'+(confirm?'<button type="button" class="pkc" data-k="ok">دخول</button>':'')+'</div></div>';
+  document.body.appendChild(ov);let v='',busy=false;
+  const dots=()=>{const n=Math.max(o.dots||max,v.length);ov.querySelector('.pind').innerHTML=Array.from({length:n},(_,k)=>'<i'+(k<v.length?' class="on"':'')+'></i>').join('');};dots();
+  const err=m=>{ov.querySelector('.pine').textContent=m||'';};
+  const close=r=>{document.removeEventListener('keydown',kd,true);ov.remove();res(r);};
+  const bad=m=>{err(m);const b=ov.querySelector('.pinbx');b.classList.remove('shake');void ov.offsetWidth;b.classList.add('shake');v='';dots();busy=false;};
+  async function submit(){if(!v)return;busy=true;let r;try{r=await o.verify(v);}catch(e){r={ok:false,msg:e.message};}
+   if(r&&r.ok)return close(true);bad((r&&r.msg)||'الرمز غير صحيح.');}
+  const key=k=>{if(busy)return;if(k==='x')return close(false);if(k==='b'){v=v.slice(0,-1);dots();err('');return;}
+   if(k==='ok'){submit();return;}
+   if(/^\d$/.test(k)&&v.length<max){v+=k;dots();err('');if(!confirm&&v.length===max)submit();}};
+  const kd=e=>{if(e.key==='Escape')return close(false);if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('b');else if(e.key==='Enter'&&confirm)key('ok');};
+  ov.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)key(b.dataset.k);else if(e.target===ov)close(false);});
+  document.addEventListener('keydown',kd,true);const f=ov.querySelector('[data-k="1"]');if(f)f.focus();});}
+ return{pad};
+})();
 const Gate=(()=>{
  let rows=null;const TK='dfa_gate_tries',FK='dfa_gate_ok_',MAXT=5,LOCKMS=60000;
  const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -615,26 +636,15 @@ const Gate=(()=>{
  const setT=o=>{try{localStorage.setItem(TK,JSON.stringify(o));}catch(x){}};
  const isOk=sec=>{try{return sessionStorage.getItem(FK+sec)==='1';}catch(e){return false;}};
  const mark=(sec,on)=>{try{on?sessionStorage.setItem(FK+sec,'1'):sessionStorage.removeItem(FK+sec);}catch(e){}};
- function ask(sec){return new Promise(res=>{
-  const nm=sec==='g'?'قسم البنات':'قسم البنين',col=ICON_COL[sec],ov=document.createElement('div');ov.className='pinov';
-  ov.innerHTML='<div class="pinbx" role="dialog" aria-modal="true" aria-label="رمز الدخول إلى '+nm+'" style="--c:'+col+'"><div class="pinic" aria-hidden="true" style="color:'+col+'">'+ICON_SVG[sec]+'</div><div class="pint">'+nm+'</div><div class="pins">أدخل رمز الدخول (PIN)</div><div class="pind" dir="ltr" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="pine" role="alert" aria-live="assertive"></div><div class="pinp" dir="ltr">'+
-   [1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="pk2" data-k="x">إلغاء</button><button type="button" data-k="0">0</button><button type="button" class="pk2" data-k="b" aria-label="حذف">⌫</button></div></div>';
-  document.body.appendChild(ov);let v='',busy=false;
-  const dots=()=>ov.querySelectorAll('.pind i').forEach((d,i)=>d.classList.toggle('on',i<v.length));
-  const err=m=>{ov.querySelector('.pine').textContent=m||'';};
-  const close=r=>{document.removeEventListener('keydown',kd,true);ov.remove();res(r);};
-  async function submit(){busy=true;const t=tries();
-   if(t.until&&t.until>Date.now()){err('محاولات كثيرة. حاول بعد '+Math.ceil((t.until-Date.now())/1000)+' ثانية.');v='';dots();busy=false;return;}
-   if(!(window.crypto&&crypto.subtle)){err('هذا المتصفح لا يدعم التحقق. افتح الرابط الإلكتروني (https).');v='';dots();busy=false;return;}
-   let r;try{r=await verify(sec,v);}catch(e){r=null;}
-   if(r===null){err('تعذّر قراءة ملف الصلاحيات access.txt؛ الدخول مقفل.');v='';dots();busy=false;return;}
-   if(r){setT({});mark(sec,true);close(true);return;}
-   const n=(t.n||0)+1;setT(n>=MAXT?{until:Date.now()+LOCKMS,n:0}:{n});
-   err(n>=MAXT?'محاولات كثيرة. حاول بعد دقيقة.':'الرمز غير صحيح.');ov.querySelector('.pinbx').classList.remove('shake');void ov.offsetWidth;ov.querySelector('.pinbx').classList.add('shake');v='';dots();busy=false;}
-  const key=k=>{if(busy)return;if(k==='x')return close(false);if(k==='b'){v=v.slice(0,-1);dots();err('');return;}if(/^\d$/.test(k)&&v.length<4){v+=k;dots();err('');if(v.length===4)submit();}};
-  const kd=e=>{if(e.key==='Escape')return close(false);if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('b');};
-  ov.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)key(b.dataset.k);else if(e.target===ov)close(false);});
-  document.addEventListener('keydown',kd,true);const f=ov.querySelector('[data-k="1"]');if(f)f.focus();});}
+ function ask(sec){const nm=sec==='g'?'قسم البنات':'قسم البنين';
+  return PinPad.pad({label:'رمز الدخول إلى '+nm,title:nm,color:ICON_COL[sec],icon:ICON_SVG[sec],max:4,
+   async verify(v){const t=tries();
+    if(t.until&&t.until>Date.now())return{ok:false,msg:'محاولات كثيرة. حاول بعد '+Math.ceil((t.until-Date.now())/1000)+' ثانية.'};
+    if(!(window.crypto&&crypto.subtle))return{ok:false,msg:'هذا المتصفح لا يدعم التحقق. افتح الرابط الإلكتروني (https).'};
+    let r;try{r=await verify(sec,v);}catch(e){r=null;}
+    if(r===null)return{ok:false,msg:'تعذّر قراءة ملف الصلاحيات access.txt؛ الدخول مقفل.'};
+    if(r){setT({});mark(sec,true);return{ok:true};}
+    const n=(t.n||0)+1;setT(n>=MAXT?{until:Date.now()+LOCKMS,n:0}:{n});return{ok:false,msg:n>=MAXT?'محاولات كثيرة. حاول بعد دقيقة.':'الرمز غير صحيح.'};}});}
  return{ask,isOk,mark};
 })();
 async function showGasLogin(msg){
@@ -643,8 +653,9 @@ async function showGasLogin(msg){
  let users=[];try{users=await B.users();}catch(e){msg=msg||e.message;}
  const by={};users.forEach(u=>by[u.username]=u);
  const ub=u=>u.branch||(/مدير النظام/.test(u.username)?'all':'salamah-b');
- const staffOf=(b,t)=>users.filter(u=>!u.needsPin&&ub(u)===b&&u.dept===t);
- const sharedOf=b=>users.filter(u=>u.needsPin&&(ub(u)===b||ub(u)==='all'));
+ const shared0=u=>u.role==='مدير المدرسة'||u.role==='مديرة المدرسة'||u.role==='مدير النظام'||u.role==='principal'||u.role==='admin';
+ const staffOf=(b,t)=>users.filter(u=>!shared0(u)&&ub(u)===b&&u.dept===t);
+ const sharedOf=b=>users.filter(u=>shared0(u)&&(ub(u)===b||ub(u)==='all'));
  const IN='width:100%;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400;background:#fff';
  const role=(t,d,c)=>'<div class="rl"><span class="rt" style="background:'+c[0]+';color:'+c[1]+'">'+t+'</span><span>'+d+'</span></div>';
  const logos='<div class="dlogos" role="group" aria-label="مسارات الفرع">'+TRACKS.map(d=>'<button type="button" class="dl" data-d="'+d.k+'" aria-pressed="false" aria-label="'+d.n+'" title="'+d.n+'"><img src="'+d.logo+'" alt="شعار '+d.n+'"></button>').join('')+'</div>';
@@ -658,16 +669,13 @@ async function showGasLogin(msg){
   '<label style="font-weight:700">الفرع<select id="gb" style="'+IN+'">'+BR.map(b=>'<option value="'+b.k+'"'+(b.soon?' disabled':'')+'>'+b.n+(b.soon?' — قريباً':'')+'</option>').join('')+'</select></label>'+
   '<label style="font-weight:700">المسار<select id="gd" style="'+IN+'"></select></label>'+
   '<label style="font-weight:700">المستخدم (الدور)<select id="gu" style="'+IN+'"></select></label>'+
-  '<label id="gpw" style="font-weight:700">رمز الدخول<input id="gp" type="password" autocomplete="current-password" style="'+IN+'"></label>'+
   '<button class="btn pri" type="submit">تسجيل الدخول</button><button type="button" id="gback" class="btn">عودة للرئيسية</button><div id="lerr" role="alert" style="color:#a02020;font-weight:700;min-height:22px">'+esc(msg||'')+'</div></form></div>';
  const curB=()=>BR.find(x=>x.k===$('#gb').value)||BR.find(x=>!x.soon)||BR[0];
- const notReady=()=>{const u=by[$('#gu').value];return !u||(!u.needsPin&&u.ready===false);};
- const needPin=()=>{const u=by[$('#gu').value];return !u||u.needsPin!==false;};
- const sync=()=>{const n=needPin()&&!notReady();$('#gpw').style.display=n?'':'none';$('#gp').required=n;if(!n)$('#gp').value='';
-  $('#lerr').textContent=notReady()||!$('#gu').value?PREP_MSG:'';};
+ const notReady=()=>{const u=by[$('#gu').value];return !u||(!shared0(u)&&u.ready===false);};
+ const sync=()=>{$('#lerr').textContent=notReady()||!$('#gu').value?PREP_MSG:'';};
  const setTrack=t=>{$('#gd').value=t;document.querySelectorAll('.dl').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===t)));
   const b=curB(),staff=staffOf(b.k,t),shared=sharedOf(b.k),opts=[];
-  staff.concat(shared).forEach(u=>{const np=!u.needsPin&&u.ready===false;opts.push('<option value="'+esc(u.username)+'">'+esc(u.username)+(np?' — قيد التهيئة':'')+'</option>');});
+  staff.concat(shared).forEach(u=>{const np=!shared0(u)&&u.ready===false;opts.push('<option value="'+esc(u.username)+'">'+esc(u.username)+(np?' — قيد التهيئة':'')+'</option>');});
   $('#gu').innerHTML=opts.length?opts.join(''):'<option value="">لا حسابات — قيد التهيئة</option>';
   if(!staff.length&&shared.length)$('#gu').value=shared[0].username;sync();
   if(!staff.length)$('#lerr').textContent=PREP_MSG;};
@@ -676,10 +684,13 @@ async function showGasLogin(msg){
  $('#gback').onclick=()=>{setSec('');showLanding();};
  $('#gb').onchange=setBranch;$('#gd').onchange=()=>setTrack($('#gd').value);
  document.querySelectorAll('.dl').forEach(b=>b.onclick=()=>setTrack(b.dataset.d));
- $('#gu').onchange=sync;
+ const askPin=async()=>{const un=$('#gu').value;if(notReady()||!un){$('#lerr').textContent=PREP_MSG;return;}$('#lerr').textContent='';
+  const ok=await PinPad.pad({label:'رمز العبور للمستخدم '+un,title:un,sub:'أدخل رمز العبور (PIN)',color:'#14577a',max:12,dots:6,confirm:true,
+   async verify(v){try{await B.login(un,v);return{ok:true};}catch(er){return{ok:false,msg:er.message};}}});
+  if(ok){try{await boot();}catch(er){$('#lerr').textContent=er.message;}}};
+ $('#gu').onchange=()=>{sync();askPin();};
  setBranch();if(msg)$('#lerr').textContent=msg;
- $('#lf').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';if(notReady()||!$('#gu').value){$('#lerr').textContent=PREP_MSG;return;}
-  try{await B.login($('#gu').value,needPin()?$('#gp').value:'');await boot();}catch(er){$('#lerr').textContent=er.message;}};
+ $('#lf').onsubmit=e=>{e.preventDefault();askPin();};
  const f=$('#gu');if(f)f.focus();
 }
 async function loadAll(){

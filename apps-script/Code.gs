@@ -378,6 +378,58 @@ function hashPin(pin) {
   return line;
 }
 
+
+/* ───────────── توليد رموز العبور وإعادة تعيينها ───────────── */
+
+/** رمز عشوائي من أرقام (بلا انحياز)، ويرفض الأنماط الضعيفة (تكرار/تسلسل). */
+function randomPin_(len) {
+  for (var tries = 0; tries < 50; tries++) {
+    var s = '', u = '';
+    while (s.length < len) {
+      if (u.length < 2) u = Utilities.getUuid().replace(/-/g, '');
+      var b = parseInt(u.substr(0, 2), 16); u = u.substr(2);
+      if (b < 250) s += String(b % 10);
+    }
+    var same = /^(\d)\1+$/.test(s), asc = '0123456789012'.indexOf(s) >= 0, desc = '9876543210987'.indexOf(s) >= 0;
+    if (!same && !asc && !desc) return s;
+  }
+  return s;
+}
+function newPinLine_(pin) { var salt = Utilities.getUuid().replace(/-/g, '').slice(0, 12); return 'sha256:' + salt + ':' + sha256hex_(salt + ':' + pin); }
+
+/**
+ * تولّد رمز عبور (6 أرقام، فريداً لكل مستخدم) لكل حساب فعّال في Staff ما عدا مدير النظام (يبقى رمزه كما هو).
+ * الحسابات التي لها رمز تُترك دون تغيير إلا إذا مُرِّر force=true. تُخزَّن الرموز مجزّأة، وتُطبع صريحة مرة واحدة في سجل التنفيذ فقط.
+ * احفظ السجل في مكان آمن ووزّع كل رمز على صاحبه بشكل خاص، ثم امسح سجل التنفيذ.
+ */
+function generatePins(force) {
+  var used = {}, out = [];
+  table_('Staff').forEach(function (r) { var p = trim_(r.pin); if (p && p.indexOf('sha256:') < 0) used[p] = true; });
+  table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active); }).forEach(function (r) {
+    var u = trim_(r.username);
+    if (roleInfo_(r.role).role === 'admin') { out.push('— ' + u + ': (مدير النظام) رمزه كما هو'); return; }
+    if (trim_(r.pin) && !force) { out.push('— ' + u + ': له رمز سابق (لم يتغيّر)'); return; }
+    var pin; do { pin = randomPin_(6); } while (used[pin]); used[pin] = true;
+    setCells_('Staff', r._row, { pin: newPinLine_(pin) });
+    out.push(u + '  ←  ' + pin);
+  });
+  bust_('Staff');
+  Logger.log('رموز العبور (احفظها ثم امسح هذا السجل):\n' + out.join('\n'));
+}
+
+/** إعادة تعيين رمز حساب واحد (يستعملها مدير النظام عند طلب موجّه/وكيل/مديرة). */
+function resetPin_(username) {
+  var r = table_('Staff').filter(function (x) { return trim_(x.username) === trim_(username); })[0];
+  if (!r) throw new Error('الحساب غير موجود: ' + username);
+  if (roleInfo_(r.role).role === 'admin') throw new Error('رمز مدير النظام لا يُعاد تعيينه من هنا.');
+  var pin = randomPin_(6);
+  setCells_('Staff', r._row, { pin: newPinLine_(pin) });
+  bust_('Staff');
+  Logger.log(trim_(username) + '  ←  ' + pin);
+}
+/** مثال: غيّر الاسم ثم شغّلها. */
+function resetPinExample() { resetPin_('موجهة الابتدائي - الصالحية بنات'); }
+
 function pinOk_(stored, pin) {
   var s = trim_(stored), p = trim_(pin);
   if (!s || !p) return false;
@@ -418,7 +470,8 @@ function ctx_(token) {
 
 /** الرمز مطلوب لمدير المدرسة ومدير النظام فقط؛ الموجه والوكيل بلا رمز (قرار المالك). */
 function ctx_branches_(c) { return c.branches.map(function (b) { return b === 'all' ? { key: 'all', label: 'كل الفروع', gender: '' } : { key: b, label: (BRANCHES[b] || { label: b }).label, gender: (BRANCHES[b] || { gender: 'm' }).gender }; }); }
-function needsPin_(s) { var r = roleInfo_(s.role).role; return r === 'principal' || r === 'admin'; }
+// كل الحسابات تتطلب رمز عبور خاصاً بها (مخزّناً مجزّأً في عمود «رمز الدخول» بورقة Staff). التحقق في الخادم فقط.
+function needsPin_(s) { return true; }
 
 /** قائمة الدخول: الاسم والدور والقسم، وهل يلزم رمز، وهل القسم/الدور مهيّأ (فيه طلاب ضمن صلاحيته). */
 function api_users() {
@@ -444,7 +497,7 @@ function api_login(username, pin) {
   if (!s || (needsPin_(s) && !pinOk_(s.pin, pin))) {
     cache.put(key, String(fails + 1), LOCK_SECONDS);
     cache.put('fail_all', String(failsAll + 1), LOCK_SECONDS);
-    throw new Error('بيانات الدخول غير صحيحة.');
+    throw new Error(s ? 'رمز العبور خاطئ. الرجاء التواصل مع مدير المدرسة أو مدير النظام لطلب رمز العبور أو لإعادة تعيينه.' : 'بيانات الدخول غير صحيحة.');
   }
   cache.remove(key);
   var ctx = ctxFor_(username);
@@ -782,7 +835,8 @@ function checkSetup() {
     ok(ds.every(function (d) { return ['ahli', 'diploma', 'special', 'all'].indexOf(d) >= 0; }), n + ': القسم معروف («' + trim_(s.department) + '»)');
     ok(ss.length > 0 && ss.every(function (x) { return STAGES.indexOf(x) >= 0 || x === 'all'; }), n + ': المرحلة معروفة («' + trim_(s.stage) + '»)');
     ok(list_(BRANCH_MAP, s.branch).every(function (b) { return b === 'all' || !!BRANCHES[b]; }), n + ': الفرع معروف («' + trim_(s.branch) + '»)');
-    if (needsPin_(s)) ok(trim_(s.pin).length >= 4, n + ': رمز الدخول موجود (4 خانات فأكثر)');
+    if (ri.role === 'principal' || ri.role === 'admin') ok(trim_(s.pin).length >= 4, n + ': رمز الدخول موجود (4 خانات فأكثر)');
+    else if (truthy_(s.active) && trim_(s.pin).length < 4) warn(n + ': لا رمز عبور بعد؛ شغّل generatePins()');
     if (trim_(s.pin) && trim_(s.pin).indexOf('sha256:') !== 0) warn(n + ': الرمز مخزّن صريحاً؛ الأفضل hashPin()');
     ok(['نعم', 'لا'].indexOf(trim_(s.active)) >= 0, n + ': «فعّال» نعم أو لا');
     if (truthy_(s.active)) {
@@ -831,9 +885,9 @@ function selfTest() {
   appendObj_('Staff', { username: 'TEST_موجه دبلوما', role: 'موجه طلابي', department: 'الدبلوما الأمريكية', stage: 'ابتدائي', pin: '9999', active: 'نعم' });
   appendObj_('Staff', { username: 'TEST_مدير', role: 'مدير المدرسة', department: 'الكل', stage: 'الكل', pin: '9999', active: 'نعم' });
   appendObj_('Staff', { username: 'TEST_معطّل', role: 'موجه الابتدائي', department: 'الأهلي', stage: '', pin: '9999', active: 'لا' });
-  appendObj_('Staff', { username: 'TEST_موجه م/ث', role: 'موجه المتوسط والثانوي', department: '', stage: '', pin: '', active: 'نعم' });
-  appendObj_('Staff', { username: 'TEST_موجه خاصة', role: 'موجه قسم التربية الخاصة', department: '', stage: '', pin: '', active: 'نعم' });
-  appendObj_('Staff', { username: 'TEST_وكيل دبلوما', role: 'وكيل قسم الدبلوما', department: '', stage: '', pin: '', active: 'نعم' });
+  appendObj_('Staff', { username: 'TEST_موجه م/ث', role: 'موجه المتوسط والثانوي', department: '', stage: '', pin: '9999', active: 'نعم' });
+  appendObj_('Staff', { username: 'TEST_موجه خاصة', role: 'موجه قسم التربية الخاصة', department: '', stage: '', pin: '9999', active: 'نعم' });
+  appendObj_('Staff', { username: 'TEST_وكيل دبلوما', role: 'وكيل قسم الدبلوما', department: '', stage: '', pin: '9999', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-1', department: 'الأهلي', stage: 'ابتدائي', grade: 'الثالث الابتدائي', section: 'أ', name: 'TEST_طالب ابتدائي', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-2', department: 'الأهلي', stage: 'متوسط', grade: 'الأول المتوسط', section: 'أ', name: 'TEST_طالب متوسط', active: 'نعم' });
   appendObj_('Students', { id: 'TEST-4', department: 'الأهلي', stage: 'رياض الأطفال', grade: 'رياض أطفال 1', section: 'أ', name: 'TEST_طالبة روضة', active: 'نعم', branch: 'السلامة بنات' });
@@ -870,13 +924,13 @@ function selfTest() {
     ok(ids(ctxFor_('TEST_موجه م/ث')) === 'TEST-2', 'موجه المتوسط والثانوي يرى المتوسط (أهلي) فقط');
     ok(ids(ctxFor_('TEST_وكيل دبلوما')) === 'TEST-3', 'وكيل قسم الدبلوما يرى الدبلوما فقط');
     var hasSp = tableC_('Students', 300).some(function (x) { return !/^TEST-/.test(trim_(x.id)) && truthy_(x.active) && norm_(DEPT_MAP, x.department) === 'special'; });
-    if (hasSp) { var lsp = api_login('TEST_موجه خاصة', ''); ok(!!lsp.token, 'قسم التربية الخاصة مهيّأ (فيه طلاب): الدخول متاح'); api_logout(lsp.token); }
-    else throws(function () { api_login('TEST_موجه خاصة', ''); }, 'قسم التربية الخاصة بلا طلاب: رسالة قيد التهيئة');
+    if (hasSp) { var lsp = api_login('TEST_موجه خاصة', '9999'); ok(!!lsp.token, 'قسم التربية الخاصة مهيّأ (فيه طلاب): الدخول متاح'); api_logout(lsp.token); }
+    else throws(function () { api_login('TEST_موجه خاصة', '9999'); }, 'قسم التربية الخاصة بلا طلاب: رسالة قيد التهيئة');
     var us = api_users(); function uf(n) { return us.filter(function (u) { return u.username === n; })[0]; }
     ok(uf('TEST_موجه خاصة').ready === hasSp && uf('TEST_موجه خاصة').dept === 'special' && uf('TEST_موجه م/ث').ready === true, 'api_users تعيد ready وdept');
-    var lg = api_login('TEST_موجه ابتدائي', '');
+    var lg = api_login('TEST_موجه ابتدائي', '9999');
     ok(!!lg.token && lg.user.role === 'counselor', 'الموجه يدخل بلا رمز ويحصل على جلسة');
-    ok(api_users().filter(function (u) { return u.username === 'TEST_مدير'; })[0].needsPin === true && api_users().filter(function (u) { return u.username === 'TEST_موجه ابتدائي'; })[0].needsPin === false, 'الرمز مطلوب للمدير فقط');
+    ok(api_users().filter(function (u) { return u.username === 'TEST_مدير'; })[0].needsPin === true && api_users().filter(function (u) { return u.username === 'TEST_موجه ابتدائي'; })[0].needsPin === true, 'الرمز مطلوب لكل المستخدمين (المدير والموجه)');
     ok(api_me(lg.token).stage === 'primary', 'الجلسة تعيد مرحلة المستخدم');
     ok(api_me(lg.token).signatures['مدير المدرسة'] === 'أ. وليد حيدر' && api_me(lg.token).signatures['الأهلي - الابتدائي - الموجه'].length > 3, 'التوقيعات: مدير المدرسة والموجه/الوكيل (الابتدائي) من Config أو الافتراضي');
     ok(api_me(lg.token).period.code === period_() && !!PERIODS[period_()], 'الجلسة تعيد الفترة الحالية (' + period_() + ')');
@@ -888,7 +942,7 @@ function selfTest() {
     var items = [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }, { category: 'improve', text: 'يحتاج إلى تعزيز التركيز أثناء الشرح.' }, { category: 'recommend', text: 'تنمية مهارات التواصل والحوار الإيجابي' }];
     var sv = saveReport_(c, 'TEST-1', items);
     ok(!!sv.stats && !!sv.stats.stages.primary, 'الحفظ يعيد الإحصاءات (بلا استدعاء إضافي)');
-    var lg2 = api_login('TEST_موجه ابتدائي', ''), bt = api_boot(lg2.token);
+    var lg2 = api_login('TEST_موجه ابتدائي', '9999'), bt = api_boot(lg2.token);
     ok(bt.user.role === 'counselor' && !!bt.user.period && bt.students.some(function (x) { return x.id === 'TEST-1' && x.status === 'DRAFT'; }) && !!bt.stats.stages.primary, 'api_boot يعيد المستخدم والطلاب والمكتبة والإحصاءات في استدعاء واحد، وحالة الحفظ تظهر رغم الذاكرة المؤقتة');
     ok(getReport_(c, 'TEST-1').items.length === 3 && getReport_(c, 'TEST-1').items.length === 3, 'قراءة بنود التقرير (من الذاكرة) صحيحة');
     saveReport_(c, 'TEST-1', items.slice(0, 2));
