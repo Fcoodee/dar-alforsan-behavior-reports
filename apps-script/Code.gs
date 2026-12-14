@@ -91,6 +91,13 @@ var MAX = { strength: 4, improve: 4, recommend: 3 };
 var MAX_CUSTOM_LEN = 120;
 var SESSION_SECONDS = 6 * 3600;
 var ADMIN_SESSION_SECONDS = 3600; // مدير النظام: ساعة واحدة فقط
+var SESSION_BY_ROLE = { admin: 3600, principal: 3600, deputy: 6 * 3600, counselor: 6 * 3600 }; // مدة الجلسة لكل دور (ثوانٍ)
+function sessionSecs_(role) { return SESSION_BY_ROLE[role] || SESSION_SECONDS; }
+/** الثواني المتبقية من جلسة token (للعدّاد في الواجهة). */
+function tokLeft_(token) {
+  var raw = token ? CacheService.getScriptCache().get('tok_' + token) : null; if (!raw) return 0;
+  var e = JSON.parse(raw).exp; return e ? Math.max(0, Math.round((e - Date.now()) / 1000)) : 0;
+}
 var MAX_FAILS = 5;
 var LOCK_SECONDS = 60;
 var MAX_FAILS_ALL = 40;   // حدّ عام للمحاولات الخاطئة في الدقيقة عبر كل الحسابات (يحدّ من التخمين الموزّع)
@@ -446,6 +453,12 @@ function api_setPin(token, username, pin) {
   pin = trim_(pin);
   if (pin && c.role !== 'admin') throw new Error('إعادة التعيين العشوائي فقط.');
   if (pin && !/^\d{4,12}$/.test(pin)) throw new Error('الرمز أرقام فقط (4 إلى 12).');
+  if (pin) {
+    var tr = roleInfo_(r.role).role;
+    if ((tr === 'principal' || tr === 'admin') && pin.length < 6) throw new Error('رمز المدير/مدير النظام 6 أرقام فأكثر (للدخول من صفحة الهبوط).');
+    var dup = table_('Staff').some(function (x) { return trim_(x.username) !== u && truthy_(x.active) && pinOk_(x.pin, pin); });
+    if (dup) throw new Error('هذا الرمز مستخدم لحساب آخر. اختر رمزاً مختلفاً.');
+  }
   var manual = !!pin; if (!pin) pin = randomPin_(6);
   setCells_('Staff', r._row, { pin: newPinLine_(pin) });
   bust_('Staff'); audit_(c.username, 'SET_PIN', u, manual ? 'تعيين يدوي' : 'إعادة تعيين عشوائي');
@@ -597,17 +610,36 @@ function api_login(username, pin) {
   if (ctx.role !== 'principal' && ctx.role !== 'admin' && !tableC_('Students', 300).some(function (x) { return truthy_(x.active) && canSee_(ctx, x); }))
     throw new Error('القسم المطلوب قيد عمليات تهيئة قواعد البيانات.');
   var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
-  cache.put('tok_' + token, JSON.stringify({ username: ctx.username }), ctx.role === 'admin' ? ADMIN_SESSION_SECONDS : SESSION_SECONDS);
+  var secs = sessionSecs_(ctx.role);
+  cache.put('tok_' + token, JSON.stringify({ username: ctx.username, exp: Date.now() + secs * 1000 }), secs);
   audit_(ctx.username, 'LOGIN', '-', '');
-  return { token: token, user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+') } };
+  return { token: token, user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), ttl: secs } };
 }
 
-/** دخول مدير النظام من صفحة الهبوط (رمز سداسي فأكثر) بلا اختيار قسم/دور. التحقق والقفل نفسهما في api_login؛ الجلسة أقصر. */
-function api_adminLogin(pin) {
-  var adm = table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active) && roleInfo_(r.role).role === 'admin'; })[0];
-  if (!adm) throw new Error('الرمز غير صحيح.');
-  var r = api_login(trim_(adm.username), pin);
-  audit_(trim_(adm.username), 'ADMIN_LOGIN', 'landing', 'دخول من صفحة الهبوط');
+/** الدخول من صفحة الهبوط بالرمز وحده (6 أرقام فأكثر): مدير النظام دائماً، ومدير/مديرة المدرسة إن كان فرعه من جنس القسم المختار
+ *  (section: 'b' بنين | 'g' بنات؛ الفارغ = مدير النظام فقط، كالضغطة المطوّلة على الشعار). عدّاد محاولات مستقل ومحدود، والرسالة عامة. */
+function api_adminLogin(pin, section) {
+  var cache = CacheService.getScriptCache();
+  var fails = parseInt(cache.get('fail_land') || '0', 10), failsAll = parseInt(cache.get('fail_all') || '0', 10);
+  if (fails >= MAX_FAILS) throw new Error('محاولات كثيرة. حاول بعد دقيقة.');
+  if (failsAll >= MAX_FAILS_ALL) throw new Error('محاولات كثيرة على النظام. حاول بعد دقيقة.');
+  var want = section === 'b' ? 'm' : section === 'g' ? 'f' : '';
+  var hit = table_('Staff').filter(function (r) {
+    if (!trim_(r.username) || !truthy_(r.active)) return false;
+    var role = roleInfo_(r.role).role;
+    if (role === 'admin') return true;
+    if (role !== 'principal' || !want) return false;
+    var c; try { c = ctxOfRow_(r); } catch (e) { return false; }
+    return c.branches.length > 0 && c.branches.every(function (b) { return (BRANCHES[b] || {}).gender === want; });
+  }).filter(function (r) { return pinOk_(r.pin, pin); })
+    .sort(function (a, b) { return (roleInfo_(a.role).role === 'admin' ? 0 : 1) - (roleInfo_(b.role).role === 'admin' ? 0 : 1); })[0];
+  if (!hit) {
+    cache.put('fail_land', String(fails + 1), LOCK_SECONDS); cache.put('fail_all', String(failsAll + 1), LOCK_SECONDS);
+    throw new Error('الرمز غير صحيح.');
+  }
+  cache.remove('fail_land');
+  var r = api_login(trim_(hit.username), pin);
+  audit_(trim_(hit.username), roleInfo_(hit.role).role === 'admin' ? 'ADMIN_LOGIN' : 'LANDING_LOGIN', 'landing', 'دخول من صفحة الهبوط');
   return r;
 }
 /** تنبيهات الإعداد للوحة مدير النظام (لا أسماء ولا رموز). */
@@ -686,7 +718,7 @@ function api_library(token) { return library_(ctx_(token)); }
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx) },
+  return { user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token) },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
 }
 

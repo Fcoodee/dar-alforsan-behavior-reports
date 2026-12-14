@@ -121,6 +121,7 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .pl{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid #c3cfd8;background:#f4f7f9}
 .pl b{font-size:13px}.pl.ok{background:#dcecdc;border-color:#b9d3bf;color:#1d4a2c}.pl.act{background:#fbecc8;border-color:#e3cf9a;color:#5c4306}
+.sess{font-variant-numeric:tabular-nums}.sess.low{background:#fbd9d9;color:#8c1c1c;font-weight:700}
 .nbtn{min-width:34px;min-height:30px;border:1px solid #9db4c4;background:#eaf3f9;color:#14425f;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.nbtn:hover,.nbtn:focus-visible{background:#14425f;color:#fff}.slc{border:1px solid #c3cfd8;border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:#fff;border-inline-start:6px solid var(--c,#9db4c4)}.slc b{font-size:15px}.slc small{color:#3d4e5c}.slc[data-k=DRAFT]{--c:#8a99a6}.slc[data-k=SUBMITTED]{--c:#d99a1e}.slc[data-k=REVIEWED]{--c:#1b6a96}.slc[data-k=APPROVED],.slc[data-k=PUBLISHED]{--c:#1d4a2c}.slc[data-k=NONE]{--c:#c3cfd8}
 .dash{display:flex;flex-direction:column;gap:10px}.dmsg{margin:0;font-size:15px}
 .dt{border-collapse:collapse;width:100%;font-size:13.5px}.dt th,.dt td{border:1px solid var(--line);padding:6px 10px;text-align:center}.dt thead th{background:#eef3f6}.dt tbody th{text-align:right;background:#f7f9fa}.dt tr.tot td,.dt tr.tot th{font-weight:800;background:#eef3f6}
@@ -399,7 +400,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p){const r=await call('api_adminLogin',p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -617,10 +618,10 @@ function showLanding(){
   card('b','قسم البنين','فرع السلامة',ICON_SVG.b,'#1d5a8a')+
   card('g','قسم البنات','فرع الصالحية · فرع السلامة',ICON_SVG.g,'#8a3b6b')+
   '</div><div class="lprivacy">🔒 بيانات الطلاب محمية، ولا يطّلع عليها إلا المصرّح لهم بحسب دورهم ومرحلتهم.</div></div></div>';
- const enterAdmin=async()=>{setSec('b');Gate.mark('b',true);try{await boot();}catch(er){setSec('');showLanding();}};
- document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){if(Gate.takeAdmin()){await enterAdmin();return;}setSec(sec);showGasLogin();}});
+ const enterAdmin=async(sc)=>{setSec(sc||'b');Gate.mark(sc||'b',true);try{await boot();}catch(er){setSec('');showLanding();}};
+ document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){{const ua=Gate.takeAdmin();if(ua){await enterAdmin(ua.role==='admin'?'b':sec);return;}}setSec(sec);showGasLogin();}});
  const lg=document.querySelector('.llogo');if(lg){let t=null;const stop=()=>{clearTimeout(t);t=null;};
-  lg.addEventListener('pointerdown',()=>{stop();t=setTimeout(async()=>{t=null;if(await Gate.adminAsk()&&Gate.takeAdmin())await enterAdmin();},1500);});
+  lg.addEventListener('pointerdown',()=>{stop();t=setTimeout(async()=>{t=null;if(await Gate.adminAsk()&&Gate.takeAdmin())await enterAdmin('b');},1500);});
   ['pointerup','pointerleave','pointercancel','pointermove'].forEach(ev=>lg.addEventListener(ev,stop));
   lg.addEventListener('contextmenu',e=>e.preventDefault());lg.querySelectorAll('img').forEach(i=>i.setAttribute('draggable','false'));}
 }
@@ -688,16 +689,16 @@ const Gate=(()=>{
     let r;try{r=await verify(sec,v);}catch(e){r=null;}
     if(r===null)return{ok:false,msg:'تعذّر قراءة ملف الصلاحيات access.txt؛ الدخول مقفل.'};
     if(r){setT({});mark(sec,true);return{ok:true};}
-    if(!B.isMock&&/^\d{6,12}$/.test(v)){const a=await adminTry(v);if(a.ok)return a;if(a.locked)return a;}
+    if(!B.isMock&&/^\d{6,12}$/.test(v)){const a=await adminTry(v,sec);if(a.ok)return a;if(a.locked)return a;}
     return fail(t);}});}
  const fail=t=>{const n=(t.n||0)+1;setT(n>=MAXT?{until:Date.now()+LOCKMS,n:0}:{n});return{ok:false,msg:n>=MAXT?'محاولات كثيرة. حاول بعد دقيقة.':'الرمز غير صحيح.'};};
  let viaAdmin=false;
- async function adminTry(v){try{await B.adminLogin(v);viaAdmin=true;setT({});return{ok:true};}catch(e){return /محاولات كثيرة/.test(e.message)?{ok:false,locked:true,msg:e.message}:{ok:false};}}
+ async function adminTry(v,sec){try{viaAdmin=await B.adminLogin(v,sec);setT({});return{ok:true};}catch(e){return /محاولات كثيرة/.test(e.message)?{ok:false,locked:true,msg:e.message}:{ok:false};}}
  /* مدخل مدير النظام (ضغطة مطوّلة على الشعار): لوحة رمز مستقلة، تتحقق منها الخادم فقط */
  function adminAsk(){return PinPad.pad({label:'رمز الإدارة',title:'الإدارة',sub:'أدخل رمز مدير النظام',color:'#14577a',max:12,dots:6,confirm:true,
    async verify(v){const t=tries();if(t.until&&t.until>Date.now())return{ok:false,msg:'محاولات كثيرة. حاول بعد '+Math.ceil((t.until-Date.now())/1000)+' ثانية.'};
     if(B.isMock)return{ok:false,msg:'غير متاح في الوضع التجريبي.'};
-    const a=await adminTry(v);if(a.ok)return a;if(a.locked)return a;return fail(t);}});}
+    const a=await adminTry(v,'');if(a.ok)return a;if(a.locked)return a;return fail(t);}});}
  const takeAdmin=()=>{const x=viaAdmin;viaAdmin=false;return x;};
  return{ask,adminAsk,takeAdmin,isOk,mark};
 })();
@@ -750,7 +751,7 @@ async function showGasLogin(msg){
 function applySec(){const f=S.secFilter;S.students=(S.user&&S.user.role==='admin'&&f&&f!=='all')?S.allStudents.filter(s=>(BR_G[s.branch||'salamah-b']||'m')===(f==='g'?'f':'m')):S.allStudents;}
 async function loadAll(){
  if(B.boot){ // استدعاء واحد؛ وإن كان الخادم المنشور أقدم (بلا api_boot) نعود للاستدعاءات المنفصلة
-  try{const r=await B.boot();S.user=r.user;S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
+  try{const r=await B.boot();S.user=r.user;S.exp=r.user.ttl?Date.now()+r.user.ttl*1000:0;S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
   catch(e){if(!/طلب غير مسموح|api_boot|not a function/.test(e.message))throw e;}
  }
  S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
@@ -1040,6 +1041,12 @@ function stList(sk,k){
  $('#stBody').querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{$('#stDlg').close();await pick(b.dataset.sv,ro);});
  openDlg($('#stDlg'));}
 function openAppr(){apprState();renderAppr();openDlg($('#apprDlg'));}
+/* عدّاد مدة الجلسة (الخادم يحدد المدة لكل دور: مدير النظام/المدير ساعة، الموجه/الوكيل 6 ساعات) */
+const fmtLeft=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60,z=n=>String(n).padStart(2,'0');return (h?h+':':'')+z(m)+':'+z(x);};
+function sessHtml(){if(B.isMock||!S.exp)return '';const l=S.exp-Date.now();return '<span class="badge sess'+(l<300e3?' low':'')+'" id="sessT" role="timer" title="الوقت المتبقي لانتهاء جلستك ثم يلزم تسجيل الدخول من جديد">⏱ '+fmtLeft(l)+'</span>';}
+setInterval(async()=>{if(B.isMock||!S.exp||!S.user)return;const l=S.exp-Date.now(),e=document.getElementById('sessT');
+ if(e){e.textContent='⏱ '+fmtLeft(l);e.classList.toggle('low',l<300e3);}
+ if(l<=0){S.exp=0;try{await B.logout();}catch(x){}setSec('');S.user=null;S.cur=null;await showLanding();const m=document.createElement('div');m.setAttribute('role','alert');m.style.cssText='position:fixed;top:12px;inset-inline:12px;z-index:99;background:#fbecc8;border:1px solid #d99a1e;border-radius:10px;padding:10px 14px;font-weight:700;text-align:center';m.textContent='انتهت مدة جلستك. سجّل الدخول من جديد.';document.body.appendChild(m);setTimeout(()=>m.remove(),8000);}},1000);
 function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;
  const q=norm(S.q);
@@ -1050,7 +1057,7 @@ function render(){
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
- "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
+ "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+dashHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
