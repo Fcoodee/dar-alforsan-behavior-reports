@@ -101,6 +101,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
   ok(girlSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && !girlSheet.includes('وكيلة') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
   ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
+  await p.evaluate(async () => { await pick(S.students[0].id); await toggle('strength', S.lib.find(l => l.category === 'strength').text); await toggle('improve', S.lib.find(l => l.category === 'improve').text); await toggle('recommend', S.lib.find(l => l.category === 'recommend').text); });
+  ok((await p.textContent('[data-go=SUBMITTED]')).includes('لمديرة المدرسة'), 'الصالحية بنات: زر الإرسال يشير لمديرة المدرسة لا للوكيلة');
+  await p.click('[data-go=SUBMITTED]'); await p.waitForTimeout(600);
+  ok((await p.textContent('.badge.b-REVIEWED')) === 'بانتظار المدير' && (await p.$('.badge.b-SUBMITTED')) === null, 'الصالحية بنات: لا وكيلة، الإرسال ينتقل مباشرة لمديرة المدرسة للاعتماد');
   await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
   const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
   ok(!(/ابنتنا/.test(mixSheet)) && mixSheet.includes('ابننا') && mixSheet.includes('الموجهة الطلابية') && mixSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && mixOpts.includes('يلتزم بتعليمات المعلم') && (await p.$$eval('.gx', e => e.length)) === 1, 'الصالحية المختلطة: الطالب (بنين) بصياغة المذكر، والتوقيعات بحسب الفرع (موجهة)، وشارة «بنين» في القائمة');
@@ -155,8 +159,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('[data-go=SUBMITTED]'); await p.waitForTimeout(500);
   ok((await p.textContent('.badge.b-SUBMITTED')) === 'بانتظار الوكيل', 'الموجه يرسل التقرير فيُحفظ في ورقة Reports');
   const nz = a => a.filter(r => r.some(v => v !== '' && v !== null && v !== undefined)).length;
-  ok(nz(data.Reports) === 2 && nz(data.Items) === 4, 'كُتب صف في Reports وثلاثة بنود في Items (+الرأس)');
-  ok(data.Reports[1].includes('موجه الابتدائي'), 'منشئ التقرير مسجّل باسم الدور');
+  ok(nz(data.Reports) === 3 && nz(data.Items) === 7, 'كُتب صف في Reports وثلاثة بنود في Items (+الرأس)');
+  ok(data.Reports.slice(1).some(r => r.includes('موجه الابتدائي')), 'منشئ التقرير مسجّل باسم الدور');
   ok(data.Items.slice(1).every(r => !String(r.join()).includes('طالب')), 'ورقة Items لا تحوي اسم الطالب (الربط بالرقم الداخلي فقط)');
   await p.click('#logout'); await p.waitForSelector('.sec-card'); await secIn(p, 'b'); await p.waitForSelector('#gu');
   ok(await p.$('.hero') === null, 'تسجيل الخروج يعيد شاشة الدخول');

@@ -31,6 +31,8 @@ var DEFAULT_BRANCH = 'salamah-b';
 var BRANCH_MAP = { 'السلامة بنين': 'salamah-b', 'salamah-b': 'salamah-b', 'السلامة بنات': 'salamah-g', 'salamah-g': 'salamah-g', 'الصالحية بنات': 'salihiyah-g', 'الصالحية': 'salihiyah-g', 'salihiyah-g': 'salihiyah-g', 'الكل': 'all', 'all': 'all' };
 function branchOf_(v) { var t = String(v === null || v === undefined ? '' : v).trim(); return t ? (BRANCH_MAP[t] || t.toLowerCase()) : DEFAULT_BRANCH; }
 /** الصفوف المختلطة (بنين وبنات) لكل فرع: الاستثناء الوحيد لقاعدة «جنس الفرع». الصالحية: من الأول إلى الثالث الابتدائي. */
+// فروع لا توجد فيها وكيلة: تنتقل التقارير المرسلة مباشرة إلى مديرة المدرسة
+var NO_DEPUTY = { 'salihiyah-g': true };
 var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) الابتدائي/ };
 /** جنس الطالب/ة يحدد صياغة التقرير. افتراضياً جنس الفرع؛ وعمود «الجنس» (بنين/بنات) يُعتمد **فقط** في الصفوف المختلطة المعرّفة أعلاه. التوقيعات بحسب الفرع دائماً. */
 function genderOf_(stu, bi) {
@@ -694,7 +696,7 @@ function api_transition(token, studentId, to, reason) { return transition_(ctx_(
 function transition_(ctx, studentId, to, reason) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    studentFor_(ctx, studentId);
+    var stu = studentFor_(ctx, studentId);
     var rep = table_('Reports').filter(function (r) { return r.studentId === studentId && repOf_(r, period_()); })[0];
     if (!rep) throw new Error('لا يوجد تقرير.');
     var allowed = (TRANSITIONS[rep.status] || {})[to];
@@ -705,12 +707,16 @@ function transition_(ctx, studentId, to, reason) {
       (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
       if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
     }
+    var from = rep.status, auto = false;
+    // فروع بلا وكيلة (الصالحية بنات): الإرسال يُحال مباشرة لمديرة المدرسة للاعتماد (REVIEWED) دون مرحلة الوكيل
+    if (to === 'SUBMITTED' && NO_DEPUTY[branchOf_(stu.branch)]) { to = 'REVIEWED'; auto = true; }
     var upd = { status: to, updatedAt: new Date() };
-    if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
+    if (auto) upd.reviewedBy = 'بدون وكيلة';
+    else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
     if (to === 'APPROVED') upd.approvedBy = ctx.username;
     setCells_('Reports', rep._row, upd);
     bust_('Reports');
-    audit_(ctx.username, 'TRANSITION', rep.id, rep.status + ' -> ' + to + (reason ? ' | ' + reason : ''));
+    audit_(ctx.username, 'TRANSITION', rep.id, from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : ''));
     return { status: to, pdfUrl: '', stats: stats_(ctx) };
   } finally { lock.releaseLock(); }
 }

@@ -829,7 +829,8 @@ function optsHtml(cat){
 function actionsHtml(){
  const out=[],u=S.user.role,st=S.status;
  const t=TRANS[st]||{};
- const lbl={SUBMITTED:'إرسال للوكيل',REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:'اعتماد المدير',PUBLISHED:'نشر وتوليد PDF',DRAFT:'إعادة للمسودة'};
+ const _cs=curStudent(),nod=_cs&&_cs.branch==='salihiyah-g';
+ const lbl={SUBMITTED:nod?'إرسال لمديرة المدرسة للاعتماد':'إرسال للوكيل',REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:'اعتماد المدير',PUBLISHED:'نشر وتوليد PDF',DRAFT:'إعادة للمسودة'};
  Object.keys(t).forEach(to=>{if(t[to].includes(u))out.push('<button class="btn'+(to==='DRAFT'?'':' pri')+'" data-go="'+to+'">'+lbl[to]+'</button>');});
  let reason='';
  if((t.DRAFT||[]).includes(u))reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
