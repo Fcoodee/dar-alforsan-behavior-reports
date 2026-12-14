@@ -90,6 +90,7 @@ var CATS = ['strength', 'improve', 'recommend'];
 var MAX = { strength: 4, improve: 4, recommend: 3 };
 var MAX_CUSTOM_LEN = 120;
 var SESSION_SECONDS = 6 * 3600;
+var ADMIN_SESSION_SECONDS = 3600; // مدير النظام: ساعة واحدة فقط
 var MAX_FAILS = 5;
 var LOCK_SECONDS = 60;
 var MAX_FAILS_ALL = 40;   // حدّ عام للمحاولات الخاطئة في الدقيقة عبر كل الحسابات (يحدّ من التخمين الموزّع)
@@ -487,8 +488,12 @@ function setAdminPin_(pin) {
   bust_('Staff'); audit_('owner', 'SET_ADMIN_PIN', 'Staff', n + ' حساب');
   Logger.log('تم ضبط رمز مدير النظام (' + n + ' حساب).');
 }
-/** شغّلها مرة واحدة لجعل رمز مدير النظام 0101 (رمز ضعيف: يُنصح بـ 6 أرقام فأكثر). */
-function setAdminPin0101() { setAdminPin_('0101'); }
+/** لضبط رمز مدير النظام دون كتابته في أي ملف: أضف خاصية NEW_ADMIN_PIN في «إعدادات المشروع ← خصائص السكربت»، ثم شغّل هذه الدالة (تُحذف الخاصية بعد التطبيق). */
+function setAdminPin() {
+  var sp = PropertiesService.getScriptProperties(), v = sp.getProperty('NEW_ADMIN_PIN');
+  if (!v) throw new Error('أضف الخاصية NEW_ADMIN_PIN في إعدادات المشروع ← خصائص السكربت ثم أعد التشغيل.');
+  setAdminPin_(v); sp.deleteProperty('NEW_ADMIN_PIN');
+}
 /** مثال: غيّر الاسم ثم شغّلها. */
 function resetPinExample() { resetPin_('موجهة الابتدائي - الصالحية بنات'); }
 
@@ -566,10 +571,21 @@ function api_login(username, pin) {
   if (ctx.role !== 'principal' && ctx.role !== 'admin' && !tableC_('Students', 300).some(function (x) { return truthy_(x.active) && canSee_(ctx, x); }))
     throw new Error('القسم المطلوب قيد عمليات تهيئة قواعد البيانات.');
   var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
-  cache.put('tok_' + token, JSON.stringify({ username: ctx.username }), SESSION_SECONDS);
+  cache.put('tok_' + token, JSON.stringify({ username: ctx.username }), ctx.role === 'admin' ? ADMIN_SESSION_SECONDS : SESSION_SECONDS);
   audit_(ctx.username, 'LOGIN', '-', '');
   return { token: token, user: { name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+') } };
 }
+
+/** دخول مدير النظام من صفحة الهبوط (رمز سداسي فأكثر) بلا اختيار قسم/دور. التحقق والقفل نفسهما في api_login؛ الجلسة أقصر. */
+function api_adminLogin(pin) {
+  var adm = table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active) && roleInfo_(r.role).role === 'admin'; })[0];
+  if (!adm) throw new Error('الرمز غير صحيح.');
+  var r = api_login(trim_(adm.username), pin);
+  audit_(trim_(adm.username), 'ADMIN_LOGIN', 'landing', 'دخول من صفحة الهبوط');
+  return r;
+}
+/** تنبيهات الإعداد للوحة مدير النظام (لا أسماء ولا رموز). */
+function api_health(token) { adminCtx_(token); return checkSetup(); }
 
 function api_logout(token) { if (token) CacheService.getScriptCache().remove('tok_' + token); return true; }
 
@@ -1062,7 +1078,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

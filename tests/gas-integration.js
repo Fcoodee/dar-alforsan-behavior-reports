@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -38,7 +38,7 @@ const AR = { primary: 'ابتدائي', middle: 'متوسط', secondary: 'ثان
   data.Students.push([s.id, 'الأهلي', AR[st], s.grade, s.section, s.name, '', 'نعم'])));
 DEMO.library.forEach(l => data.Library.push([l.id, l.category, l.text, 'all', 'TRUE']));
 [['موجه الابتدائي', 'موجه الابتدائي', 'الأهلي', '', '1111'], ['وكيل الابتدائي', 'وكيل الابتدائي', 'الأهلي', '', '2222'], ['وكيل المتوسط', 'وكيل المتوسط', 'الأهلي', '', '3333'],
- ['مدير المدرسة', 'مدير المدرسة', 'الكل', 'الكل', '4444'], ['مدير النظام', 'مدير النظام', 'الكل', 'الكل', '5555']].forEach(r => data.Staff.push([...r, 'نعم', '', '']));
+ ['مدير المدرسة', 'مدير المدرسة', 'الكل', 'الكل', '4444'], ['مدير النظام', 'مدير النظام', 'الكل', 'الكل', '864209']].forEach(r => data.Staff.push([...r, 'نعم', '', '']));
 [['موجهة الابتدائي - الصالحية بنات', 'موجهة', 'الأهلي', 'الابتدائي', '7777', 'نعم', '', '', 'الصالحية بنات'], ['مديرة المدرسة - الصالحية بنات', 'مديرة المدرسة', 'الكل', 'الكل', '6666', 'نعم', '', '', 'الصالحية بنات']].forEach(r => data.Staff.push(r));
 [1, 2, 3].forEach(n => data.Students.push(['SLH-P-000' + n, 'الأهلي', 'ابتدائي', 'الأول الابتدائي', 'أ', (n === 3 ? 'طالب اختبار 3' : 'طالبة اختبار ' + n), '', 'نعم', 'الصالحية بنات', n === 3 ? 'بنين' : '']));
 data.Library.push(['S-1-F', 'strength', 'تلتزم بتعليمات المعلمة داخل الفصل.', 'all', 'TRUE', 'ar', 'f'], ['I-1-F', 'improve', 'تحتاج إلى تعزيز التركيز أثناء الشرح.', 'all', 'TRUE', 'ar', 'f'], ['R-3-F', 'recommend', 'تنمية مهارات التواصل والحوار الإيجابي', 'all', 'TRUE', 'ar', 'f']);
@@ -49,7 +49,7 @@ ok(chk.some(l => l.startsWith('تنبيه')), 'checkSetup: ينبّه إلى م�
 ok(!chk.join(' ').includes('1111'), 'checkSetup لا يطبع الرموز');
 const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجماعي مع التأكيد')) && st.some(l => l.includes('getReports')) && st.some(l => l.includes('api_boot')), 'selfTest: نُفّذت فحوص التطبيق الجماعي وgetReports وapi_boot كلها (' + st.length + ' سطراً)'); ok(Array.isArray(st) && st.length > 20 && !st.some(l => /^(فشل|خطأ)/.test(l)), 'selfTest على Code.gs: بلا فشل ' + (Array.isArray(st) ? st.filter(l => /^(فشل|خطأ)/.test(l)).join(' | ') : typeof st));
 const PINS = { b: '1448', g: '1449' };
-const PW = { 'موجه الابتدائي': '1111', 'وكيل الابتدائي': '2222', 'وكيل المتوسط': '3333', 'مدير المدرسة': '4444', 'مدير النظام': '5555', 'موجهة الابتدائي - الصالحية بنات': '7777', 'مديرة المدرسة - الصالحية بنات': '6666' };
+const PW = { 'موجه الابتدائي': '1111', 'وكيل الابتدائي': '2222', 'وكيل المتوسط': '3333', 'مدير المدرسة': '4444', 'مدير النظام': '864209', 'موجهة الابتدائي - الصالحية بنات': '7777', 'مديرة المدرسة - الصالحية بنات': '6666' };
 const enterPin = async (pg, pin) => { await pg.waitForSelector('.pinp'); for (const d of (/^\d+$/.test(pin) ? pin : '9999')) await pg.click('.pinp [data-k="' + d + '"]'); await pg.click('.pinp .pkc'); };
 const userIn = async (pg, user, pin) => { await pg.selectOption('#gu', user); await enterPin(pg, pin || PW[user]); };
 const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + ']'); await pg.waitForSelector('.pinp'); for (const d of PINS[sec]) await pg.click('.pinp [data-k="' + d + '"]'); await pg.waitForSelector('.pinp', { state: 'detached' }); };
@@ -75,13 +75,37 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.$$('.sec-card')).length === 2 && (await p.textContent('.land')).includes('مكتبة عبارات معتمدة') && (await p.textContent('.land')).includes('منصة تقارير الأداء السلوكي') && (await p.$$('.steps li')).length === 4 && (await p.$$('#gu')).length === 0, 'صفحة الهبوط: تعريف بالمنصة وبطاقتان (بنات/بنين) قبل الدخول');
   // قفل رمز القسم: رمز خاطئ يُرفض، وصحيح يفتح، والبنات رمزها مختلف
   await p.click('.sec-card[data-sec=b]'); await p.waitForSelector('.pinp');
-  for (const d of '1449') await p.click('.pinp [data-k="' + d + '"]'); await p.waitForTimeout(700);
+  for (const d of '1449') await p.click('.pinp [data-k="' + d + '"]'); await p.click('.pinp .pkc'); await p.waitForTimeout(700);
   ok((await p.textContent('.pine')).includes('غير صحيح') && (await p.$('#gu')) === null, 'رمز قسم البنين: رمز البنات يُرفض');
   await p.keyboard.press('Escape'); await p.waitForSelector('.pinp', { state: 'detached' });
   await p.click('.sec-card[data-sec=g]'); await p.waitForSelector('.pinp'); for (const d of '1449') await p.keyboard.press(d); await p.waitForSelector('#gb', { timeout: 5000 }).catch(() => {});
   ok((await p.$('#gb')) !== null || (await p.$('#gu')) !== null, 'رمز قسم البنات 1449 يفتح القسم (لوحة المفاتيح)');
   await p.click('#gback'); await p.waitForSelector('.sec-card');
+  // مدير النظام من لوحة الهبوط: رمز سداسي بجانب 1448/1449
+  const adminKeys = async (code) => { await p.waitForSelector('.pinp'); for (const d of code) await p.click('.pinp [data-k="' + d + '"]'); await p.click('.pinp .pkc'); };
+  await p.click('.sec-card[data-sec=b]'); await adminKeys('654321'); await p.waitForTimeout(900);
+  ok((await p.textContent('.pine')).includes('غير صحيح') && await p.$('.hero') === null, 'لوحة الهبوط: رمز سداسي خاطئ لا يفتح الإدارة ولا يكشف أنه رمز إدارة');
+  await p.keyboard.press('Escape'); await p.waitForSelector('.pinp', { state: 'detached' });
+  await p.click('.sec-card[data-sec=b]'); await adminKeys('864209'); await p.waitForSelector('.hero', { timeout: 15000 });
+  ok(await p.evaluate(() => S.user.role === 'admin') && await p.$('.admp') !== null, 'لوحة الهبوط: 864209 يدخل مدير النظام مباشرة إلى لوحة التحكم');
+  await p.click('[data-asec=g]'); await p.waitForTimeout(600);
+  ok(await p.evaluate(() => S.students.length > 0 && S.students.every(x => ['salihiyah-g', 'salamah-g'].includes(x.branch))), 'تبديل القسم من الداخل: البنات فقط');
+  await p.click('[data-asec=all]'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => S.students.length === S.allStudents.length), 'تبديل القسم: الكل');
+  await p.click('#t-health'); await p.waitForFunction(() => document.querySelector('#hres').textContent.length > 3 && !/جارٍ/.test(document.querySelector('#hres').textContent), null, { timeout: 15000 });
+  ok(!/\d{6}/.test(await p.textContent('#hres')), 'صحة النظام: تُعرض ولا تكشف رموزاً');
+  ok(data.Audit.some(r => r.includes('ADMIN_LOGIN')), 'التدقيق: ADMIN_LOGIN');
+  await p.click('#logout'); await p.waitForSelector('.sec-card');
+  // الضغطة المطوّلة على الشعار
+  await p.dispatchEvent('.llogo', 'pointerdown'); await p.waitForSelector('.pinp', { timeout: 4000 });
+  ok((await p.getAttribute('.pinbx', 'aria-label')) === 'رمز الإدارة', 'ضغطة مطوّلة على الشعار تفتح لوحة رمز الإدارة');
+  await adminKeys('864209'); await p.waitForSelector('.admp', { timeout: 15000 });
+  ok(await p.evaluate(() => S.user.role === 'admin'), 'ضغطة الشعار + الرمز: دخول مدير النظام');
+  await p.click('#logout'); await p.waitForSelector('.sec-card');
+  await p.dispatchEvent('.llogo', 'pointerdown'); await p.dispatchEvent('.llogo', 'pointerup'); await p.waitForTimeout(1800);
+  ok(await p.$('.pinp') === null, 'ضغطة قصيرة على الشعار لا تفعل شيئاً');
   await secIn(p, 'b'); await p.waitForSelector('#gu');
+
   const names = await p.$$eval('#gu option', e => e.map(x => x.textContent));
   ok(names.join('|') === 'موجه الابتدائي|وكيل الابتدائي|وكيل المتوسط|مدير المدرسة|مدير النظام', 'قائمة فرع السلامة بنين / الأهلي: الأدوار فقط (بلا رموز) من الحسابات الفعلية');
   ok((await p.$$('.dl img')).length === 3 && (await p.$$eval('#gd option', e => e.map(x => x.textContent))).join('|') === 'التعليم الأهلي|التعليم الدولي (الدبلوما)|التربية الخاصة' && (await p.$$eval('#gb option', e => e.map(x => x.textContent))).join('|') === 'فرع السلامة بنين', 'ثلاثة شعارات مسارات؛ قسم البنين: فرع السلامة فقط');
@@ -117,7 +141,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('#logout'); await p.waitForSelector('.sec-card'); ok((await p.$$('#gu')).length === 0, 'تسجيل الخروج يعيد إلى صفحة الهبوط'); await secIn(p, 'b'); await p.waitForSelector('#gu');
   await p.selectOption('#gd', 'ahli');
   await p.selectOption('#gd', 'ahli');
-  ok(!(await p.content()).includes('1111') && !(await p.content()).includes('5555'), 'الرموز لا تظهر في الصفحة');
+  ok(!(await p.content()).includes('1111') && !(await p.content()).includes('864209'), 'الرموز لا تظهر في الصفحة');
   await login('مدير المدرسة', 'خطأ');
   ok((await p.textContent('.pine')).includes('رمز العبور خاطئ') && (await p.textContent('.pine')).includes('مدير المدرسة أو مدير النظام') && await p.$('.hero') === null, 'رمز العبور الخاطئ: رسالة التواصل مع مدير المدرسة/النظام ولا تُعرض بيانات'); await p.keyboard.press('Escape');
   await p.selectOption('#gu', 'موجه الابتدائي'); await p.waitForSelector('.pinp'); ok(await p.isVisible('.pinp') && (await p.$('#gp')) === null, 'الموجه: تظهر لوحة PIN عند اختيار الدور'); await p.keyboard.press('Escape');
@@ -185,7 +209,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('#audit'); await p.waitForTimeout(500);
   ok((await p.textContent('#auditBody')).includes('TRANSITION') && (await p.textContent('#auditBody')).includes('وكيل الابتدائي'), 'سجل التدقيق يُقرأ من ورقة Audit باسم الدور');
   await p.click('#auditDlg button');
-  await login('مدير النظام', '5555'); await p.waitForSelector('.hero');
+  await login('مدير النظام', '864209'); await p.waitForSelector('.hero');
   const allc2 = await p.$$eval('[data-cls]', e => e.map(x => x.textContent).join('|'));
   ok(/الابتدائي/.test(allc2) && /المتوسط/.test(allc2) && /الثانوي/.test(allc2) && await p.$('#audit') !== null, 'مدير النظام: كل المراحل وسجل التدقيق');
   ok((await p.evaluate(() => getComputedStyle(document.querySelector('.sheet')).userSelect)) !== 'none', 'مدير النظام يستطيع التحديد');
@@ -315,7 +339,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   srv.close();
   // generatePins: رموز فريدة من 6 أرقام لكل حساب عدا مدير النظام، وتُخزَّن مجزّأة
   { const logs = []; global.Logger = { log: m => logs.push(String(m)) };
-    const adminBefore = __api.api_login('مدير النظام', '5555').token ? 'ok' : 'no'; try { __api.api_login('مدير النظام', '5555'); } catch (e) {}
+    const adminBefore = __api.api_login('مدير النظام', '864209').token ? 'ok' : 'no'; try { __api.api_login('مدير النظام', '864209'); } catch (e) {}
     __api.generatePins(true);
     const got = {}; logs.join('\n').split('\n').forEach(l => { const m = l.match(/^(.+?)\s+←\s+(\d{6})$/); if (m) got[m[1]] = m[2]; });
     const names = Object.keys(got);
@@ -326,9 +350,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     try { __api.api_login(u, '000000'); } catch (e) { msg = e.message; }
     ok(msg.includes('رمز العبور خاطئ') && msg.includes('مدير النظام'), 'رمز خاطئ: رسالة التواصل مع المدير/المهندس');
     ok(!!__api.api_login(u, got[u]).token, 'الدخول بالرمز المولَّد ينجح');
-    ok(adminBefore === 'ok' && !!__api.api_login('مدير النظام', '5555').token, 'رمز مدير النظام لم يتغيّر'); }
+    ok(adminBefore === 'ok' && !!__api.api_login('مدير النظام', '864209').token, 'رمز مدير النظام لم يتغيّر'); }
   // لوحة رموز مدير النظام
-  { const A = __api.api_login('مدير النظام', '5555').token;
+  { const A = __api.api_login('مدير النظام', '864209').token;
     const first = __api.api_setPin(A, 'مدير المدرسة', '135790');
     let denied = ''; try { __api.api_pinList(__api.api_login('مدير المدرسة', first.pin).token); } catch (e) { denied = e.message; }
     ok(denied.includes('غير مصرّح'), 'لوحة الرموز: ممنوعة لغير مدير النظام');
@@ -343,7 +367,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(!data.Staff.flat().some(c => String(c) === '271828'), 'الرمز لا يُخزَّن صريحاً في الشيت');
     ok(data.Audit.some(r => r.includes('SET_PIN')) && data.Audit.some(r => r.includes('VIEW_PINS')) && !data.Audit.flat().some(c => String(c).includes('271828')), 'التدقيق: تغيير الرمز وعرض اللوحة مسجّلان دون كتابة الرمز');
     const all = __api.api_resetAllPins(A, true);
-    ok(all.length >= 5 && !all.some(x => x.username === 'مدير النظام') && !!__api.api_login('مدير النظام', '5555').token, 'إعادة تعيين الكل: عدا مدير النظام'); }
+    ok(all.length >= 5 && !all.some(x => x.username === 'مدير النظام') && !!__api.api_login('مدير النظام', '864209').token, 'إعادة تعيين الكل: عدا مدير النظام'); }
   ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

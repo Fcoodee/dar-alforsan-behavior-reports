@@ -48,7 +48,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 .fs-s{border:1px solid #b9d3bf;background:#f6fbf7}.fs-s legend{color:var(--ok)}
 .fs-i{border:1px solid #e3cf9a;background:#fffaf0}.fs-i legend{color:var(--warn)}
 .fs-r{border:1px solid #b4cde3;background:#f4f9fd}.fs-r legend{color:var(--info)}
-#pinsDlg{max-width:820px}#pinsDlg table{width:100%;border-collapse:collapse;font-size:13.5px}#pinsDlg th,#pinsDlg td{border-bottom:1px solid #d6dfe6;padding:6px 8px;text-align:right}#pinsDlg .pv{font-family:monospace;font-size:16px;letter-spacing:2px;font-weight:700}#pinsDlg .bmsg{min-height:24px;font-weight:700}#pinsDlg .bmsg.ok{color:var(--ok)}#pinsDlg .bmsg.err{color:#a02020}
+#pinsDlg{max-width:820px}.admp .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.admp .tile{border:1px solid #c3cfd8;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#f8fbfd}.admp .tile small{color:#4a5b69}.admp .hres{white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12.5px;margin:0;line-height:1.7}#pinsDlg table{width:100%;border-collapse:collapse;font-size:13.5px}#pinsDlg th,#pinsDlg td{border-bottom:1px solid #d6dfe6;padding:6px 8px;text-align:right}#pinsDlg .pv{font-family:monospace;font-size:16px;letter-spacing:2px;font-weight:700}#pinsDlg .bmsg{min-height:24px;font-weight:700}#pinsDlg .bmsg.ok{color:var(--ok)}#pinsDlg .bmsg.err{color:#a02020}
 #apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 #apprDlg .bmsg{min-height:24px;font-weight:700}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
@@ -239,7 +239,7 @@ body{padding-bottom:52px}
 .land{padding:0;overflow:hidden;align-items:stretch;background:linear-gradient(180deg,#fff 0,#f1f7fb 100%)}
 .lhero{position:relative;overflow:hidden;background:linear-gradient(135deg,#0f4a68,#14577a 55%,#1b6a96);color:#fff;text-align:center;padding:22px 16px 20px;border-bottom:6px solid #7cc4e4;display:flex;flex-direction:column;align-items:center;gap:6px}
 .lhero>.emb{position:absolute;left:-40px;bottom:-60px;width:520px;opacity:.1;pointer-events:none}.lhero>*{position:relative}.lhero>.emb{position:absolute}
-.lhero .llogo{background:#fff;border-radius:12px;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.2)}.lhero .llogo img{width:104px;height:86px;object-fit:contain;display:block}
+.lhero .llogo{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;background:#fff;border-radius:12px;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.2)}.lhero .llogo img{width:104px;height:86px;object-fit:contain;display:block}
 .lhero h1{font-size:28px;font-weight:800;color:#fff;margin:6px 0 0}.lhero .lsub{font-size:16px;font-weight:600;opacity:.92}
 .lhero .chip2{display:inline-block;border-radius:999px;padding:4px 14px;font-size:14px;font-weight:700;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);white-space:nowrap}
 .lbody{padding:18px 16px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
@@ -382,7 +382,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),setPin:(u,p)=>au('api_setPin',u,p),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p){const r=await call('api_adminLogin',p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -418,6 +418,16 @@ function usersBarHtml(){
  return '<div class="card"><div class="sub" style="margin-bottom:8px">فريق العمل — أرقام المتابعة لكل دور (تظهر لك بصفتك مديراً):</div><div class="ub">'+
   window.TEAM.map(x=>'<div class="uc"><span class="un">'+esc(x.name)+'</span><span class="ur">'+ROLE_AR[x.role]+' · '+stageLabel(x)+'</span><span class="pills">'+
    badgesFor(x).map(b=>'<span class="pl '+b[2]+'"><b>'+b[1]+'</b> '+b[0]+'</span>').join('')+'</span></div>').join('')+'</div></div>';}
+function adminPanelHtml(){
+ if(!S.user||S.user.role!=='admin'||!S.allStudents)return '';
+ const f=S.secFilter||'all',by={};
+ S.allStudents.forEach(x=>{const k=x.branchLabel||x.branch||'—',o=by[k]||(by[k]={n:0,ok:0,wait:0});o.n++;if(['APPROVED','PUBLISHED'].includes(x.status))o.ok++;else if(['SUBMITTED','REVIEWED'].includes(x.status))o.wait++;});
+ const seg=[['all','الكل'],['b','البنين'],['g','البنات']].map(([k,t])=>'<button type="button" class="btn'+(f===k?' sel':'')+'" data-asec="'+k+'" aria-pressed="'+(f===k)+'">'+t+'</button>').join('');
+ return '<section class="card admp" aria-label="لوحة مدير النظام"><h2 style="margin:0 0 8px;font-size:18px">لوحة مدير النظام</h2><div class="tiles">'+
+  '<div class="tile"><b>تبديل القسم</b><div class="row">'+seg+'</div><small>يصفّي قوائم الطلاب والفصول أدناه (الإحصاءات تشمل كل الأقسام).</small></div>'+
+  '<div class="tile"><b>لمحة النظام</b><table class="dt"><thead><tr><th>الفرع</th><th>الطلاب</th><th>بانتظار</th><th>معتمد</th></tr></thead><tbody>'+Object.keys(by).map(k=>'<tr><th scope="row">'+esc(k)+'</th><td>'+by[k].n+'</td><td>'+by[k].wait+'</td><td>'+by[k].ok+'</td></tr>').join('')+'</tbody></table></div>'+
+  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق</button><button type="button" class="btn" id="t-health">صحة النظام</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
+  '</div></section>';}
 function maintHtml(){
  if(S.user.role!=='admin')return '';
  const a=agg(S.stats,STG);
@@ -589,7 +599,12 @@ function showLanding(){
   card('b','قسم البنين','فرع السلامة',ICON_SVG.b,'#1d5a8a')+
   card('g','قسم البنات','فرع الصالحية · فرع السلامة',ICON_SVG.g,'#8a3b6b')+
   '</div><div class="lprivacy">🔒 بيانات الطلاب محمية، ولا يطّلع عليها إلا المصرّح لهم بحسب دورهم ومرحلتهم.</div></div></div>';
- document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){setSec(sec);showGasLogin();}});
+ const enterAdmin=async()=>{setSec('b');Gate.mark('b',true);try{await boot();}catch(er){setSec('');showLanding();}};
+ document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){if(Gate.takeAdmin()){await enterAdmin();return;}setSec(sec);showGasLogin();}});
+ const lg=document.querySelector('.llogo');if(lg){let t=null;const stop=()=>{clearTimeout(t);t=null;};
+  lg.addEventListener('pointerdown',()=>{stop();t=setTimeout(async()=>{t=null;if(await Gate.adminAsk()&&Gate.takeAdmin())await enterAdmin();},1500);});
+  ['pointerup','pointerleave','pointercancel','pointermove'].forEach(ev=>lg.addEventListener(ev,stop));
+  lg.addEventListener('contextmenu',e=>e.preventDefault());lg.querySelectorAll('img').forEach(i=>i.setAttribute('draggable','false'));}
 }
 
 /* أيقونة القسم ترافق النقر/اللمس بحركة بهلوانية: البنات داخل أقسام البنات، والبنين داخل أقسام البنين */
@@ -617,7 +632,7 @@ const PinPad=(()=>{
   const col=o.color||'#14577a',ov=document.createElement('div');ov.className='pinov';const max=o.max||4,confirm=!!o.confirm;
   ov.innerHTML='<div class="pinbx" role="dialog" aria-modal="true" aria-label="'+esc2(o.label)+'" style="--c:'+col+'">'+(o.icon?'<div class="pinic" aria-hidden="true" style="color:'+col+'">'+o.icon+'</div>':'')+'<div class="pint">'+esc2(o.title)+'</div><div class="pins">'+esc2(o.sub||'أدخل رمز الدخول (PIN)')+'</div><div class="pind" dir="ltr" aria-hidden="true"></div><div class="pine" role="alert" aria-live="assertive"></div><div class="pinp" dir="ltr">'+
    [1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="pk2" data-k="x">إلغاء</button><button type="button" data-k="0">0</button><button type="button" class="pk2" data-k="b" aria-label="حذف">⌫</button>'+(confirm?'<button type="button" class="pkc" data-k="ok">دخول</button>':'')+'</div></div>';
-  document.body.appendChild(ov);let v='',busy=false;
+  document.body.appendChild(ov);let v='',busy=false,autoP=null;
   const dots=()=>{const n=Math.max(o.dots||max,v.length);ov.querySelector('.pind').innerHTML=Array.from({length:n},(_,k)=>'<i'+(k<v.length?' class="on"':'')+'></i>').join('');};dots();
   const err=m=>{ov.querySelector('.pine').textContent=m||'';};
   const close=r=>{document.removeEventListener('keydown',kd,true);ov.remove();res(r);};
@@ -625,8 +640,8 @@ const PinPad=(()=>{
   async function submit(){if(!v)return;busy=true;let r;try{r=await o.verify(v);}catch(e){r={ok:false,msg:e.message};}
    if(r&&r.ok)return close(true);bad((r&&r.msg)||'الرمز غير صحيح.');}
   const key=k=>{if(busy)return;if(k==='x')return close(false);if(k==='b'){v=v.slice(0,-1);dots();err('');return;}
-   if(k==='ok'){submit();return;}
-   if(/^\d$/.test(k)&&v.length<max){v+=k;dots();err('');if(!confirm&&v.length===max)submit();}};
+   if(k==='ok'){(autoP||Promise.resolve()).then(()=>{if(ov.isConnected&&!busy)submit();});return;}
+   if(/^\d$/.test(k)&&v.length<max){v+=k;dots();err('');if(!confirm&&v.length===max)submit();else if(o.auto&&v.length===o.auto.len){const cur=v;autoP=Promise.resolve(o.auto.fn(cur)).then(r=>{if(r&&v===cur&&!busy)close(true);}).catch(()=>{});}}};
   const kd=e=>{if(e.key==='Escape')return close(false);if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('b');else if(e.key==='Enter'&&confirm)key('ok');};
   ov.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)key(b.dataset.k);else if(e.target===ov)close(false);});
   document.addEventListener('keydown',kd,true);const f=ov.querySelector('[data-k="1"]');if(f)f.focus();});}
@@ -647,15 +662,26 @@ const Gate=(()=>{
  const isOk=sec=>{try{return sessionStorage.getItem(FK+sec)==='1';}catch(e){return false;}};
  const mark=(sec,on)=>{try{on?sessionStorage.setItem(FK+sec,'1'):sessionStorage.removeItem(FK+sec);}catch(e){}};
  function ask(sec){const nm=sec==='g'?'قسم البنات':'قسم البنين';
-  return PinPad.pad({label:'رمز الدخول إلى '+nm,title:nm,color:ICON_COL[sec],icon:ICON_SVG[sec],max:4,
+  return PinPad.pad({label:'رمز الدخول إلى '+nm,title:nm,color:ICON_COL[sec],icon:ICON_SVG[sec],max:12,dots:4,confirm:true,
+   auto:{len:4,async fn(v){try{if(await verify(sec,v)){setT({});mark(sec,true);return true;}}catch(e){}return false;}},
    async verify(v){const t=tries();
     if(t.until&&t.until>Date.now())return{ok:false,msg:'محاولات كثيرة. حاول بعد '+Math.ceil((t.until-Date.now())/1000)+' ثانية.'};
     if(!(window.crypto&&crypto.subtle))return{ok:false,msg:'هذا المتصفح لا يدعم التحقق. افتح الرابط الإلكتروني (https).'};
     let r;try{r=await verify(sec,v);}catch(e){r=null;}
     if(r===null)return{ok:false,msg:'تعذّر قراءة ملف الصلاحيات access.txt؛ الدخول مقفل.'};
     if(r){setT({});mark(sec,true);return{ok:true};}
-    const n=(t.n||0)+1;setT(n>=MAXT?{until:Date.now()+LOCKMS,n:0}:{n});return{ok:false,msg:n>=MAXT?'محاولات كثيرة. حاول بعد دقيقة.':'الرمز غير صحيح.'};}});}
- return{ask,isOk,mark};
+    if(!B.isMock&&/^\d{6,12}$/.test(v)){const a=await adminTry(v);if(a.ok)return a;if(a.locked)return a;}
+    return fail(t);}});}
+ const fail=t=>{const n=(t.n||0)+1;setT(n>=MAXT?{until:Date.now()+LOCKMS,n:0}:{n});return{ok:false,msg:n>=MAXT?'محاولات كثيرة. حاول بعد دقيقة.':'الرمز غير صحيح.'};};
+ let viaAdmin=false;
+ async function adminTry(v){try{await B.adminLogin(v);viaAdmin=true;setT({});return{ok:true};}catch(e){return /محاولات كثيرة/.test(e.message)?{ok:false,locked:true,msg:e.message}:{ok:false};}}
+ /* مدخل مدير النظام (ضغطة مطوّلة على الشعار): لوحة رمز مستقلة، تتحقق منها الخادم فقط */
+ function adminAsk(){return PinPad.pad({label:'رمز الإدارة',title:'الإدارة',sub:'أدخل رمز مدير النظام',color:'#14577a',max:12,dots:6,confirm:true,
+   async verify(v){const t=tries();if(t.until&&t.until>Date.now())return{ok:false,msg:'محاولات كثيرة. حاول بعد '+Math.ceil((t.until-Date.now())/1000)+' ثانية.'};
+    if(B.isMock)return{ok:false,msg:'غير متاح في الوضع التجريبي.'};
+    const a=await adminTry(v);if(a.ok)return a;if(a.locked)return a;return fail(t);}});}
+ const takeAdmin=()=>{const x=viaAdmin;viaAdmin=false;return x;};
+ return{ask,adminAsk,takeAdmin,isOk,mark};
 })();
 async function showGasLogin(msg){
  const sec=getSec();if(!sec||!Gate.isOk(sec)){setSec('');showLanding();return;}
@@ -703,12 +729,13 @@ async function showGasLogin(msg){
  $('#lf').onsubmit=e=>{e.preventDefault();askPin();};
  const f=$('#gu');if(f)f.focus();
 }
+function applySec(){const f=S.secFilter;S.students=(S.user&&S.user.role==='admin'&&f&&f!=='all')?S.allStudents.filter(s=>(BR_G[s.branch||'salamah-b']||'m')===(f==='g'?'f':'m')):S.allStudents;}
 async function loadAll(){
  if(B.boot){ // استدعاء واحد؛ وإن كان الخادم المنشور أقدم (بلا api_boot) نعود للاستدعاءات المنفصلة
-  try{const r=await B.boot();S.user=r.user;S.students=r.students;S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
+  try{const r=await B.boot();S.user=r.user;S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
   catch(e){if(!/طلب غير مسموح|api_boot|not a function/.test(e.message))throw e;}
  }
- S.user=await B.me();Guard.set(S.user.role!=='admin');S.students=await B.students();S.lib=await B.library();S.stats=await B.stats();}
+ S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
 async function pick(id){
  await saveChain;
@@ -933,7 +960,7 @@ function render(){
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
  "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/المنشور ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
- usersBarHtml()+dashHtml()+maintHtml()+
+ usersBarHtml()+dashHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
  '<section class="card c1"><div style="font-weight:700">الفصل</div><div class="chips">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<button class="chip'+(c===S.cls&&!q?' sel':'')+'" data-cls="'+c+'"><b>'+L(c)+'</b><small>'+d+'/'+n.length+'</small></button>';}).join('')+'</div>'+
  '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
@@ -969,7 +996,10 @@ function bind(){
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;
- const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;const pn=$('#pins');if(pn)pn.onclick=openPins;
+ const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
+ app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
+ const tp=$('#t-pins');if(tp)tp.onclick=openPins;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
+ const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جارٍ الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;
  const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{const rows=await B.audit();$('#auditBody').innerHTML='<h3>سجل التدقيق (آخر 60)</h3><table class="au"><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.ts.slice(0,19).replace('T',' '))+'</td><td>'+esc(x.email)+'</td><td>'+x.action+'</td><td>'+esc(x.target)+'</td><td>'+esc(x.detail)+'</td></tr>').join('')+'</table>';openDlg($('#auditDlg'));};
 }
