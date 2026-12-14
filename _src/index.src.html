@@ -48,7 +48,22 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 .fs-s{border:1px solid #b9d3bf;background:#f6fbf7}.fs-s legend{color:var(--ok)}
 .fs-i{border:1px solid #e3cf9a;background:#fffaf0}.fs-i legend{color:var(--warn)}
 .fs-r{border:1px solid #b4cde3;background:#f4f9fd}.fs-r legend{color:var(--info)}
-#pinsDlg{max-width:820px}.admp .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.admp .tile{border:1px solid #c3cfd8;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#f8fbfd}.admp .tile small{color:#4a5b69}.admp .hres{white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12.5px;margin:0;line-height:1.7}#pinsDlg table{width:100%;border-collapse:collapse;font-size:13.5px}#pinsDlg th,#pinsDlg td{border-bottom:1px solid #d6dfe6;padding:6px 8px;text-align:right}#pinsDlg .pv{font-family:monospace;font-size:16px;letter-spacing:2px;font-weight:700}#pinsDlg .bmsg{min-height:24px;font-weight:700}#pinsDlg .bmsg.ok{color:var(--ok)}#pinsDlg .bmsg.err{color:#a02020}
+#pinsDlg{max-width:1000px;width:min(1000px,96vw);padding:0;border:0;border-radius:14px;overflow:hidden}#pinsBody{max-height:82vh;overflow:auto}#pinsDlg>form{padding:10px 16px 14px;margin:0!important}
+#pinsDlg .phead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;background:linear-gradient(135deg,#14577a,#1d5a8a 60%,#7cc4e4);color:#fff}#pinsDlg .phead h3{margin:0;font-size:20px}#pinsDlg .phead p{margin:4px 0 0;font-size:13px;opacity:.92}#pinsDlg .pcnt{text-align:center;background:rgba(255,255,255,.16);border-radius:12px;padding:6px 16px}#pinsDlg .pcnt b{display:block;font-size:24px}
+#pinsDlg .ptool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;position:sticky;top:0;background:#fff;z-index:2;border-bottom:1px solid #d6dfe6}#pinsDlg #pq{flex:1 1 180px;min-height:42px;border:1px solid #9fb0bd;border-radius:999px;padding:0 16px}
+#pinsDlg .pseg{display:flex;border:1px solid #9fb0bd;border-radius:999px;overflow:hidden}#pinsDlg .pseg button{border:0;background:#fff;padding:0 16px;min-height:40px;cursor:pointer;font:inherit}#pinsDlg .pseg button.on{background:#14577a;color:#fff;font-weight:700}
+#pinsDlg .pb{min-height:38px;border:1px solid #9fb0bd;border-radius:999px;background:#fff;padding:0 14px;cursor:pointer;font:inherit;transition:transform .12s,box-shadow .12s}#pinsDlg .pb:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 3px 8px rgba(20,87,122,.22)}#pinsDlg .pb:disabled{opacity:.45;cursor:not-allowed}#pinsDlg .pbp{background:#14577a;border-color:#14577a;color:#fff}
+#pinsDlg .pconf{font-weight:700;color:#7a4b00}
+#pinsDlg .pprog{display:flex;align-items:center;gap:12px;padding:10px 20px;background:#eef6fb;flex-wrap:wrap}#pinsDlg .pbar{flex:1 1 220px;height:12px;border-radius:999px;background:#d6e6f0;overflow:hidden}#pinsDlg .pbar i{display:block;height:100%;background:linear-gradient(90deg,#14577a,#2aa3d6);transition:width .35s ease;border-radius:999px}
+#pinsDlg .plist{padding:12px 20px;display:flex;flex-direction:column;gap:14px}#pinsDlg .pgrp{border:1px solid #d6dfe6;border-radius:12px;overflow:hidden;border-inline-start:6px solid var(--c)}#pinsDlg .pgrp>header{display:flex;justify-content:space-between;padding:9px 14px;background:color-mix(in srgb,var(--c) 10%,#fff);font-weight:800;color:var(--c)}
+#pinsDlg .prow{display:grid;grid-template-columns:minmax(180px,2fr) auto minmax(150px,1.2fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #e6edf2;transition:background .5s}#pinsDlg .prow.flash{background:#dcf3e3}
+#pinsDlg .pwho small{display:block;color:#5a6b78;font-size:12px}#pinsDlg .pchip{border-radius:999px;padding:2px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+#pinsDlg .pv{font-family:monospace;font-size:19px;letter-spacing:3px;font-weight:700;color:#14425f}#pinsDlg .pdots{color:#9fb0bd}#pinsDlg .pmute{color:#8a6a1b;font-size:13px}#pinsDlg .pnew{margin-inline-start:8px;background:#1d4a2c;color:#fff;border-radius:999px;font-size:11px;padding:1px 8px}
+#pinsDlg .pact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}#pinsDlg .pedit{grid-column:1/-1;display:flex;gap:8px;align-items:center}#pinsDlg .pedit input{min-height:40px;width:170px;border:1px solid #9fb0bd;border-radius:8px;padding:0 10px}
+#pinsDlg .pspin{display:inline-block;width:18px;height:18px;border:3px solid #cfe0ea;border-top-color:#14577a;border-radius:50%;animation:pspin .7s linear infinite}@keyframes pspin{to{transform:rotate(360deg)}}
+#pinsDlg .pmsg{min-height:26px;padding:6px 20px 12px;font-weight:700}#pinsDlg .pmsg.ok{color:var(--ok)}#pinsDlg .pmsg.err{color:#a02020}
+@media (max-width:760px){#pinsDlg .prow{grid-template-columns:1fr auto}#pinsDlg .pval{grid-column:1/-1}#pinsDlg .pact{grid-column:1/-1;justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){#pinsDlg .pspin{animation-duration:2s}#pinsDlg .pbar i{transition:none}}
 #apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 #apprDlg .bmsg{min-height:24px;font-weight:700}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
@@ -382,7 +397,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p){const r=await call('api_adminLogin',p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),pinList:()=>au('api_pinList'),health:()=>au('api_health'),async adminLogin(p){const r=await call('api_adminLogin',p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -885,28 +900,71 @@ function actionsHtml(){
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
 
-/* ═════════ لوحة رموز العبور (مدير النظام فقط) ═════════ */
-function pinsState(){if(!S.pins)S.pins={rows:[],show:new Set(),msg:'',kind:'',confirmAll:false,edit:''};return S.pins;}
-function pmsg(t,k){const a=pinsState();a.msg=t;a.kind=k||'';const m=$('#pmsg');if(m){m.textContent=t;m.className='bmsg '+(k||'');}}
+/* ═════════ لوحة رموز العبور: مدير النظام (عرض/تعيين/طباعة) ومدير المدرسة (إعادة تعيين فقط لفرعه) ═════════ */
+function pinsState(){if(!S.pins)S.pins={rows:[],show:new Set(),fresh:{},busy:new Set(),flash:new Set(),msg:'',kind:'',confirmAll:false,edit:'',q:'',f:'all',prog:null,stop:false};return S.pins;}
+function pmsg(t,k){const a=pinsState();a.msg=t;a.kind=k||'';const m=$('#pmsg');if(m){m.textContent=t;m.className='pmsg '+(k||'');}}
+const PIN_ROLE={counselor:['الموجه','#dcecdc','#1d4a2c'],deputy:['الوكيل','#fbecc8','#5c4306'],principal:['المدير','#d6e6f4','#123a5c'],admin:['مدير النظام','#e6dcf0','#43206a']};
+const PBR_NAME={'salamah-b':'فرع السلامة بنين','salihiyah-g':'فرع الصالحية بنات','salamah-g':'فرع السلامة بنات'};
+const pinOf=(a,r)=>a.fresh[r.username]||(r.pin||'');
 function renderPins(){
- const a=pinsState();
- $('#pinsBody').innerHTML='<h3 style="margin:0 0 4px">رموز العبور (لمدير النظام فقط)</h3><div class="sub" style="margin-bottom:8px">كل فتح للوحة وكل تغيير يُسجَّل في سجل التدقيق. لا تُرسل الرموز عبر قنوات عامة؛ سلّم كل صاحب رمزه سراً.</div>'+
-  '<div class="row" style="margin-bottom:8px">'+(a.confirmAll?'<span>إعادة تعيين رموز <b>كل</b> الحسابات (عدا مدير النظام)؟</span><button class="btn pri" id="pall2" type="button">تأكيد</button><button class="btn" id="pallx" type="button">إلغاء</button>':'<button class="btn" id="pall" type="button">إعادة تعيين الكل</button>')+'<button class="btn" id="pshowall" type="button">إظهار/إخفاء الكل</button></div>'+
-  '<div style="max-height:380px;overflow:auto"><table><thead><tr><th>الحساب</th><th>الدور</th><th>الرمز الحالي</th><th>إجراء</th></tr></thead><tbody>'+
-  a.rows.map(r=>'<tr><td>'+esc(r.username)+'</td><td>'+esc(ROLE_AR[r.role]||r.role)+'</td><td><span class="pv">'+(r.has?(a.show.has(r.username)?(r.pin?esc(r.pin):'غير متاح (أعد التعيين)'):'••••••'):'لا رمز')+'</span></td>'+
-   '<td><button class="btn" type="button" data-ps="'+esc(r.username)+'" style="min-height:34px">'+(a.show.has(r.username)?'إخفاء':'إظهار')+'</button> <button class="btn" type="button" data-pr="'+esc(r.username)+'" style="min-height:34px">إعادة تعيين</button> <button class="btn" type="button" data-pm="'+esc(r.username)+'" style="min-height:34px">رمز يدوي</button>'+
-   (a.edit===r.username?'<div class="row" style="margin-top:4px"><input id="pmin" inputmode="numeric" maxlength="12" placeholder="4–12 رقماً" style="min-height:40px;width:140px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px" aria-label="رمز جديد"><button class="btn pri" type="button" id="pmok" style="min-height:34px">حفظ</button></div>':'')+'</td></tr>').join('')+'</tbody></table></div>'+
-  '<div class="bmsg'+(a.kind?' '+a.kind:'')+'" id="pmsg" role="status" aria-live="polite">'+esc(a.msg)+'</div>';
+ const a=pinsState(),adm=S.user.role==='admin',q=norm(a.q);
+ const rows=a.rows.filter(r=>(!q||norm(r.username).includes(q))&&(a.f==='all'||(BR_G[r.branch.split('+')[0]]||'m')===(a.f==='g'?'f':'m')));
+ const groups={};rows.forEach(r=>{const k=r.branch||'all';(groups[k]||(groups[k]=[])).push(r);});
+ const targets=a.rows.filter(r=>r.role!=='admin'),done=a.prog?a.prog.done:0,tot=a.prog?a.prog.total:0;
+ const stg=r=>r.stage.split('+').map(x=>STAGE_AR[x]||x).join(' + ');
+ const chip=(t,c)=>'<span class="pchip" style="background:'+c[1]+';color:'+c[2]+'">'+t+'</span>';
+ const rowHtml=r=>{const R=PIN_ROLE[r.role]||['—','#e3eaf0','#334'],cur=pinOf(a,r),shown=adm?a.show.has(r.username):!!a.fresh[r.username],busy=a.busy.has(r.username),fl=a.flash.has(r.username);
+  const val=busy?'<span class="pspin" aria-label="جارٍ التعيين"></span>':!cur&&!r.has?'<span class="pmute">لا رمز</span>':shown?(cur?'<span class="pv">'+esc(cur)+'</span>':'<span class="pmute">غير متاح — أعد التعيين</span>'):'<span class="pv pdots">••••••</span>';
+  return '<div class="prow'+(fl?' flash':'')+'"><div class="pwho"><b>'+esc(r.username)+'</b><small>'+esc((r.dept&&r.dept!=='all'?(TRK_SHORT[trackKey(r.dept)]||r.dept)+' · ':'')+stg(r))+'</small></div>'+chip(R[0],R)+
+   '<div class="pval">'+val+(a.fresh[r.username]?'<span class="pnew">جديد</span>':'')+'</div><div class="pact">'+
+   (adm?'<button type="button" class="pb" data-ps="'+esc(r.username)+'" title="إظهار/إخفاء">'+(shown?'إخفاء':'إظهار')+'</button>':'')+
+   (shown&&cur?'<button type="button" class="pb" data-pc="'+esc(r.username)+'">نسخ</button>':'')+
+   (r.role!=='admin'?'<button type="button" class="pb pbp" data-pr="'+esc(r.username)+'"'+(busy||a.prog?' disabled':'')+'>إعادة تعيين</button>':'')+
+   (adm?'<button type="button" class="pb" data-pm="'+esc(r.username)+'">رمز يدوي</button>':'')+'</div>'+
+   (a.edit===r.username?'<div class="pedit"><input id="pmin" inputmode="numeric" maxlength="12" placeholder="4–12 رقماً" aria-label="رمز جديد"><button class="pb pbp" type="button" id="pmok">حفظ</button><button class="pb" type="button" id="pmno">إلغاء</button></div>':'')+'</div>';};
+ $('#pinsBody').innerHTML='<div class="phead"><div><h3>رموز العبور</h3><p>'+(adm?'لمدير النظام: عرض وتعيين وطباعة.':'لمدير المدرسة: إعادة تعيين رموز موجهي ووكلاء فرعك فقط (لا يُعرض الرمز القديم).')+' كل إجراء يُسجَّل في سجل التدقيق.</p></div><div class="pcnt"><b>'+a.rows.length+'</b><small>حساباً</small></div></div>'+
+  '<div class="ptool"><input id="pq" type="search" placeholder="بحث بالاسم" value="'+esc(a.q)+'" aria-label="بحث">'+
+  (adm?'<div class="pseg" role="group" aria-label="القسم">'+[['all','الكل'],['b','البنين'],['g','البنات']].map(([k,t])=>'<button type="button" data-pf="'+k+'" class="'+(a.f===k?'on':'')+'" aria-pressed="'+(a.f===k)+'">'+t+'</button>').join('')+'</div>':'')+
+  (a.confirmAll?'<span class="pconf">إعادة تعيين <b>'+targets.length+'</b> حساباً؟</span><button class="pb pbp" id="pall2" type="button">تأكيد</button><button class="pb" id="pallx" type="button">إلغاء</button>':'<button class="pb pbp" id="pall" type="button"'+(a.prog?' disabled':'')+'>'+(adm?'إعادة تعيين الكل':'إعادة تعيين كل حسابات الفرع')+'</button>')+
+  (adm?'<button class="pb" id="pshowall" type="button">إظهار/إخفاء الكل</button><button class="pb" id="pprint" type="button">طباعة ورقة التوزيع</button>':'')+
+  (Object.keys(a.fresh).length?'<button class="pb" id="pcopyall" type="button">نسخ الرموز الجديدة</button>':'')+'</div>'+
+  (a.prog?'<div class="pprog" role="progressbar" aria-valuemin="0" aria-valuemax="'+tot+'" aria-valuenow="'+done+'"><div class="pbar"><i style="width:'+Math.round(done/tot*100)+'%"></i></div><span>تم تعيين <b>'+done+'</b> من <b>'+tot+'</b> — '+esc(a.prog.last||'')+'</span><button class="pb" id="pstop" type="button">إيقاف</button></div>':'')+
+  '<div class="plist">'+(Object.keys(groups).length?Object.keys(groups).map(k=>{const g=BR_G[k.split('+')[0]]||'';const col=g==='f'?'#8a3b6b':g==='m'?'#1d5a8a':'#43206a';
+    return '<section class="pgrp" style="--c:'+col+'"><header><span>'+esc(PBR_NAME[k]||'مدير النظام (كل الفروع)')+'</span><small>'+groups[k].length+'</small></header>'+groups[k].map(rowHtml).join('')+'</section>';}).join(''):'<div class="pmute" style="padding:18px;text-align:center">لا نتائج.</div>')+'</div>'+
+  '<div class="pmsg'+(a.kind?' '+a.kind:'')+'" id="pmsg" role="status" aria-live="polite">'+esc(a.msg)+'</div>';
+ const g=(id,f)=>{const e=$(id);if(e)e.onclick=f;};
+ const qi=$('#pq');if(qi)qi.oninput=()=>{a.q=qi.value;const pos=qi.selectionStart;renderPins();const n=$('#pq');n.focus();n.setSelectionRange(pos,pos);};
+ document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{a.f=b.dataset.pf;renderPins();});
  document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{const u=b.dataset.ps;a.show.has(u)?a.show.delete(u):a.show.add(u);renderPins();});
+ document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=async()=>{const r=a.rows.find(x=>x.username===b.dataset.pc);try{await navigator.clipboard.writeText(pinOf(a,r));b.textContent='تم النسخ ✓';setTimeout(()=>{if(b.isConnected)b.textContent='نسخ';},1800);}catch(e){pmsg('تعذّر النسخ تلقائياً؛ انسخ الرمز يدوياً.','err');}});
  document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>setPin(b.dataset.pr,''));
  document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{a.edit=b.dataset.pm;renderPins();const i=$('#pmin');if(i)i.focus();});
- const ok=$('#pmok');if(ok)ok.onclick=()=>{const v=($('#pmin').value||'').trim();if(!/^\d{4,12}$/.test(v))return pmsg('الرمز أرقام فقط (4 إلى 12).','err');setPin(a.edit,v);};
- const sa=$('#pshowall');if(sa)sa.onclick=()=>{a.show.size?a.show.clear():a.rows.forEach(r=>a.show.add(r.username));renderPins();};
- const pa=$('#pall');if(pa)pa.onclick=()=>{a.confirmAll=true;renderPins();};const px=$('#pallx');if(px)px.onclick=()=>{a.confirmAll=false;renderPins();};
- const p2=$('#pall2');if(p2)p2.onclick=async()=>{a.confirmAll=false;try{const r=await B.resetAllPins();const m={};r.forEach(x=>m[x.username]=x.pin);a.rows.forEach(x=>{if(m[x.username]){x.pin=m[x.username];x.has=true;a.show.add(x.username);}});a.msg='أُعيد تعيين '+r.length+' حساباً. الرموز الجديدة ظاهرة في الجدول.';a.kind='ok';renderPins();}catch(e){pmsg(e.message,'err');}};
+ g('#pmok',()=>{const v=($('#pmin').value||'').trim();if(!/^\d{4,12}$/.test(v))return pmsg('الرمز أرقام فقط (4 إلى 12).','err');setPin(a.edit,v);});g('#pmno',()=>{a.edit='';renderPins();});
+ g('#pshowall',()=>{a.show.size?a.show.clear():a.rows.forEach(r=>a.show.add(r.username));renderPins();});
+ g('#pall',()=>{a.confirmAll=true;renderPins();});g('#pallx',()=>{a.confirmAll=false;renderPins();});g('#pall2',()=>resetAll());g('#pstop',()=>{a.stop=true;});
+ g('#pcopyall',async()=>{const t=Object.keys(a.fresh).map(u=>u+'\t'+a.fresh[u]).join('\n');try{await navigator.clipboard.writeText(t);pmsg('نُسخت الرموز الجديدة. سلّم كل رمز لصاحبه سراً ثم امسح الحافظة.','ok');}catch(e){pmsg('تعذّر النسخ.','err');}});
+ g('#pprint',printPins);
 }
-async function setPin(u,v){const a=pinsState();try{const r=await B.setPin(u,v);const x=a.rows.find(y=>y.username===u);if(x){x.pin=r.pin;x.has=true;}a.show.add(u);a.edit='';a.msg='تم تعيين رمز «'+u+'»: '+r.pin;a.kind='ok';renderPins();}catch(e){pmsg(e.message,'err');}}
-async function openPins(){const a=pinsState();a.show.clear();a.edit='';a.msg='';try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));}
+function flashRow(u){const a=pinsState();a.flash.add(u);setTimeout(()=>{a.flash.delete(u);if($('#pinsDlg').open)renderPins();},1500);}
+async function setPin(u,v){const a=pinsState();a.busy.add(u);renderPins();
+ try{const r=await B.setPin(u,v);const x=a.rows.find(y=>y.username===u);if(x){x.has=true;if(S.user.role==='admin')x.pin=r.pin;}a.fresh[u]=r.pin;a.show.add(u);a.edit='';a.busy.delete(u);flashRow(u);a.msg='تم تعيين رمز «'+u+'». سلّمه لصاحبه سراً.';a.kind='ok';renderPins();}
+ catch(e){a.busy.delete(u);a.msg=e.message;a.kind='err';renderPins();}}
+async function resetAll(){const a=pinsState(),us=a.rows.filter(r=>r.role!=='admin').map(r=>r.username);a.confirmAll=false;a.stop=false;a.prog={done:0,total:us.length,last:''};a.msg='';renderPins();
+ try{for(let i=0;i<us.length&&!a.stop;i+=6){const part=us.slice(i,i+6);part.forEach(u=>a.busy.add(u));renderPins();
+   const r=await B.resetPins(part);part.forEach(u=>a.busy.delete(u));
+   r.forEach(x=>{a.fresh[x.username]=x.pin;a.show.add(x.username);const y=a.rows.find(z=>z.username===x.username);if(y){y.has=true;if(S.user.role==='admin')y.pin=x.pin;}flashRow(x.username);});
+   a.prog.done+=part.length;a.prog.last=part[part.length-1];renderPins();}
+  const n=a.prog.done;a.msg=(a.stop?'أُوقفت العملية بعد ':'اكتمل: أُعيد تعيين ')+n+' من '+us.length+' حساباً. الرموز الجديدة ظاهرة ويمكن نسخها.';a.kind=a.stop?'err':'ok';}
+ catch(e){a.msg=e.message;a.kind='err';}
+ a.busy.clear();a.prog=null;renderPins();}
+function printPins(){const a=pinsState(),rows=a.rows.filter(r=>r.role!=='admin'&&pinOf(a,r));
+ if(!rows.length){pmsg('لا رموز ظاهرة للطباعة. أعد التعيين أو اضغط «إظهار الكل» أولاً (الرموز القديمة غير المتاحة لا تُطبع).','err');return;}
+ const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:0;height:0;border:0';document.body.appendChild(f);
+ const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة توزيع رموز العبور</title><style>body{font-family:Tajawal,Arial,sans-serif;margin:18mm;color:#1d2b38}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px;font-size:12px;color:#a02020;font-weight:700}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #9fb0bd;padding:7px 9px;text-align:right}th{background:#e8f1f7}td.pn{font-family:monospace;font-size:17px;letter-spacing:3px;font-weight:700}tr{break-inside:avoid}</style></head><body><h1>منصة تقارير الأداء السلوكي — رموز العبور</h1><p>سرّي: يُسلَّم كل رمز لصاحبه يداً ثم تُتلف هذه الورقة. التاريخ: '+new Date().toLocaleDateString('ar-SA')+'</p><table><thead><tr><th>الحساب</th><th>الدور</th><th>الرمز</th><th>استلام (توقيع)</th></tr></thead><tbody>'+
+  rows.map(r=>'<tr><td>'+esc(r.username)+'</td><td>'+esc((PIN_ROLE[r.role]||[''])[0])+'</td><td class="pn">'+esc(pinOf(a,r))+'</td><td></td></tr>').join('')+'</tbody></table></body></html>');d.close();
+ setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){pmsg('تعذّرت الطباعة من هذا المتصفح.','err');}setTimeout(()=>f.remove(),4000);},400);}
+async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
+ const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}
 
 /* ═════════ صندوق الاعتماد (الوكيل/المديرة): يعرض ما ينتظره فقط، مع تحديد الكل واعتماد جماعي ═════════ */
 const apprSt=u=>u.role==='deputy'?'SUBMITTED':u.role==='principal'?'REVIEWED':'';
@@ -974,7 +1032,7 @@ function render(){
   actionsHtml()+'<div id="msg" role="status" class="'+S.msgKind+'">'+esc(S.msg)+'</div>':'<div class="sub">اختر طالباً.</div>')+'</section>'+
  '<section class="c3"><div class="card" style="width:100%;max-width:640px"><div class="row"><button class="btn pri" id="print">طباعة / حفظ PDF</button>'+
   '<label class="sub">النطاق <select id="scope" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="student"'+(S.printScope==='student'?' selected':'')+'>الطالب الحالي</option><option value="class"'+(S.printScope==='class'?' selected':'')+'>فصل '+(S.cls||'')+' (المعتمد/المنشور)</option></select></label>'+
-  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(S.user.role==='admin'&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
+  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(['admin','principal'].includes(S.user.role)&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
   '<div class="wrap" id="pw"><div class="scaled"><div class="sheet-host" id="host"></div></div></div></section></div>';
  const host=$('#host');

@@ -418,27 +418,53 @@ function pinReveal_(stored) {
 
 /* ───────── لوحة رموز العبور (مدير النظام فقط) ───────── */
 function adminCtx_(token) { var c = ctx_(token); if (c.role !== 'admin') throw new Error('غير مصرّح.'); return c; }
+/** مدير النظام (كل شيء) أو مدير/مديرة المدرسة (إعادة تعيين فقط لموجهي/وكلاء فرعه). غيرهما ممنوع. */
+function pinCtx_(token) { var c = ctx_(token); if (c.role !== 'admin' && c.role !== 'principal') throw new Error('غير مصرّح.'); return c; }
+/** هل يحق لهذا السياق إدارة رمز هذا الصف؟ المدير: فرعه فقط، موجه/وكيل فقط (لا مدير نظام ولا مدراء آخرون). */
+function pinScope_(c, r) {
+  if (c.role === 'admin') return true;
+  var role = roleInfo_(r.role).role;
+  if (role !== 'counselor' && role !== 'deputy') return false;
+  var tb; try { tb = ctxOfRow_(r).branches; } catch (e) { return false; }
+  return tb.some(function (b) { return c.branches.indexOf(b) >= 0 || c.branches.indexOf('all') >= 0; });
+}
 function api_pinList(token) {
-  var c = adminCtx_(token);
-  audit_(c.username, 'VIEW_PINS', 'Staff', 'عرض لوحة الرموز');
-  return table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active); }).map(function (r) {
-    var cur = pinReveal_(r.pin);
-    return { username: trim_(r.username), role: roleInfo_(r.role).role, branch: trim_(r.branch), has: !!trim_(r.pin), pin: cur };
+  var c = pinCtx_(token);
+  audit_(c.username, 'VIEW_PINS', 'Staff', c.role === 'admin' ? 'عرض لوحة الرموز' : 'عرض لوحة إعادة التعيين (فرعه)');
+  return table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active) && pinScope_(c, r); }).map(function (r) {
+    var cx = null; try { cx = ctxOfRow_(r); } catch (e) {}
+    var o = { username: trim_(r.username), role: roleInfo_(r.role).role, branch: cx ? cx.branches.join('+') : trim_(r.branch), dept: cx ? cx.departments.join('+') : '', stage: cx ? cx.stages.join('+') : '', has: !!trim_(r.pin), canView: c.role === 'admin' };
+    if (c.role === 'admin') o.pin = pinReveal_(r.pin);
+    return o;
   });
 }
-/** pin فارغ = توليد رمز عشوائي من 6 أرقام. يعيد الرمز الجديد لمدير النظام. */
+/** pin فارغ = رمز عشوائي من 6 أرقام. التعيين اليدوي لمدير النظام فقط. يعيد الرمز الجديد للفاعل. */
 function api_setPin(token, username, pin) {
-  var c = adminCtx_(token), u = trim_(username);
+  var c = pinCtx_(token), u = trim_(username);
   var r = table_('Staff').filter(function (x) { return trim_(x.username) === u && truthy_(x.active); })[0];
-  if (!r) throw new Error('الحساب غير موجود.');
+  if (!r || !pinScope_(c, r)) throw new Error('الحساب غير موجود أو خارج صلاحيتك.');
   pin = trim_(pin);
+  if (pin && c.role !== 'admin') throw new Error('إعادة التعيين العشوائي فقط.');
   if (pin && !/^\d{4,12}$/.test(pin)) throw new Error('الرمز أرقام فقط (4 إلى 12).');
   var manual = !!pin; if (!pin) pin = randomPin_(6);
   setCells_('Staff', r._row, { pin: newPinLine_(pin) });
   bust_('Staff'); audit_(c.username, 'SET_PIN', u, manual ? 'تعيين يدوي' : 'إعادة تعيين عشوائي');
   return { username: u, pin: pin };
 }
-/** إعادة تعيين عشوائية لكل الحسابات الفعّالة عدا مدير النظام. */
+/** إعادة تعيين عشوائية لقائمة حسابات (دفعات صغيرة من الواجهة لإظهار التقدّم). المدير: ضمن فرعه فقط. admin لا يُعاد تعيين رمزه بهذه الدالة. */
+function api_resetPins(token, usernames) {
+  var c = pinCtx_(token);
+  if (!usernames || !usernames.length) throw new Error('لا حسابات.');
+  if (usernames.length > 12) throw new Error('الحد الأقصى 12 حساباً في الدفعة.');
+  var want = {}; usernames.forEach(function (u) { want[trim_(u)] = true; });
+  var out = [];
+  table_('Staff').filter(function (r) { return want[trim_(r.username)] && truthy_(r.active) && roleInfo_(r.role).role !== 'admin' && pinScope_(c, r); }).forEach(function (r) {
+    var pin = randomPin_(6); setCells_('Staff', r._row, { pin: newPinLine_(pin) }); out.push({ username: trim_(r.username), pin: pin });
+  });
+  bust_('Staff'); audit_(c.username, 'RESET_PINS', 'Staff', out.length + ' حساب');
+  return out;
+}
+/** (قديمة) إعادة تعيين الكل دفعة واحدة، لمدير النظام فقط. */
 function api_resetAllPins(token, confirm) {
   var c = adminCtx_(token); if (confirm !== true) throw new Error('يلزم التأكيد.');
   var out = [];
@@ -1078,7 +1104,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)
