@@ -66,12 +66,12 @@ function girlsAccounts_() {
     o.tracks.forEach(function (t) {
       t.stages.forEach(function (st) {
         var lab = t.dept === 'الأهلي' ? STAGE_LABEL[st] : t.dept === 'الدبلوما الأمريكية' ? 'الدبلوما ' + STAGE_LABEL_DIP[st] : 'التربية الخاصة ' + STAGE_LABEL[st];
-        [['موجهة', 'موجهة'], ['وكيلة', 'وكيلة']].forEach(function (w) {
+        [['موجهة', 'موجهة'], ['وكيلة', 'وكيلة']].filter(function (w) { return !(w[0] === 'وكيلة' && NO_DEPUTY[o.branch]); }).forEach(function (w) {
           out.push({ username: w[0] + ' ' + lab + ' - ' + BRANCHES[o.branch].label, role: w[1], dept: t.dept, stage: STAGE_LABEL[st], branch: BRANCHES[o.branch].label, pin: '' });
         });
       });
     });
-    out.push({ username: 'مديرة فرع ' + BRANCHES[o.branch].label.replace(' بنات', ''), role: 'مديرة المدرسة', dept: 'الكل', stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
+    out.push({ username: 'مديرة المدرسة - ' + BRANCHES[o.branch].label, role: 'مديرة المدرسة', dept: 'الكل', stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
   });
   return out;
 }
@@ -861,7 +861,7 @@ function selfTest() {
     ok(Object.keys(stats_(gk).stages).join() === 'kg', 'إحصاءات رياض الأطفال تظهر لموجهة الروضة فقط');
     ok(listStudents_(ad).some(function (x) { return x.id === 'TEST-4' && /—/.test(x.class); }), 'للمهندس: اسم الفصل يحمل اسم الفرع حين تتعدد الفروع');
     ok(genderOf_({ branch: 'الصالحية بنات', grade: 'الثاني الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الرابع الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول المتوسط', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'السلامة بنين', grade: 'الأول الابتدائي', gender: 'بنات' }, { gender: 'm' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول الابتدائي' }, { gender: 'f' }) === 'f', 'جنس الطالب: العمود يُعتمد فقط في صفوف الصالحية 1–3 المختلطة، وغير ذلك جنس الفرع');
-    ok(girlsAccounts_().length === 28, 'حسابات البنات مولّدة: 26 موجهة/وكيلة + مديرتان (' + girlsAccounts_().length + ')');
+    ok(girlsAccounts_().length === 26, 'حسابات البنات مولّدة: 24 موجهة/وكيلة (بلا وكيلة للصالحية) + مديرتان (' + girlsAccounts_().length + ')');
     throws(function () { getReport_(c, 'TEST-2'); }, 'موجه الابتدائي لا يقرأ طالباً من المتوسط');
     throws(function () { getReport_(c, 'TEST-3'); }, 'موجه الأهلي لا يقرأ طالباً من الدبلوما');
     throws(function () { ctxFor_('TEST_معطّل'); }, 'الحساب المعطّل مرفوض');

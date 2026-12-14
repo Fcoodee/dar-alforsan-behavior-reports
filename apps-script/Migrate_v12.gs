@@ -22,3 +22,15 @@ function migrateV12() {
   refreshCache();
   Logger.log(log.join('\n'));
 }
+
+
+/** الصالحية بنات بلا وكيلة: يحذف حسابي «وكيلة…» ويعيد تسمية حساب المديرة إلى «مديرة المدرسة - الصالحية بنات» (الرمز كما هو). شغّلها مرة واحدة بعد لصق الكود. */
+function migrateNoDeputy() {
+  var del = table_('Staff').filter(function (r) { return /^وكيلة /.test(trim_(r.username)) && /الصالحية بنات/.test(trim_(r.username)); }).map(function (r) { return r._row; });
+  if (del.length) deleteRows_('Staff', del);
+  var pr = table_('Staff').filter(function (r) { return trim_(r.username) === 'مديرة فرع الصالحية'; })[0];
+  if (pr) setCells_('Staff', pr._row, { username: 'مديرة المدرسة - الصالحية بنات' });
+  addMissingStaff();
+  refreshCache();
+  Logger.log('حُذف ' + del.length + ' حساب وكيلة، ' + (pr ? 'وأُعيدت تسمية حساب المديرة.' : 'ولم أجد حساب «مديرة فرع الصالحية» (ربما سُمّي سابقاً).'));
+}
