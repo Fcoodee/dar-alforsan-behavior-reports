@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -48,6 +48,11 @@ ok(!chk.some(l => l.startsWith('راجع')), 'checkSetup: لا بنود «راج
 ok(chk.some(l => l.startsWith('تنبيه')), 'checkSetup: ينبّه إلى مرحلة بلا موجه/وكيل أو رمز صريح');
 ok(!chk.join(' ').includes('1111'), 'checkSetup لا يطبع الرموز');
 const st = __api.selfTest(); ok(st.some(l => l.includes('التطبيق الجماعي مع التأكيد')) && st.some(l => l.includes('getReports')) && st.some(l => l.includes('api_boot')), 'selfTest: نُفّذت فحوص التطبيق الجماعي وgetReports وapi_boot كلها (' + st.length + ' سطراً)'); ok(Array.isArray(st) && st.length > 20 && !st.some(l => /^(فشل|خطأ)/.test(l)), 'selfTest على Code.gs: بلا فشل ' + (Array.isArray(st) ? st.filter(l => /^(فشل|خطأ)/.test(l)).join(' | ') : typeof st));
+// السلامة بنات: الصفوف المختلطة بمسميات المصدر كما هي (روضة + 1–3 بكل الأقسام)، ولا يُعتدّ بالجنس خارجها
+{ const g = (grade, gender) => __api.genderOf_({ branch: 'السلامة بنات', grade, gender }, { gender: 'f' });
+  const mixedOk = ['تمهيدي', 'روضة اول', 'روضة ثاني', 'KG 3', 'الأول الابتدائية', 'الثاني الابتدائية', 'الثالث الابتدائية', 'اولى ابتدائي', 'ثاني ابتدائي', 'ثالث ابتدائي', '1 Grade', 'Grade 2', 'Grade 3'].every(x => g(x, 'بنين') === 'm' && g(x, '') === 'f');
+  const strict = ['الرابع الابتدائية', 'الخامس الابتدائية', 'رابع ابتدائي', 'Grade 4', '10 Grade', 'الأول المتوسطة', 'مستوي اول الثانوية'].every(x => g(x, 'بنين') === 'f');
+  ok(mixedOk && strict, 'السلامة بنات: الصفوف المختلطة (روضة وصفوف 1–3 بكل المسميات) والباقي بصيغة المؤنث'); }
 const PINS = { b: '1448', g: '1449' };
 const PW = { 'موجه الابتدائي': '1111', 'وكيل الابتدائي': '2222', 'وكيل المتوسط': '3333', 'مدير المدرسة': '482916', 'مدير النظام': '864209', 'موجهة الابتدائي - الصالحية بنات': '7777', 'مديرة المدرسة - الصالحية بنات': '593027' };
 const enterPin = async (pg, pin) => { await pg.waitForSelector('.pinp'); for (const d of (/^\d+$/.test(pin) ? pin : '9999')) await pg.click('.pinp [data-k="' + d + '"]'); await pg.click('.pinp .pkc'); };
@@ -161,9 +166,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.inputValue('#gd') === 'special' && (await p.$$eval('#gu option', e => e.length)) === 2, 'النقر على شعار المسار يختاره');
   await p.selectOption('#gu', 'مدير المدرسة'); await p.waitForSelector('.pinp');
   ok((await p.textContent('#lerr')) === '', 'المدير متاح في كل قسم ويطلب رمزاً (لوحة PIN)'); await p.keyboard.press('Escape');
+  ok(await p.evaluate(() => { const t = ['10 Grade', 'Grade 2', '1 Grade', 'روضة ثاني', 'تمهيدي', 'ثالث ابتدائي', 'اولى ابتدائي', 'مستوي ثاني الثانوية مسار صحة', 'مستوي اول الثانوية'].map(gradeRank); return t[0] === 10 && t[1] === 2 && t[2] === 1 && t[3] === 2 && t[4] === 0 && t[5] === 3 && t[6] === 1 && t[7] === 2 && t[8] === 1; }), 'ترتيب الصفوف: رقم الصف من مسمى المصدر («1 Grade» قبل «10 Grade»)');
   // قسم البنات: الصالحية فعّال، والسلامة «قريباً» (معطّل)
   await p.click('#gback'); await p.waitForSelector('.sec-card'); await secIn(p, 'g'); await p.waitForSelector('#gb');
-  ok((await p.$$eval('#gb option', e => e.map(x => x.textContent + (x.disabled ? '#off' : '')))).join('|') === 'فرع الصالحية بنات|فرع السلامة بنات — قريباً#off', 'قسم البنات: الصالحية فعّال والسلامة بنات قريباً');
+  ok((await p.$$eval('#gb option', e => e.map(x => x.textContent + (x.disabled ? '#off' : '')))).join('|') === 'فرع الصالحية بنات|فرع السلامة بنات', 'قسم البنات: فرعا الصالحية والسلامة فعّالان');
   ok(await p.inputValue('#gb') === 'salihiyah-g' && (await p.$$eval('#gd option', e => e.map(x => x.value))).join() === 'ahli', 'فرع الصالحية: مسار أهلي فقط');
   ok((await p.$$eval('#gu option', e => e.map(x => x.value))).join('|') === 'موجهة الابتدائي - الصالحية بنات|مدير النظام|مديرة المدرسة - الصالحية بنات', 'فرع الصالحية: الموجهة ومديرة الفرع والمهندس');
   // دخول موجهة فرع الصالحية بنات: تقرير بالمؤنث وتوقيعات الفرع

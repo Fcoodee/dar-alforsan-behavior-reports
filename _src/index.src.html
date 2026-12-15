@@ -621,7 +621,12 @@ const Guard=(()=>{
 
 (function(){const d=document.createElement('div');d.id='clk';d.className='clkbar';d.setAttribute('aria-label','التاريخ والوقت');d.innerHTML=clockHtml();document.body.appendChild(d);})();
 const norm=s=>s.replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
-const classes=()=>[...new Set(S.students.map(s=>s.class))];
+/* ترتيب الفصول: المرحلة ثم رقم الصف المستخرج من مسمى المصدر (دون تغيير المسمى): «1 Grade» قبل «10 Grade»، و«تمهيدي» قبل «روضة اول» */
+const gradeRank=g=>{g=String(g||'');const W=[[/تمهيدي/,0],[/روضة\s*(اول|أول)/,1],[/روضة\s*ثاني/,2],[/(\d+)/,null],[/(الأول|اولى|اول|الاول)/,1],[/(الثاني|ثاني)/,2],[/(الثالث|ثالث)/,3],[/(الرابع|رابع)/,4],[/(الخامس|خامس)/,5],[/(السادس|سادس)/,6]];
+ for(const [re,v] of W){const m=g.match(re);if(m)return v===null?+m[1]:v;}return 99;};
+const STG_RANK={kg:0,primary:1,middle:2,secondary:3};
+const classes=()=>{const f={};S.students.forEach(s=>{if(!(s.class in f))f[s.class]=s;});
+ return Object.keys(f).map((c,i)=>[c,i,STG_RANK[f[c].stage]??9,gradeRank(f[c].grade)]).sort((a,b)=>(a[2]-b[2])||(a[3]-b[3])||(a[1]-b[1])).map(x=>x[0]);};
 const curStudent=()=>S.students.find(s=>s.id===S.cur);
 function say(t,k){S.msg=t;S.msgKind=k||'';const m=$('#msg');if(m){m.textContent=t;m.className=k||'';}}
 
@@ -634,7 +639,7 @@ async function boot(){
  if(S.cls){const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
 }
 const TRACKS=[{k:'ahli',n:'التعليم الأهلي',logo:'assets/logo_ahli.png'},{k:'diploma',n:'التعليم الدولي (الدبلوما)',logo:'assets/logo_diploma.png'},{k:'special',n:'التربية الخاصة',logo:'assets/logo_special.png'}];
-const BRANCHES_UI=[{k:'salamah-b',n:'فرع السلامة بنين',sec:'b',t:['ahli','diploma','special']},{k:'salihiyah-g',n:'فرع الصالحية بنات',sec:'g',t:['ahli']},{k:'salamah-g',n:'فرع السلامة بنات',sec:'g',soon:true,t:['ahli','diploma','special']}];
+const BRANCHES_UI=[{k:'salamah-b',n:'فرع السلامة بنين',sec:'b',t:['ahli','diploma','special']},{k:'salihiyah-g',n:'فرع الصالحية بنات',sec:'g',t:['ahli']},{k:'salamah-g',n:'فرع السلامة بنات',sec:'g',t:['ahli','diploma','special']}];
 const SEC_KEY='dfa_section';
 const getSec=()=>{try{return sessionStorage.getItem(SEC_KEY)||'';}catch(e){return '';}};
 const setSec=v=>{try{if(v)sessionStorage.setItem(SEC_KEY,v);else{['b','g'].forEach(k=>sessionStorage.removeItem('dfa_gate_ok_'+k));sessionStorage.removeItem(SEC_KEY);}}catch(e){}};
