@@ -33,6 +33,9 @@ async function suite(b,url,tag){
  ok((await p.$$eval('[data-stu]',e=>e.length))===1,tag+' فلتر «بانتظار إجرائي» يعرض تقريراً واحداً');
  await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
  ok(await p.$('[data-go=APPROVED]')!==null&&await p.$('[data-go=REVIEWED]')===null,tag+' الوكيل يعتمد مباشرة بعد الموجه (لا مرحلة مدير)');
+ ok(await p.$eval('#drv',e=>e.getAttribute('aria-disabled')==='true'&&getComputedStyle(e).cursor==='not-allowed'),tag+' أيقونة رفع Drive ظاهرة وغير مفعّلة للوكيل');
+ await p.click('#drv',{force:true});await p.waitForTimeout(150);
+ ok((await p.textContent('#drvm')).includes('قيد المعالجة'),tag+' الضغط على رفع Drive يعرض رسالة «قيد المعالجة»');
  await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);
  // موجه المتوسط والثانوي (dar1)
  await relog(p,url,'dar1','كلمة مرور');

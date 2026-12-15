@@ -265,6 +265,7 @@ body{padding-bottom:52px}
 .sheet.en h2{font-size:22px}
 .sheet.en p{font-size:13px;line-height:1.6}
 .sheet.en .td+.td{border-right:0;border-left:1px solid #9fb0bd}
+.drvb{opacity:.55;cursor:not-allowed;display:inline-flex;align-items:center;gap:6px}.drvb:hover{opacity:.7}.drvm{flex:1 1 100%;font-size:13px;color:var(--warn,#8a5a00)}.drvm:empty{display:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #printArea{display:none}
 @media print{
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -606,6 +607,9 @@ function showLogin(msg){
 
 document.addEventListener('click',e=>{const d=e.target;if(!d||d.tagName!=='DIALOG'||!d.open)return;const r=d.getBoundingClientRect();
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){try{d.close();}catch(_){d.removeAttribute('open');}}});
+const DRV_MSG='إمكانية رفع التقارير المعتمدة مباشرة على الدرايف قيد المعالجة ...';
+const drvBtn=id=>['counselor','deputy'].includes(S.user.role)?'<button class="btn drvb" id="'+id+'" type="button" aria-disabled="true" title="'+DRV_MSG+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg><span class="sr">رفع إلى Drive</span></button><span class="drvm" id="'+id+'m" role="status" aria-live="polite"></span>':'';
+function drvBind(id){const b=$('#'+id);if(!b)return;b.onclick=()=>{const m=$('#'+id+'m');if(m){m.textContent=DRV_MSG;clearTimeout(m._t);m._t=setTimeout(()=>{m.textContent='';},6000);}};}
 function openDlg(d){try{if(d.showModal)d.showModal();else d.setAttribute('open','');}catch(e){d.setAttribute('open','');}}
 function fit(){const pw=document.getElementById('pw');if(!pw)return;const w=pw.clientWidth;if(!w)return;document.documentElement.style.setProperty('--sc',Math.max(.3,Math.min(.95,w/794)).toFixed(3));}
 window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
@@ -1132,7 +1136,7 @@ function render(){
    '<fieldset class="'+k+'"><legend>'+t+' ('+S.items.filter(i=>i.category===c).length+'/'+MAX[c]+')</legend><div class="opts">'+optsHtml(c)+'</div>'+
    '</fieldset>').join('')+
   actionsHtml()+'<div id="msg" role="status" class="'+S.msgKind+'">'+esc(S.msg)+'</div>':'<div class="sub">اختر طالباً.</div>')+'</section>'+
- '<section class="c3"><div class="card" style="width:100%;max-width:640px"><div class="row"><button class="btn pri" id="print">طباعة / حفظ PDF</button>'+
+ '<section class="c3"><div class="card" style="width:100%;max-width:640px"><div class="row"><button class="btn pri" id="print">طباعة / حفظ PDF</button>'+drvBtn('drv')+
   '<label class="sub">النطاق <select id="scope" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="student"'+(S.printScope==='student'?' selected':'')+'>الطالب الحالي</option><option value="class"'+(S.printScope==='class'?' selected':'')+'>فصل '+(S.cls||'')+' (المعتمد/المنشور)</option></select></label>'+
   '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(['admin','principal'].includes(S.user.role)&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
@@ -1161,7 +1165,7 @@ function bind(){
  app.querySelectorAll('[data-flt]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.flt;render();});
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
- const pr=$('#print');if(pr)pr.onclick=doPrint;
+ const pr=$('#print');if(pr)pr.onclick=doPrint;drvBind('drv');
  const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
  const tp=$('#t-pins');if(tp)tp.onclick=openPins;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
@@ -1254,7 +1258,7 @@ function renderBulk(keepScroll){
    (b.confirm?'<div class="row" style="margin-top:6px;padding:8px;border:1px solid #e3cf9a;background:#fffaf0;border-radius:8px"><span>سيُحفظ '+total+' عبارة كمسودة لـ <b>'+b.sel.size+'</b> طالباً'+(b.over?' (مع استبدال المسودات الموجودة)':'')+'. هل تؤكد؟</span><button class="btn pri" id="bgo" type="button">تأكيد التطبيق</button><button class="btn" id="bno" type="button">إلغاء</button></div>':'<div class="row" style="margin-top:6px"><button class="btn pri" id="bapply" type="button">تطبيق على المحددين</button></div>'):'')+
   (['counselor','deputy','admin'].includes(S.user.role)?'<h4 style="margin:12px 0 4px">② إرسال المسودات المحددة للاعتماد</h4><div class="sub" style="margin-bottom:6px">يُرسل من المحددين ما كان «مسودة» فقط ('+nDraft+')؛ يُرفض غير المكتمل (نقطة قوة وتحسين وتوصية). لا تصل التقارير إلى الوكيل/المديرة إلا بعد هذا الإرسال.</div><div class="row"><button class="btn pri" id="bsend" type="button"'+(nDraft?'':' disabled')+'>إرسال '+nDraft+' مسودة للاعتماد</button></div>':'')+
   '<h4 style="margin:12px 0 4px">③ تصدير PDF لكل طالب</h4><div class="sub" style="margin-bottom:6px">يشمل المعتمد والمنشور فقط من المحددين، في ملف مضغوط (ZIP) لكل طالب فيه ملف باسم رقمه الداخلي.</div>'+
-  '<div class="row"><button class="btn pri" id="bexp" type="button">تصدير PDF لكل طالب ('+nApp+')</button></div>'+
+  '<div class="row"><button class="btn pri" id="bexp" type="button">تصدير PDF لكل طالب ('+nApp+')</button>'+drvBtn('bdrv')+'</div>'+
   '<div class="bmsg'+(b.kind?' '+b.kind:'')+'" id="bmsg" role="status" aria-live="polite">'+esc(b.msg)+'</div>';
  const nl=$('#bulkList');if(nl)nl.scrollTop=sc;
  $('#bcls').onchange=e=>{b.cls=e.target.value;renderBulk();};
@@ -1281,7 +1285,8 @@ function renderBulk(keepScroll){
    r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();
    b.msg='أُرسل '+r.done.length+' تقريراً للاعتماد'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';b.kind=r.failed.length?'err':'ok';render();renderBulk(true);}
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
- $('#bexp').onclick=async()=>{
+ drvBind('bdrv');
+  $('#bexp').onclick=async()=>{
   if(!b.sel.size)return bmsg('اختر طلاباً أولاً.','err');
   try{bmsg('جارٍ التجهيز…');const r=await Exp.run([...b.sel],(i,n)=>bmsg('جارٍ توليد الملفات '+i+'/'+n+' …'));
    if(!r.count)return bmsg('لا تقارير معتمدة أو منشورة بين المحددين.','err');

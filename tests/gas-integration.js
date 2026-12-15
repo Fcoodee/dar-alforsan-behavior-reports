@@ -250,6 +250,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await login('مدير المدرسة', '482916'); await p.waitForSelector('.hero');
   const allc = await p.$$eval('[data-cls]', e => e.map(x => x.textContent).join('|'));
   ok(/الابتدائي/.test(allc) && /المتوسط/.test(allc) && /الثانوي/.test(allc), 'المدير يرى شعب المراحل الثلاث');
+  ok(await p.$('#drv') === null, 'المدير: لا أيقونة رفع Drive (للموجه والوكيل فقط)');
   ok(await p.$('#apprOpen') === null, 'المدير: لا صندوق اعتماد في فرع فيه وكيل (الاعتماد للوكيل)');
   await p.click('[data-stu="' + id + '"]'); await p.waitForTimeout(300);
   ok(await p.$('[data-go=APPROVED]') === null && (await p.textContent('.badge.b-APPROVED')) === 'معتمد', 'المدير يرى التقرير معتمداً من الوكيل بلا زر اعتماد');
