@@ -32,8 +32,8 @@ async function suite(b,url,tag){
  await p.click('[data-flt=todo]');await p.waitForTimeout(200);
  ok((await p.$$eval('[data-stu]',e=>e.length))===1,tag+' فلتر «بانتظار إجرائي» يعرض تقريراً واحداً');
  await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
- ok(await p.$('[data-go=APPROVED]')===null,tag+' الوكيل لا يعتمد نهائياً');
- await p.click('[data-go=REVIEWED]');await p.waitForTimeout(300);
+ ok(await p.$('[data-go=APPROVED]')!==null&&await p.$('[data-go=REVIEWED]')===null,tag+' الوكيل يعتمد مباشرة بعد الموجه (لا مرحلة مدير)');
+ await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);
  // موجه المتوسط والثانوي (dar1)
  await relog(p,url,'dar1','كلمة مرور');
  ok((await p.$$eval('[data-cls]',e=>e.length))===15,tag+' dar1 موجه المتوسط والثانوي يرى 15 شعبة');
@@ -48,12 +48,15 @@ async function suite(b,url,tag){
  await relog(p,url,'mgr','min');
  ok((await p.$$eval('[data-cls]',e=>e.length))===23,tag+' المدير يرى 23 شعبة');
  ok(await p.$('.ub')!==null,tag+' المدير يرى شريط الفريق');
- await p.click('[data-flt=todo]');await p.waitForTimeout(200);
+ await p.click('#audit');await p.waitForTimeout(400);ok(await p.$eval('#auditDlg',d=>d.open),tag+' نافذة سجل التدقيق مفتوحة');
+ await p.mouse.click(3,3);await p.waitForTimeout(250);ok(!(await p.$eval('#auditDlg',d=>d.open)),tag+' النقر خارج النافذة يغلقها');
+ await p.click('#audit');await p.waitForTimeout(300);await p.click('#auditBody',{position:{x:5,y:5}});await p.waitForTimeout(200);ok(await p.$eval('#auditDlg',d=>d.open),tag+' النقر داخل النافذة لا يغلقها');
+ await p.click('#auditDlg button');await p.waitForTimeout(200);
  await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(300);
  await p.click('[data-go=DRAFT]');await p.waitForTimeout(300);
  ok((await p.textContent('#msg')).includes('سبب'),tag+' الإعادة للمسودة بلا سبب مرفوضة');
- await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير يعتمد وينشر');
+ await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير ينشر ما اعتمده الوكيل');
  
  // مهندس النظام
  await relog(p,url,'syseng','eng');
@@ -130,13 +133,15 @@ async function dd(b,url,tag){
  await pick_(p,'deputy','middle');ok((await p.textContent('.hero .pl.act b'))==='0',tag+' وكيل المتوسط: بانتظارك 0');
  await p.click('#logout');await p.waitForSelector('#lf');
  await pick_(p,'deputy','primary');ok((await p.textContent('.hero .pl.act b'))==='1',tag+' وكيل الابتدائي: بانتظارك 1');
- await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);await p.click('[data-go=REVIEWED]');await p.waitForTimeout(300);
+ await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);
  await p.click('#logout');await p.waitForSelector('#lf');
  await pick_(p,'principal');ok((await p.$$eval('[data-cls]',e=>e.length))===23,tag+' المدير يرى 23 شعبة');
  ok(await p.$('.ub')!==null&&await p.$('#audit')!==null&&await p.$('#reset')===null,tag+' المدير: شريط الفريق وسجل التدقيق دون التصفير');
- await p.click('[data-flt=todo]');await p.waitForTimeout(200);await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
- await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير يعتمد وينشر');
+ ok((await p.textContent('.hero .pl.act b').catch(()=>'0'))==='0'&&await p.$('#apprOpen')===null,tag+' المدير: لا اعتماد ينتظره (الاعتماد للوكيل)');
+ await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
+ ok(await p.$('[data-go=APPROVED]')===null&&await p.$('.badge.b-APPROVED')!==null,tag+' المدير يرى المعتمد من الوكيل دون زر اعتماد');
+ await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير ينشر المعتمد');
  await p.click('#logout');await p.waitForSelector('#lf');
  await p.selectOption('#lr','admin');await p.fill('#au','syseng');await p.fill('#ap','eng');await p.click('#lf button');await p.waitForSelector('.hero');await p.waitForTimeout(400);
  g=await guard();ok(g.us!=='none'&&!g.copy&&!g.ctx&&!g.sel&&!g.key,tag+' مدير النظام وحده يحدّد وينسخ '+JSON.stringify(g));

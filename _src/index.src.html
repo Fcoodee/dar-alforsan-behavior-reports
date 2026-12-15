@@ -342,9 +342,9 @@ const ROLE_AR={counselor:'موجه طلابي',deputy:'وكيل شؤون الط�
 const ST_AR={NONE:'لم يبدأ',DRAFT:'مسودة',SUBMITTED:'بانتظار الوكيل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'منشور'};
 const TRANS={
  DRAFT:{SUBMITTED:['counselor','deputy','admin']},
- SUBMITTED:{REVIEWED:['deputy','admin'],DRAFT:['deputy','principal','admin']},
+ SUBMITTED:{APPROVED:['deputy','admin'],DRAFT:['deputy','principal','admin']},
  REVIEWED:{APPROVED:['principal','admin'],DRAFT:['deputy','principal','admin']},
- APPROVED:{PUBLISHED:['principal','admin'],DRAFT:['principal','admin']},
+ APPROVED:{PUBLISHED:['deputy','principal','admin'],DRAFT:['deputy','principal','admin']},
  PUBLISHED:{DRAFT:['principal','admin']}};
 const stagesOf=c=>c.stages||String(c.stage).split('+');
 const canSee=(c,stage)=>['principal','admin'].includes(c.role)||stagesOf(c).includes('all')||stagesOf(c).includes(stage);
@@ -382,7 +382,7 @@ const Mock=(()=>{
    const ok=(TRANS[r.status]||{})[to];if(!ok||!ok.includes(ctx.role))throw new Error('هذه النقلة غير مسموحة لدورك.');
    if(to==='DRAFT'&&!String(reason||'').trim())throw new Error('سبب الإعادة مطلوب.');
    if(to==='SUBMITTED'){const g={strength:0,improve:0,recommend:0};r.items.forEach(i=>g[i.category]++);if(!g.strength||!g.improve||!g.recommend)throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');}
-   const from=r.status;r.status=to;if(to==='REVIEWED')r.reviewedBy=ctx.email;if(to==='APPROVED')r.approvedBy=ctx.email;
+   const from=r.status;r.status=to;if(to==='REVIEWED')r.reviewedBy=ctx.email;if(to==='APPROVED'){r.approvedBy=ctx.email;if(from==='SUBMITTED')r.reviewedBy=ctx.email;}
    if(to==='PUBLISHED')r.pdfUrl='https://drive.example.test/demo/'+id+'.pdf (رابط تجريبي، محاكاة)';
    r.updated=new Date().toISOString();log('TRANSITION','R-'+id,from+' -> '+to+(reason?' | '+reason:''));
    return wait({status:to,pdfUrl:r.pdfUrl||''});}catch(e){return fail(e)}},
@@ -604,6 +604,8 @@ function showLogin(msg){
  }
 }
 
+document.addEventListener('click',e=>{const d=e.target;if(!d||d.tagName!=='DIALOG'||!d.open)return;const r=d.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){try{d.close();}catch(_){d.removeAttribute('open');}}});
 function openDlg(d){try{if(d.showModal)d.showModal();else d.setAttribute('open','');}catch(e){d.setAttribute('open','');}}
 function fit(){const pw=document.getElementById('pw');if(!pw)return;const w=pw.clientWidth;if(!w)return;document.documentElement.style.setProperty('--sc',Math.max(.3,Math.min(.95,w/794)).toFixed(3));}
 window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
@@ -950,7 +952,7 @@ function actionsHtml(){
  const out=[],u=S.user.role,st=S.status;
  const t=TRANS[st]||{};
  const _cs=curStudent(),nod=_cs&&_cs.branch==='salihiyah-g';
- const lbl={SUBMITTED:nod?'إرسال لمديرة المدرسة للاعتماد':'إرسال للوكيل',REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:'اعتماد المدير',PUBLISHED:'نشر وتوليد PDF',DRAFT:'إعادة للمسودة'};
+ const lbl={SUBMITTED:nod?'إرسال لمديرة المدرسة للاعتماد':'إرسال للوكيل',REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:(u==='deputy'?'اعتماد الوكيل':'اعتماد المدير'),PUBLISHED:'نشر وتوليد PDF',DRAFT:'إعادة للمسودة'};
  Object.keys(t).forEach(to=>{if(t[to].includes(u))out.push('<button class="btn'+(to==='DRAFT'?'':' pri')+'" data-go="'+to+'">'+lbl[to]+'</button>');});
  let reason='';
  if((t.DRAFT||[]).includes(u))reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
@@ -1047,7 +1049,7 @@ async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='
 
 /* ═════════ صندوق الاعتماد (الوكيل/المديرة): يعرض ما ينتظره فقط، مع تحديد الكل واعتماد جماعي ═════════ */
 const apprSt=u=>u.role==='deputy'?'SUBMITTED':u.role==='principal'?'REVIEWED':'';
-const apprTo=u=>u.role==='deputy'?'REVIEWED':'APPROVED';
+const apprTo=u=>'APPROVED';
 function apprPill(u){const st=apprSt(u);if(!st)return '';const n=S.students.filter(s=>s.status===st).length;
  return n?'<button class="pl alert" id="apprOpen" type="button" aria-label="تقارير بانتظار اعتمادك"><b>'+n+'</b> بانتظار اعتمادك — افتح</button>':'';}
 function apprState(){if(!S.appr)S.appr={sel:new Set(),cls:'all',reason:'',msg:'',kind:'',confirm:''};return S.appr;}
@@ -1057,8 +1059,8 @@ function renderAppr(keep){
  const all=S.students.filter(s=>s.status===st),cl=[...new Set(all.map(s=>s.class))],shown=all.filter(s=>a.cls==='all'||s.class===a.cls);
  [...a.sel].forEach(id=>{if(!all.some(s=>s.id===id))a.sel.delete(id);});
  const old=$('#apprList'),sc=keep&&old?old.scrollTop:0,n=a.sel.size;
- $('#apprBody').innerHTML='<h3 style="margin:0 0 4px">تقارير بانتظار '+(u.role==='deputy'?'مراجعتك واعتمادك':'اعتمادك')+' ('+all.length+')</h3>'+
-  '<div class="sub" style="margin-bottom:8px">هذه التقارير أرسلها '+(u.role==='deputy'?'الموجه':'مَن قبلك')+' وتنتظرك فقط. بعد اعتمادك '+(u.role==='deputy'?'تنتقل إلى المدير':'تصبح معتمدة ويمكن للموجه تصديرها')+'.</div>'+
+ $('#apprBody').innerHTML='<h3 style="margin:0 0 4px">تقارير بانتظار '+(u.role==='deputy'?'اعتمادك':'اعتمادك')+' ('+all.length+')</h3>'+
+  '<div class="sub" style="margin-bottom:8px">هذه التقارير أرسلها '+(u.role==='deputy'?'الموجه':'مَن قبلك')+' وتنتظرك فقط. بعد اعتمادك '+(u.role==='deputy'?'تصبح معتمدة ويمكن للموجه تصديرها':'تصبح معتمدة ويمكن للموجه تصديرها')+'.</div>'+
   (all.length?'<div class="row" style="margin-bottom:6px"><label class="sub">الفصل <select id="acls" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="all">كل الفصول</option>'+cl.map(c=>'<option value="'+esc(c)+'"'+(a.cls===c?' selected':'')+'>'+esc(L(c))+'</option>').join('')+'</select></label>'+
    '<button class="btn" id="aall" type="button">تحديد الكل ('+shown.length+')</button><button class="btn" id="anone" type="button">إلغاء التحديد</button><span class="sub">المحدد: <b>'+n+'</b></span></div>'+
    '<div class="bl" id="apprList" role="group" aria-label="التقارير بانتظار الاعتماد">'+shown.map(s=>'<label><input type="checkbox" data-as="'+esc(s.id)+'"'+(a.sel.has(s.id)?' checked':'')+'><span>'+esc(s.name)+'</span><span class="gc">'+esc(L(s.class))+'</span><button class="btn" type="button" data-av="'+esc(s.id)+'" style="min-height:34px;margin-inline-start:auto">عرض التقرير</button></label>').join('')+'</div>'+

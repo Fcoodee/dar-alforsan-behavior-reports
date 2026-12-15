@@ -142,9 +142,9 @@ var POS_MAP = { 'موجه الابتدائي': ['counselor', 'primary'], 'موج
 // الحالة الحالية -> { الحالة التالية: الأدوار المسموح لها بالنقلة }
 var TRANSITIONS = {
   DRAFT:     { SUBMITTED: ['counselor', 'deputy', 'admin'] },
-  SUBMITTED: { REVIEWED: ['deputy', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
+  SUBMITTED: { APPROVED: ['deputy', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },  // الوكيل يعتمد مباشرة (REVIEWED للفروع بلا وكيلة فقط: يعتمدها المدير)
   REVIEWED:  { APPROVED: ['principal', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
-  APPROVED:  { PUBLISHED: ['principal', 'admin'], DRAFT: ['principal', 'admin'] },
+  APPROVED:  { PUBLISHED: ['deputy', 'principal', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
   PUBLISHED: { DRAFT: ['principal', 'admin'] }
 };
 var EDITABLE = { DRAFT: true };
@@ -959,13 +959,14 @@ function transition_(ctx, studentId, to, reason) {
       (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
       if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
     }
+    if (to === 'APPROVED' && rep.status === 'SUBMITTED' && NO_DEPUTY[branchOf_(stu.branch)]) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
     var from = rep.status, auto = false;
     // فروع بلا وكيلة (الصالحية بنات): الإرسال يُحال مباشرة لمديرة المدرسة للاعتماد (REVIEWED) دون مرحلة الوكيل
     if (to === 'SUBMITTED' && NO_DEPUTY[branchOf_(stu.branch)]) { to = 'REVIEWED'; auto = true; }
     var upd = { status: to, updatedAt: new Date() };
     if (auto) upd.reviewedBy = 'بدون وكيلة';
     else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
-    if (to === 'APPROVED') upd.approvedBy = ctx.username;
+    if (to === 'APPROVED') { upd.approvedBy = ctx.username; if (from === 'SUBMITTED') upd.reviewedBy = ctx.username; }
     setCells_('Reports', rep._row, upd);
     bust_('Reports');
     audit_(ctx.username, 'TRANSITION', rep.id, from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : ''));
