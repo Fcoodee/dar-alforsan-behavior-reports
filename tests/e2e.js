@@ -67,7 +67,7 @@ async function suite(b,url,tag){
  await p.click('#monRef');await p.waitForTimeout(400);{const ft=await p.textContent('#monFeed');ok(ft.includes('أعاد للوكيل')&&ft.includes('أرسل تذكيراً'),tag+' تغذية المتابعة (cc) تعرض أعداداً بلا أسماء طلاب');ok(!/AHL-P-|\u0637\u0627\u0644\u0628 \d/.test(ft),tag+' التغذية بلا معرّفات');}
  await relog(p,url,'dep0','admin48');await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);
  await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر',tag+' الوكيل يصدّر بعد اعتماده (صدر)');
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر · بانتظار الطباعة',tag+' الوكيل يصدّر بعد اعتماده (صدر)');
  
  // مهندس النظام
  await relog(p,url,'syseng','eng');
@@ -156,7 +156,7 @@ async function dd(b,url,tag){
  await pick_(p,'counselor','primary');await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
  ok(await p.$('[data-go=PUBLISHED]')!==null,tag+' الموجه يرى زر التصدير للمعتمد');
  await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر',tag+' الموجه يصدّر المعتمد (صدر)');
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر · بانتظار الطباعة',tag+' الموجه يصدّر المعتمد (صدر)');
  await p.click('#logout');await p.waitForSelector('#lf');
  await p.selectOption('#lr','admin');await p.fill('#au','syseng');await p.fill('#ap','eng');await p.click('#lf button');await p.waitForSelector('.hero');await p.waitForTimeout(400);
  g=await guard();ok(g.us!=='none'&&!g.copy&&!g.ctx&&!g.sel&&!g.key,tag+' مدير النظام وحده يحدّد وينسخ '+JSON.stringify(g));

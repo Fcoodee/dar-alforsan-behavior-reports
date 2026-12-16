@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -364,6 +364,24 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await pp.click('#aall'); ok(await pp.$$eval('[data-as]:checked', e => e.length) === nSub, 'تحديد الكل في صندوق الاعتماد');
   await pp.click('#aok'); await pp.click('#ayes'); await pp.waitForFunction(() => /اعتُمد \d+ تقريراً/.test(document.querySelector('#amsg').textContent), null, { timeout: 25000 });
   ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === 0 && await pp.evaluate(() => S.students.filter(x => x.status === 'APPROVED').length) >= nSub && await pp.evaluate(() => S.students.filter(x => x.status === 'REVIEWED').length) === 0, 'اعتماد جماعي من الوكيل ← معتمد مباشرة');
+  // طباعة المحدد (وكيل): نافذة واحدة، تأكيد، ثم «طُبع»
+  await pp.evaluate(() => { const d = document.querySelector('#apprDlg'); if (d && d.open) d.close(); });
+  await pp.evaluate(() => { window.__pc = 0; window.print = () => { window.__pc++; }; });
+  await pp.click('#pmulti'); await pp.waitForSelector('#prList');
+  const nEl = await pp.evaluate(() => S.students.filter(x => ['APPROVED', 'PUBLISHED'].includes(x.status)).length);
+  ok(nEl > 3 && (await pp.$$('[data-ps]')).length === nEl, 'طباعة المحدد: القائمة تعرض المعتمد/الصادر فقط (' + nEl + ')');
+  for (let i = 0; i < 3; i++) await pp.evaluate(i => document.querySelectorAll('[data-ps]')[i].click(), i);
+  ok(await pp.$eval('#prsel', e => /3/.test(e.textContent)), 'تحديد ثلاثة تقارير');
+  await pp.click('#prsel'); await pp.waitForSelector('#pryes', { timeout: 15000 });
+  ok(await pp.evaluate(() => document.querySelectorAll('#printArea .sheet').length === 3 && window.__pc === 1), 'نافذة طباعة واحدة بثلاث صفحات (صفحة لكل طالب)');
+  ok(await pp.evaluate(() => S.students.filter(x => x.printed).length) === 0, 'لا تُسجَّل «طُبع» قبل التأكيد');
+  await pp.click('#pryes'); await pp.waitForFunction(() => /سُجّلت 3/.test(document.querySelector('#pmsg').textContent), null, { timeout: 15000 });
+  ok(await pp.evaluate(() => S.students.filter(x => x.printed).length) === 3 && await pp.evaluate(() => S.students.filter(x => x.printed).every(x => x.status === 'APPROVED')), 'بعد التأكيد: 3 مطبوعة والحالة معتمد كما هي');
+  await pp.click('[data-pf=done]'); ok((await pp.$$('[data-ps]')).length === 3 && await pp.$$eval('.pr1', e => e.length) === 3, 'تصفية «المطبوع» تعرضها بعلامة طُبع');
+  await pp.click('#prallst'); await pp.waitForSelector('#pryes', { timeout: 15000 });
+  ok(await pp.evaluate(() => document.querySelectorAll('#printArea .sheet').length === S.students.filter(x => ['APPROVED', 'PUBLISHED'].includes(x.status)).length), 'طباعة كل المعتمد: صفحة لكل معتمد');
+  await pp.click('#prno'); ok(await pp.evaluate(() => S.students.filter(x => x.printed).length) === 3, 'رفض التأكيد: لا يُسجَّل شيء');
+  await pp.evaluate(() => document.querySelector('#prDlg').close());
   await plogin('مدير المدرسة', '482916');
   await pp.waitForSelector('.hero');
   ok(await pp.$('#apprOpen') === null && await pp.evaluate(() => S.students.filter(x => x.status === 'APPROVED').length) >= nSub, 'المدير: لا صندوق اعتماد، والمعتمد من الوكيل ظاهر له (يمكن تصديره)');
@@ -487,6 +505,19 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(/بلا وكيلة/.test(err(() => __api.api_transition(MG, gid, 'SUBMITTED', 'سبب'))), 'الصالحية: لا إعادة «للوكيل» (لا وكيلة)');
   ok(__api.api_transition(MG, gid, 'DRAFT', 'سبب').status === 'DRAFT', 'الصالحية: المديرة تعيد للمسودة');
   ok(!__api.api_feed(MG).rows.some(r => r.kind === 'remind') && __api.api_remind(MG).sent.length === 0, 'نطاق الفرع: مديرة الصالحية لا ترى تذكيرات البنين ولا ترسل لفرع بلا وكيلة'); }
+// علامة «طُبع»: مستقلة عن الحالة، بتأكيد، وتُمسح عند الإعادة
+{ const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
+  const C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916'), me = id => __api.api_students(C).find(x => x.id === id);
+  const sid = __api.api_students(C).filter(x => x.status === 'SUBMITTED')[0].id;
+  ok(__api.api_transition(D, sid, 'APPROVED').status === 'APPROVED' && me(sid).printed === false, 'الطباعة: المعتمد بلا علامة طُبع افتراضياً');
+  const r1 = __api.api_markPrinted(C, [sid, 'ZZZ-0', sid]);
+  ok(r1.marked.length === 1 && r1.marked[0] === sid && r1.skipped.length === 1 && r1.skipped[0].reason === 'غير متاح', 'تسجيل الطباعة: يُسجَّل المعتمد، ويُتخطى المجهول، ولا يتكرر');
+  ok(me(sid).printed === true && me(sid).status === 'APPROVED', 'علامة طُبع لا تغيّر الحالة');
+  ok(__api.api_transition(C, sid, 'PUBLISHED').status === 'PUBLISHED' && me(sid).printed === true, 'صدر بعد الطباعة يحتفظ بعلامة طُبع');
+  ok(/غير مصرّح/.test(err(() => __api.api_markPrinted(M, [sid]))), 'المدير مراقب فقط: لا يسجّل الطباعة');
+  ok(/200/.test(err(() => __api.api_markPrinted(C, Array.from({ length: 201 }, (_, i) => 'X' + i)))), 'سقف 200 تقرير');
+  ok(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes('n=1') && !JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes(sid), 'تدقيق PRINT_BULK بالعدد فقط بلا معرّفات');
+  ok(__api.api_transition(M, sid, 'SUBMITTED', 'مراجعة').status === 'SUBMITTED' && me(sid).printed === false && __api.api_markPrinted(C, [sid]).skipped[0].reason === 'غير معتمد', 'الإعادة تمسح علامة طُبع، وغير المعتمد لا يُسجَّل'); }
 ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

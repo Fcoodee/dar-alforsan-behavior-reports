@@ -113,7 +113,7 @@ var HDR = {
   Library:  { id: ['id'], category: ['category'], text: ['text'], stage: ['stage'], active: ['active'], lang: ['lang', 'اللغة'], gender: ['gender', 'الجنس'] },
   Config:   { key: ['المفتاح', 'key'], value: ['القيمة', 'value'], note: ['ملاحظة', 'note'] },
   Reports:  { id: ['id'], studentId: ['studentId'], year: ['year'], period: ['period'], status: ['status'], createdBy: ['createdBy'], createdAt: ['createdAt'],
-              updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'] },
+              updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'], printedAt: ['printedAt'] },
   Items:    { reportId: ['reportId'], category: ['category'], text: ['text'], source: ['source'], order: ['order'] },
   Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] }
 };
@@ -122,7 +122,7 @@ var HDR_ORDER = {
   Staff: ['username', 'role', 'department', 'stage', 'pin', 'active', 'name', 'email', 'branch'],
   Library: ['id', 'category', 'text', 'stage', 'active', 'lang', 'gender'],
   Config: ['key', 'value', 'note'],
-  Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl'],
+  Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl', 'printedAt'],
   Items: ['reportId', 'category', 'text', 'source', 'order'],
   Audit: ['ts', 'email', 'action', 'target', 'detail']
 };
@@ -723,16 +723,22 @@ function statusMap_() {
   tableC_('Reports', 90).filter(function (r) { return repOf_(r, P); }).forEach(function (r) { m[r.studentId] = r.status; });
   return m;
 }
+function printedMap_() {
+  var P = period_(), m = {};
+  tableC_('Reports', 90).filter(function (r) { return repOf_(r, P); }).forEach(function (r) { if (trim_(r.printedAt) && (r.status === 'APPROVED' || r.status === 'PUBLISHED')) m[r.studentId] = true; });
+  return m;
+}
 function visibleStudents_(ctx) { return tableC_('Students', 300).filter(function (s) { return truthy_(s.active) && canSee_(ctx, s); }); }
 
 function listStudents_(ctx, studs, reports) {
   reports = reports || statusMap_();
+  var pm = printedMap_();
   var multi = ctx.branches.indexOf('all') >= 0 || ctx.branches.length > 1;
   return (studs || visibleStudents_(ctx))
     .map(function (s) {
       var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b, gender: 'm' }, base = (trim_(s.grade) + ' ' + trim_(s.section)).trim();
       return { id: trim_(s.id), name: trim_(s.name), name_en: trim_(s.name_en), department: trim_(s.department), stage: stageOf_(s),
-               grade: trim_(s.grade), section: trim_(s.section), classLabel: base, class: base + (multi ? ' — ' + bi.label : ''), status: reports[trim_(s.id)] || 'NONE',
+               grade: trim_(s.grade), section: trim_(s.section), classLabel: base, class: base + (multi ? ' — ' + bi.label : ''), status: reports[trim_(s.id)] || 'NONE', printed: !!pm[trim_(s.id)],
                branch: b, branchLabel: bi.label, gender: genderOf_(s, bi), branchGender: bi.gender };
     });
 }
@@ -976,10 +982,39 @@ function transition_(ctx, studentId, to, reason) {
     else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
     if (to === 'APPROVED') { upd.approvedBy = ctx.username; if (from === 'SUBMITTED') upd.reviewedBy = ctx.username; }
     if ((from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED') upd.approvedBy = '';
+    if ((from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED' && colOf_('Reports', 'printedAt')) upd.printedAt = '';
     setCells_('Reports', rep._row, upd);
     bust_('Reports');
     audit_(ctx.username, 'TRANSITION', rep.id, from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : ''));
     return { status: to, pdfUrl: '', stats: stats_(ctx) };
+  } finally { lock.releaseLock(); }
+}
+
+/** تسجيل «طُبع» بعد تأكيد المستخدم. علامة مستقلة: لا تغيّر الحالة. للموجه/الوكيل/المهندس، المعتمد والصادر فقط، حتى 200 تقرير. */
+function api_markPrinted(token, ids) {
+  var ctx = ctx_(token);
+  if (['counselor', 'deputy', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
+  ids = (ids || []).map(trim_).filter(Boolean);
+  if (!ids.length) throw new Error('لا تقارير محددة.');
+  if (ids.length > 200) throw new Error('الحد الأقصى 200 تقرير في المرة الواحدة.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (!colOf_('Reports', 'printedAt')) {
+      var sh = SpreadsheetApp.getActive().getSheetByName('Reports');
+      sh.getRange(1, Math.max(1, sh.getLastColumn()) + 1).setValue('printedAt');
+    }
+    var P = period_(), reps = {}, now = new Date().toISOString(), marked = [], skipped = [], seen = {};
+    table_('Reports').filter(function (r) { return repOf_(r, P); }).forEach(function (r) { reps[r.studentId] = r; });
+    ids.forEach(function (id) {
+      if (seen[id]) return; seen[id] = true;
+      try { studentFor_(ctx, id); } catch (e) { skipped.push({ id: id, reason: 'غير متاح' }); return; }
+      var r = reps[id];
+      if (!r || (r.status !== 'APPROVED' && r.status !== 'PUBLISHED')) { skipped.push({ id: id, reason: 'غير معتمد' }); return; }
+      setCells_('Reports', r._row, { printedAt: now }); marked.push(id);
+    });
+    bust_('Reports');
+    audit_(ctx.username, 'PRINT_BULK', 'bulk', 'n=' + marked.length + (skipped.length ? ' skipped=' + skipped.length : ''));
+    return { marked: marked, skipped: skipped };
   } finally { lock.releaseLock(); }
 }
 
@@ -1257,7 +1292,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

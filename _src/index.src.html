@@ -268,7 +268,8 @@ body{padding-bottom:52px}
 .sheet.en .td+.td{border-right:0;border-left:1px solid #9fb0bd}
 .drvb{opacity:.55;cursor:not-allowed;display:inline-flex;align-items:center;gap:6px}.drvb:hover{opacity:.7}.drvm{flex:1 1 100%;font-size:13px;color:var(--warn,#8a5a00)}.drvm:empty{display:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #printArea{display:none}
-@media print{
+#prDlg{max-width:860px}#prDlg .bl{max-height:300px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}#prDlg .bl label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13.5px;border-radius:8px;padding:2px 8px}#prDlg .bl label:nth-child(even){background:#f7fafc}#prDlg .pcf{padding:10px;border:1px solid #e3cf9a;background:#fffaf0;border-radius:8px;margin:8px 0}.pr1{background:#e3f3e6;color:#1d4a2c;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}.pr0{background:#fbecc8;color:#5c4306;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+@media print{dialog{display:none!important}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body{background:#fff}#app{display:none}
  #printArea{display:block}
@@ -325,6 +326,7 @@ body{padding-bottom:52px}
 <dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="prDlg" aria-label="طباعة التقارير"><div id="prBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="bulkDlg" aria-label="إجراءات جماعية"><div id="bulkBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="auditDlg"><div id="auditBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <script src="data.js"></script>
@@ -341,6 +343,7 @@ const MAX={strength:4,improve:4,recommend:3}, MAXC=120;
 const CATS=['strength','improve','recommend'];
 const STAGE_AR={kg:'رياض الأطفال',primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي',all:'كل المراحل'};
 const ROLE_AR={counselor:'موجه طلابي',deputy:'وكيل شؤون الطلاب',principal:'مدير المدرسة',admin:'مدير النظام'};
+const stLbl=s=>{const k=typeof s==='string'?s:s.status,pr=typeof s==='string'?false:s.printed;return k==='PUBLISHED'?(pr?'صدر · طُبع':'صدر · بانتظار الطباعة'):k==='APPROVED'&&pr?'معتمد · طُبع':ST_AR[k];};
 const ST_AR={NONE:'لم يبدأ',DRAFT:'مسودة',SUBMITTED:'بانتظار الوكيل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
 const TRANS={
  DRAFT:{SUBMITTED:['counselor','deputy','admin']},
@@ -366,7 +369,8 @@ const Mock=(()=>{
   users:()=>[],
   as(u){ctx=u;return wait(ctx);},
   me:()=>wait(ctx),
-  students(){return wait(DEMO.students.filter(s=>canSee(ctx,s.stage)).map(s=>({...s,status:(db.reports[s.id]||{}).status||'NONE'})));},
+  students(){return wait(DEMO.students.filter(s=>canSee(ctx,s.stage)).map(s=>({...s,status:(db.reports[s.id]||{}).status||'NONE',printed:!!(db.reports[s.id]||{}).printedAt&&['APPROVED','PUBLISHED'].includes((db.reports[s.id]||{}).status)})));},
+  markPrinted(ids){try{if(!['counselor','deputy','admin'].includes(ctx.role))throw new Error('غير مصرّح.');const marked=[],skipped=[];[...new Set(ids)].forEach(id=>{try{stu(id);}catch(e){skipped.push({id,reason:'غير متاح'});return;}const r=db.reports[id];if(!r||!['APPROVED','PUBLISHED'].includes(r.status)){skipped.push({id,reason:'غير معتمد'});return;}r.printedAt=new Date().toISOString();marked.push(id);});log('PRINT_BULK','bulk','n='+marked.length);save();return wait({marked,skipped});}catch(e){return fail(e)}},
   library:()=>wait(DEMO.library),
   getReport(id){try{stu(id);}catch(e){return fail(e)}const r=db.reports[id];return wait(r?{id:'R-'+id,status:r.status,items:r.items,pdfUrl:r.pdfUrl||''}:{status:'NONE',items:[]});},
   saveReport(id,items){try{
@@ -386,7 +390,7 @@ const Mock=(()=>{
    if(ctx.role==='principal'&&to==='DRAFT')throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
    if(to==='SUBMITTED'&&['APPROVED','PUBLISHED'].includes(r.status)&&!String(reason||'').trim())throw new Error('سبب الإعادة للوكيل مطلوب.');
    if(to==='SUBMITTED'){const g={strength:0,improve:0,recommend:0};r.items.forEach(i=>g[i.category]++);if(!g.strength||!g.improve||!g.recommend)throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');}
-   const from=r.status;r.status=to;if(from==='APPROVED'||from==='PUBLISHED')if(to!=='APPROVED'&&to!=='PUBLISHED'){r.approvedBy='';r.pdfUrl='';}if(to==='REVIEWED')r.reviewedBy=ctx.email;if(to==='APPROVED'){r.approvedBy=ctx.email;if(from==='SUBMITTED')r.reviewedBy=ctx.email;}
+   const from=r.status;r.status=to;if(from==='APPROVED'||from==='PUBLISHED')if(to!=='APPROVED'&&to!=='PUBLISHED'){r.approvedBy='';r.pdfUrl='';r.printedAt='';}if(to==='REVIEWED')r.reviewedBy=ctx.email;if(to==='APPROVED'){r.approvedBy=ctx.email;if(from==='SUBMITTED')r.reviewedBy=ctx.email;}
    if(to==='PUBLISHED')r.pdfUrl='https://drive.example.test/demo/'+id+'.pdf (رابط تجريبي، محاكاة)';
    r.updated=new Date().toISOString();log('TRANSITION','R-'+id,from+' -> '+to+(reason?' | '+reason:''));
    return wait({status:to,pdfUrl:r.pdfUrl||''});}catch(e){return fail(e)}},
@@ -440,7 +444,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a)); // �
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -551,6 +555,7 @@ const Auth=(()=>{
 })();
 const todayStr=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).replace(/\//g,'-');
 const UPDATES=[ // [التاريخ، التحديث] — الأحدث أولاً
+ ["16-12-2026","طباعة المحدد: طباعة تقارير عدة طلاب (المعتمد/الصادر) في نافذة واحدة بصفحة لكل طالب، مع «طباعة كل المعتمد في مرحلتي» ودفعات 60، وعلامة «صدر · بانتظار الطباعة / طُبع» تُسجَّل بتأكيدك."],
  ["16-12-2026","إطلاق النسخة v12.1.22: استيراد السلامة بنات، وإضافة التوقيعات والختم (تظهر بعد الاعتماد فقط)، ومراقبة المدير والتذكير، وحالة «صدر»."],
  ["16-12-2026","«صدر» بدل «نشر»: الموجه أو الوكيل يصدّر التقرير المعتمد، والمدير/المديرة للمتابعة (إعادة للوكيل بسبب، وتذكير الوكيل)"],
  ["16-12-2026","تهيئة قاعدة بيانات الطالبات ( فرع السلامة بنات )"],
@@ -865,7 +870,7 @@ function nextTodoAfter(id){const l=clsList(),k=l.findIndex(s=>s.id===id),t=todoS
 async function go(to){
  await saveChain;
  const needReason=to==='DRAFT'||(to==='SUBMITTED'&&['APPROVED','PUBLISHED'].includes(S.status));
- try{const r=await B.transition(S.cur,to,needReason?S.reason:'');S.status=r.status;S.pdfUrl=r.pdfUrl||'';curStudent().status=r.status;S.stats=r.stats||await B.stats();S.reason='';say('تمت النقلة إلى «'+ST_AR[r.status]+'».','ok');}
+ try{const r=await B.transition(S.cur,to,needReason?S.reason:'');S.status=r.status;S.pdfUrl=r.pdfUrl||'';curStudent().status=r.status;if(!['APPROVED','PUBLISHED'].includes(r.status))curStudent().printed=false;S.stats=r.stats||await B.stats();S.reason='';say('تمت النقلة إلى «'+ST_AR[r.status]+'».','ok');}
  catch(e){say(e.message,'err');}
  const nx=S.msgKind==='ok'?nextTodoAfter(S.cur):null,did=S.msg;
  if(nx){await pick(nx.id);say(did+' وانتقلنا إلى «'+nx.name+'».','ok');}
@@ -1126,7 +1131,7 @@ function renderAppr(keep){
 }
 async function runAppr(to,reason){const a=apprState(),ids=[...a.sel];a.confirm='';amsg('جارٍ التنفيذ…');
  try{const r=await B.bulkTransition(ids,to,reason);
-  r.done.forEach(d=>{const s=S.students.find(x=>x.id===d.id);if(s)s.status=d.status;if(S.cur===d.id)S.status=d.status;a.sel.delete(d.id);});
+  r.done.forEach(d=>{const s=S.students.find(x=>x.id===d.id);if(s){s.status=d.status;if(!['APPROVED','PUBLISHED'].includes(d.status))s.printed=false;}if(S.cur===d.id)S.status=d.status;a.sel.delete(d.id);});
   S.stats=r.stats||await B.stats();if(to==='DRAFT')a.reason='';
   a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';a.kind=r.failed.length?'err':'ok';
   render();renderAppr();}
@@ -1169,9 +1174,9 @@ function render(){
  '<div class="cols">'+
  '<section class="card c1"><div class="clsbox"><label for="clsSel" style="font-weight:700">الفصل</label><div class="clsrow"><button class="btn" id="clsPrev" type="button" aria-label="الفصل السابق" title="الفصل السابق">›</button><select id="clsSel">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<option value="'+esc(c)+'" data-cls="'+esc(c)+'"'+(c===S.cls&&!q?' selected':'')+'>'+L(c)+' ('+d+'/'+n.length+')</option>';}).join('')+'</select><button class="btn" id="clsNext" type="button" aria-label="الفصل التالي" title="الفصل التالي">‹</button></div>'+clsProgHtml(vis)+'</div>'+
   '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
- '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+ST_AR[s.status]+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
+ '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+stLbl(s)+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
  '<section class="card c2">'+(stu?
-  '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+ST_AR[S.status]+'</span></div>'+
+  '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+stLbl({status:S.status,printed:!!stu.printed})+'</span></div>'+
   navHtml()+(editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
   [['strength','fs-s','النقاط الإيجابية ونقاط القوة'],['improve','fs-i','نقاط تحتاج إلى دعم وتحسين'],['recommend','fs-r','التوصيات']].map(([c,k,t])=>
    '<fieldset class="'+k+'"><legend>'+t+' ('+S.items.filter(i=>i.category===c).length+'/'+MAX[c]+')</legend><div class="opts">'+optsHtml(c)+'</div>'+
@@ -1179,7 +1184,7 @@ function render(){
   actionsHtml()+'<div id="msg" role="status" class="'+S.msgKind+'">'+esc(S.msg)+'</div>':'<div class="sub">اختر طالباً.</div>')+'</section>'+
  '<section class="c3"><div class="card" style="width:100%;max-width:640px"><div class="row"><button class="btn pri" id="print">طباعة / حفظ PDF</button>'+drvBtn('drv')+
   '<label class="sub">النطاق <select id="scope" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="student"'+(S.printScope==='student'?' selected':'')+'>الطالب الحالي</option><option value="class"'+(S.printScope==='class'?' selected':'')+'>فصل '+(S.cls||'')+' (المعتمد/الصادر)</option></select></label>'+
-  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(['admin','principal'].includes(S.user.role)&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
+  '<button class="btn" id="zoom">عرض بالحجم الكامل</button><button class="btn" id="bulk">إجراءات جماعية</button>'+(['counselor','deputy','admin'].includes(S.user.role)?'<button class="btn" id="pmulti">طباعة المحدد</button>':'')+(['principal','admin'].includes(S.user.role)?'<button class="btn" id="audit">سجل التدقيق</button>':'')+(['admin','principal'].includes(S.user.role)&&!B.isMock?'<button class="btn" id="pins">رموز العبور</button>':'')+'</div>'+
   (S.pdfUrl?'<div class="sub" style="margin-top:6px">رابط الـ PDF: '+esc(S.pdfUrl)+'</div>':'')+'</div>'+
   '<div class="wrap" id="pw"><div class="scaled"><div class="sheet-host" id="host"></div></div></div></section></div>';
  const host=$('#host');
@@ -1207,7 +1212,7 @@ function bind(){
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;drvBind('drv');
- const bk=$('#bulk');if(bk)bk.onclick=openBulk;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
+ const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
  const tp=$('#t-pins');if(tp)tp.onclick=openPins;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
  const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جارٍ الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;
@@ -1335,6 +1340,61 @@ function renderBulk(keepScroll){
   catch(e){bmsg(e.message,'err');}};
 }
 function openBulk(){const b=bulkState();if(!b._i&&S.cls){b.cls=S.cls;b._i=1;}renderBulk();openDlg($('#bulkDlg'));}
+/* ───── طباعة المحدد (جماعية) ───── */
+const PR_BATCH=60;
+function prState(){if(!S.pr)S.pr={sel:new Set(),cls:'all',flt:'pending',msg:'',kind:'',conf:null};return S.pr;}
+const prElig=()=>S.students.filter(s=>['APPROVED','PUBLISHED'].includes(s.status));
+function openPrintSel(){const p=prState();p.conf=null;p.msg='';p.kind='';renderPrintSel();openDlg($('#prDlg'));}
+function pmsg(t,k){const p=prState();p.msg=t;p.kind=k||'';const m=$('#pmsg');if(m){m.textContent=t;m.className='bmsg '+(k||'');}}
+function renderPrintSel(keepScroll){
+ const p=prState(),el=prElig(),old=$('#prList'),sc=keepScroll&&old?old.scrollTop:0;
+ const nPend=el.filter(s=>!s.printed).length,nDone=el.length-nPend;
+ const shown=el.filter(s=>(p.cls==='all'||s.class===p.cls)&&(p.flt==='all'||(p.flt==='pending'?!s.printed:s.printed)));
+ const cls=[...new Set(el.map(s=>s.class))];
+ $('#prBody').innerHTML='<h3 style="margin:0 0 8px">طباعة التقارير المعتمدة</h3>'+
+  '<div class="sub" style="margin-bottom:6px">تُطبع صفحة A4 لكل طالب في نافذة طباعة واحدة. الطباعة لا تغيّر حالة التقرير؛ بعدها تؤكد ما طُبع فعلاً فيُسجَّل «طُبع».</div>'+
+  '<div class="row" style="margin-bottom:6px"><label class="sub">الفصل <select id="prcls" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 8px"><option value="all"'+(p.cls==='all'?' selected':'')+'>كل الفصول</option>'+cls.map(c=>'<option value="'+esc(c)+'"'+(p.cls===c?' selected':'')+'>'+L(c)+'</option>').join('')+'</select></label>'+
+  '<div class="seg2" role="group" aria-label="تصفية"><button class="btn'+(p.flt==='pending'?' sel':'')+'" data-pf="pending" type="button">بانتظار الطباعة ('+nPend+')</button><button class="btn'+(p.flt==='done'?' sel':'')+'" data-pf="done" type="button">المطبوع ('+nDone+')</button><button class="btn'+(p.flt==='all'?' sel':'')+'" data-pf="all" type="button">الكل ('+el.length+')</button></div></div>'+
+  '<div class="row" style="margin-bottom:6px"><button class="btn" id="prall" type="button">تحديد الكل ('+shown.length+')</button><button class="btn" id="prnone" type="button">إلغاء التحديد</button><span class="sub" id="prcount">المحدد: '+p.sel.size+'</span></div>'+
+  '<div class="bl" id="prList" role="group" aria-label="التقارير المعتمدة">'+(shown.length?shown.map(s=>'<label><input type="checkbox" data-ps="'+esc(s.id)+'"'+(p.sel.has(s.id)?' checked':'')+'><span class="bn">'+esc(s.name)+'</span><span class="gc">'+L(s.class)+'</span><span class="'+(s.printed?'pr1':'pr0')+'">'+(s.status==='PUBLISHED'?'صدر · ':'معتمد · ')+(s.printed?'طُبع':'بانتظار الطباعة')+'</span></label>').join(''):'<div class="sub" style="padding:8px">لا تقارير في هذا العرض.</div>')+'</div>'+
+  (p.conf?'<div class="pcf" role="alert">انتهت نافذة الطباعة للدفعة <b>'+p.conf.i+'</b> من <b>'+p.conf.n+'</b> ('+p.conf.ids.length+' تقرير). <b>هل طُبعت فعلاً؟</b><div class="row" style="margin-top:6px"><button class="btn pri" id="pryes" type="button">نعم، سجّل كمطبوعة</button><button class="btn" id="prno" type="button">لا، لم تُطبع</button></div></div>':
+  '<div class="row" style="margin-top:8px"><button class="btn pri" id="prsel" type="button"'+(p.sel.size?'':' disabled')+'>طباعة المحدد ('+p.sel.size+')</button><button class="btn" id="prallst" type="button"'+(el.length?'':' disabled')+'>طباعة كل المعتمد في مرحلتي ('+el.length+')</button></div>')+
+  '<div id="pmsg" class="bmsg '+p.kind+'" role="status">'+esc(p.msg)+'</div>';
+ const l=$('#prList');if(l)l.scrollTop=sc;
+ const g=(id,f)=>{const b=$(id);if(b)b.onclick=f;};
+ $('#prcls').onchange=e=>{p.cls=e.target.value;renderPrintSel();};
+ document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{p.flt=b.dataset.pf;renderPrintSel();});
+ document.querySelectorAll('[data-ps]').forEach(i=>i.onchange=()=>{i.checked?p.sel.add(i.dataset.ps):p.sel.delete(i.dataset.ps);renderPrintSel(true);});
+ g('#prall',()=>{shown.forEach(s=>p.sel.add(s.id));renderPrintSel(true);});
+ g('#prnone',()=>{p.sel.clear();renderPrintSel(true);});
+ g('#prsel',()=>runPrint([...p.sel].filter(id=>el.some(s=>s.id===id))));
+ g('#prallst',()=>runPrint(el.map(s=>s.id)));
+ g('#pryes',()=>confirmPrinted(true));g('#prno',()=>confirmPrinted(false));
+}
+function runPrint(ids){
+ const p=prState();ids=[...new Set(ids)];if(!ids.length)return pmsg('اختر تقارير معتمدة أولاً.','err');
+ const batches=[];for(let i=0;i<ids.length;i+=PR_BATCH)batches.push(ids.slice(i,i+PR_BATCH));
+ p.run={batches,i:0};printBatch();
+}
+async function printBatch(){
+ const p=prState(),r=p.run,ids=r.batches[r.i];
+ try{pmsg('جارٍ تجهيز الدفعة '+(r.i+1)+' من '+r.batches.length+' …');
+  const reps=await B.getReports(ids);let html='';
+  ids.forEach(id=>{const s=S.students.find(x=>x.id===id),rp=reps[id];if(!s||!rp||!['APPROVED','PUBLISHED'].includes(rp.status))return;html+=sheetHtml(s.name,rp.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,rp.status);});
+  if(!html){p.run=null;return pmsg('لا تقارير معتمدة بين المحددين.','err');}
+  $('#printArea').innerHTML=html;p.conf={ids,i:r.i+1,n:r.batches.length};
+  setTimeout(()=>{try{window.print();}catch(e){pmsg('الطباعة غير متاحة هنا.','err');p.conf=null;p.run=null;renderPrintSel(true);return;}renderPrintSel(true);},150);
+ }catch(e){p.run=null;p.conf=null;pmsg(e.message,'err');}
+}
+async function confirmPrinted(yes){
+ const p=prState(),c=p.conf,r=p.run;p.conf=null;
+ if(!yes){p.run=null;p.msg='لم تُسجَّل الدفعة كمطبوعة. يمكنك إعادة الطباعة.';p.kind='err';return renderPrintSel(true);}
+ try{const res=await B.markPrinted(c.ids);
+  res.marked.forEach(id=>{const s=S.students.find(x=>x.id===id);if(s)s.printed=true;p.sel.delete(id);});
+  if(r&&r.i+1<r.batches.length){r.i++;p.msg='سُجّلت '+res.marked.length+' كمطبوعة. جارٍ تجهيز الدفعة التالية…';p.kind='ok';renderPrintSel(true);return printBatch();}
+  p.run=null;p.msg='سُجّلت '+res.marked.length+' تقريراً كمطبوعة'+(res.skipped.length?'، وتخطّي '+res.skipped.length+' غير معتمد':'')+'.';p.kind='ok';render();renderPrintSel(true);}
+ catch(e){p.run=null;p.msg=e.message;p.kind='err';renderPrintSel(true);}
+}
 async function doPrint(){
  const pa=$('#printArea');let html='';
  if(S.printScope==='class'){
