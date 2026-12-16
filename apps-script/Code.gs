@@ -142,11 +142,13 @@ var POS_MAP = { 'موجه الابتدائي': ['counselor', 'primary'], 'موج
 // الحالة الحالية -> { الحالة التالية: الأدوار المسموح لها بالنقلة }
 var TRANSITIONS = {
   DRAFT:     { SUBMITTED: ['counselor', 'deputy', 'admin'] },
-  SUBMITTED: { APPROVED: ['deputy', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },  // الوكيل يعتمد مباشرة (REVIEWED للفروع بلا وكيلة فقط: يعتمدها المدير)
+  SUBMITTED: { APPROVED: ['deputy', 'admin'], DRAFT: ['deputy', 'admin'] },  // الوكيل يعتمد مباشرة (REVIEWED للفروع بلا وكيلة فقط: تعتمدها مديرة المدرسة)
   REVIEWED:  { APPROVED: ['principal', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
-  APPROVED:  { PUBLISHED: ['deputy', 'principal', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
-  PUBLISHED: { DRAFT: ['principal', 'admin'] }
+  // «صدر» = PUBLISHED: يصدّره الموجه أو الوكيل. المدير/المديرة مراقب: يعيد للوكيل (SUBMITTED) بسبب مكتوب فقط (وفي فرع بلا وكيلة: للمسودة، يضبطها transition_)
+  APPROVED:  { PUBLISHED: ['counselor', 'deputy', 'admin'], DRAFT: ['deputy', 'principal', 'admin'], SUBMITTED: ['principal', 'admin'] },
+  PUBLISHED: { DRAFT: ['deputy', 'principal', 'admin'], SUBMITTED: ['principal', 'admin'] }
 };
+var REMIND_GAP_MS = 4 * 3600 * 1000;
 var EDITABLE = { DRAFT: true };
 
 /* ───────────── أدوات الأعمدة والقيم ───────────── */
@@ -762,7 +764,7 @@ function api_library(token) { return library_(ctx_(token)); }
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token), test: testInfo_(token) },
+  return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token), test: testInfo_(token), remind: remindFor_(ctx) },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
 }
 
@@ -954,6 +956,12 @@ function transition_(ctx, studentId, to, reason) {
     var allowed = (TRANSITIONS[rep.status] || {})[to];
     if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك.');
     if (to === 'DRAFT' && !trim_(reason)) throw new Error('سبب الإعادة مطلوب.');
+    var nd0 = !!NO_DEPUTY[branchOf_(stu.branch)];
+    if (ctx.role === 'principal') {  // مراقبة لا تداخل
+      if (!nd0 && to === 'DRAFT') throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
+      if (nd0 && to === 'SUBMITTED') throw new Error('هذا الفرع بلا وكيلة: الإعادة للمسودة.');
+    }
+    if (to === 'SUBMITTED' && (rep.status === 'APPROVED' || rep.status === 'PUBLISHED') && !trim_(reason)) throw new Error('سبب الإعادة للوكيل مطلوب.');
     if (to === 'SUBMITTED') {
       var got = { strength: 0, improve: 0, recommend: 0 };
       (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
@@ -967,11 +975,73 @@ function transition_(ctx, studentId, to, reason) {
     if (auto) upd.reviewedBy = 'بدون وكيلة';
     else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
     if (to === 'APPROVED') { upd.approvedBy = ctx.username; if (from === 'SUBMITTED') upd.reviewedBy = ctx.username; }
+    if ((from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED') upd.approvedBy = '';
     setCells_('Reports', rep._row, upd);
     bust_('Reports');
     audit_(ctx.username, 'TRANSITION', rep.id, from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : ''));
     return { status: to, pdfUrl: '', stats: stats_(ctx) };
   } finally { lock.releaseLock(); }
+}
+
+/** تذكير الوكيل: لا يغيّر أي حالة. للمدير/المديرة (والمهندس) فقط، ومرة كل 4 ساعات لكل فرع. */
+function api_remind(token) {
+  var ctx = ctx_(token);
+  if (['principal', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
+  var st = statusMap_(), per = {};
+  visibleStudents_(ctx).forEach(function (s) { if (st[trim_(s.id)] === 'SUBMITTED') { var b = branchOf_(s.branch); per[b] = (per[b] || 0) + 1; } });
+  var props = PropertiesService.getScriptProperties(), now = Date.now(), sent = [], wait = [];
+  Object.keys(per).forEach(function (b) {
+    if (NO_DEPUTY[b]) return;
+    var last = parseInt(props.getProperty('REMIND_' + b) || '0', 10);
+    if (now - last < REMIND_GAP_MS) { wait.push({ branch: b, label: (BRANCHES[b] || { label: b }).label, minutes: Math.ceil((REMIND_GAP_MS - (now - last)) / 60000) }); return; }
+    props.setProperty('REMIND_' + b, String(now));
+    audit_(ctx.username, 'REMIND', b, 'n=' + per[b]);
+    sent.push({ branch: b, label: (BRANCHES[b] || { label: b }).label, count: per[b] });
+  });
+  return { sent: sent, wait: wait, pending: per };
+}
+
+/** آخر تذكير للوكيل خلال 72 ساعة لفروعه (للوكيل فقط). */
+function remindFor_(ctx) {
+  if (ctx.role !== 'deputy') return null;
+  var since = Date.now() - 72 * 3600 * 1000, best = null;
+  table_('Audit').slice(-400).forEach(function (a) {
+    if (a.action !== 'REMIND') return;
+    var d = a.ts instanceof Date ? a.ts : new Date(a.ts);
+    if (isNaN(d.getTime()) || d.getTime() < since) return;
+    var b = trim_(a.target);
+    if (ctx.branches.indexOf('all') < 0 && ctx.branches.indexOf(b) < 0) return;
+    if (!best || d > best) best = d;
+  });
+  return best ? { at: Utilities.formatDate(best, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") } : null;
+}
+
+/** تغذية متابعة للمدير/المديرة (cc): أعداد مجمّعة بالساعة والدور ونوع الحدث لفرعه فقط؛ لا أسماء طلاب ولا معرّفات. */
+function api_feed(token) {
+  var ctx = ctx_(token);
+  if (['principal', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
+  var since = Date.now() - 72 * 3600 * 1000, roleOf = {}, stuBr = {}, repStu = {}, agg = {};
+  table_('Staff').forEach(function (x) { roleOf[trim_(x.username)] = roleInfo_(x.role).role; });
+  tableC_('Students', 300).forEach(function (x) { stuBr[trim_(x.id)] = branchOf_(x.branch); });
+  tableC_('Reports', 90).forEach(function (x) { repStu[trim_(x.id)] = trim_(x.studentId); });
+  var all = ctx.role === 'admin' || ctx.branches.indexOf('all') >= 0;
+  table_('Audit').slice(-800).forEach(function (a) {
+    var d = a.ts instanceof Date ? a.ts : new Date(a.ts);
+    if (isNaN(d.getTime()) || d.getTime() < since) return;
+    var kind, b;
+    if (a.action === 'REMIND') { kind = 'remind'; b = trim_(a.target); }
+    else if (a.action === 'TRANSITION') {
+      var m = /^(\w+) -> (?:SUBMITTED->)?(\w+)/.exec(trim_(a.detail)); if (!m) return;
+      b = stuBr[repStu[trim_(a.target)]];
+      kind = m[2] === 'APPROVED' ? 'approve' : m[2] === 'PUBLISHED' ? 'publish' : m[2] === 'DRAFT' ? 'return_draft'
+           : (m[2] === 'SUBMITTED' && m[1] !== 'DRAFT') ? 'return' : 'submit';
+    } else return;
+    if (!b || (!all && ctx.branches.indexOf(b) < 0)) return;
+    var hour = Utilities.formatDate(d, 'Asia/Riyadh', 'yyyy-MM-dd HH'), role = roleOf[trim_(a.email)] || '', k = hour + '|' + role + '|' + kind;
+    agg[k] = agg[k] || { hour: hour, role: role, kind: kind, count: 0 }; agg[k].count++;
+  });
+  var rows = Object.keys(agg).map(function (k) { return agg[k]; }).sort(function (x, y) { return x.hour < y.hour ? 1 : x.hour > y.hour ? -1 : 0; });
+  return { rows: rows.slice(0, 40) };
 }
 
 function audit_(who, action, target, detail) {
@@ -1187,7 +1257,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
+                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

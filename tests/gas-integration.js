@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -177,7 +177,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.textContent('.hero .sub2')).includes('فرع الصالحية بنات') && (await p.$$eval('[data-stu]', e => e.length)) === 3, 'موجهة الصالحية: ترى طالبات فرعها فقط، والترويسة تذكر الفرع');
   await p.click('[data-stu] >> nth=0'); await p.waitForTimeout(600);
   const girlSheet = await p.textContent('.sheet'), girlOpts = await p.textContent('.opts');
-  ok(girlSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && !girlSheet.includes('وكيلة') && girlSheet.includes('مديرة المدرسة') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
+  ok(girlSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && girlSheet.includes('ابنتنا') && girlSheet.includes('الطالبة') && girlSheet.includes('الموجهة الطلابية') && !girlSheet.includes('وكيلة') && girlSheet.includes('مديرة مدارس البنات') && !girlSheet.includes('أحمد كمال') && !/ابننا/.test(girlSheet), 'تقرير الطالبة بصياغة المؤنث وتوقيعاتها (بلا أسماء بنين)');
   ok(girlOpts.includes('تلتزم بتعليمات المعلمة') && !girlOpts.includes('يلتزم بتعليمات المعلم داخل'), 'مكتبة العبارات المؤنثة للطالبات');
   await p.evaluate(async () => { await pick(S.students[0].id); await toggle('strength', S.lib.find(l => l.category === 'strength').text); await toggle('improve', S.lib.find(l => l.category === 'improve').text); await toggle('recommend', S.lib.find(l => l.category === 'recommend').text); });
   ok((await p.textContent('[data-go=SUBMITTED]')).includes('لمديرة المدرسة'), 'الصالحية بنات: زر الإرسال يشير لمديرة المدرسة لا للوكيلة');
@@ -211,7 +211,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(opt.includes('Participates actively.') && !opt.includes('يشارك بفاعلية') && opt.includes('logo_diploma.png'), 'طالب الدبلوما: خيارات العبارات الإنجليزية تظهر (حتى لو لم يعد الخادم lang) وشعار القسم في الترويسة');
   ok(shAr.replace(/<[^>]+>/g, '').includes('تقرير الأداء السلوكي - الفترة الأولى - الفصل الدراسي الأول 1448-1449هـ / 2026-2027م') && shAr.includes('السلامة - مسار التعليم الأهلي - بنين') && !shAr.includes('بتاريخ:') && shAr.includes('يسعدنا أن نتوجه إليكم') && !shAr.includes('في ختام رحلة'), 'العنوان بلا سطر تاريخ، والمقدمة تبدأ بـ«يسعدنا أن نتوجه إليكم»');
   ok(/تاريخ الطباعة: \S+ \d+ [\u0621-\u064A ]+ \d{4} هـ الموافق \d+ \S+ \d{4}م · \d+:\d\d/.test(shAr.replace(/<[^>]*>/g, '')) && /Printed: \w+,? \d+ \w+ \d{4} · \d+ [A-Za-z -]+ \d{4} AH · \d+:\d\d/.test(shEn.replace(/<[^>]*>/g, '')), 'تاريخ الطباعة المرن: اليوم + هجري + ميلادي + الوقت (عربي وإنجليزي)');
-  ok(shAr.includes('الموجه الطلابي') && shAr.includes('وكيل المرحلة الابتدائية') && shAr.includes('مدير المدرسة') && shAr.includes('أ. أحمد كمال خلاف') && shAr.includes('أ. محمد بن ناصر آل عامر') && shAr.includes('أ. وليد حيدر'), 'التوقيعات (الأهلي/الابتدائي): الموجه والوكيل والمدير بأسمائهم من Config');
+  ok(shAr.includes('الموجه الطلابي') && shAr.includes('وكيل المرحلة الابتدائية') && shAr.includes('مدير مدارس البنين') && shAr.includes('أ. أحمد كمال خلاف') && shAr.includes('أ. محمد بن ناصر آل عامر') && shAr.includes('أ. وليد حيدر'), 'التوقيعات (الأهلي/الابتدائي): الموجه والوكيل والمدير بأسمائهم من Config');
   ok(shEn.includes('Student Counselor') && shEn.includes('Deputy Head (Diploma Section)') && shEn.includes('School Principal') && !shEn.includes('أحمد كمال') && !shEn.includes('Printed: Printed'), 'توقيعات الدبلوما: مسمّيات إنجليزية بلا أسماء موجّه/وكيل الأهلي');
   const shMid = await p.evaluate(() => sheetHtml('طالب', [], 'الأول المتوسط أ', 'الأهلي', 'middle'));
   ok(shMid.includes('وكيل المرحلة المتوسطة') && !shMid.includes('أحمد كمال') && !shMid.includes('آل عامر') && shMid.includes('أ. وليد حيدر'), 'توقيعات المتوسط: أسماء الموجه والوكيل فارغة (خط توقيع) ومدير المدرسة موجود');
@@ -454,6 +454,36 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(den.includes('غير مصرّح'), 'الموجه لا يدخل لوحة الرموز');
     const all = __api.api_resetAllPins(A, true);
     ok(all.length >= 5 && !all.some(x => x.username === 'مدير النظام') && !!__api.api_login('مدير النظام', '864209').token, 'إعادة تعيين الكل: عدا مدير النظام'); }
-  ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
+  // «صدر» ومراقبة المدير: الموجه يرسل ← الوكيل يعتمد ← الموجه/الوكيل يصدّر؛ المدير يعيد للوكيل بسبب فقط، ويذكّر، ويرى تغذية أعداد
+{ { const AD = __api.api_login('مدير النظام', '864209').token; [['موجه الابتدائي', '1111'], ['وكيل الابتدائي', '2222'], ['مدير المدرسة', '482916'], ['موجهة الابتدائي - الصالحية بنات', '7777'], ['مديرة المدرسة - الصالحية بنات', '593027']].forEach(x => __api.api_setPin(AD, x[0], x[1])); }
+  const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
+  const C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916');
+  const fill = (tok, id) => { const lib = __api.api_library(tok), pk = c => lib.find(l => l.category === c).text; __api.api_saveReport(tok, id, [{ category: 'strength', text: pk('strength') }, { category: 'improve', text: pk('improve') }, { category: 'recommend', text: pk('recommend') }]); };
+  const sid = __api.api_students(C).filter(x => x.status === 'APPROVED')[0].id;
+  ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');
+  ok(/للوكيل فقط/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد للمسودة في فرع فيه وكيل');
+  ok(/سبب/.test(err(() => __api.api_transition(M, sid, 'SUBMITTED', ''))), 'الإعادة للوكيل تتطلب سبباً مكتوباً');
+  ok(__api.api_transition(M, sid, 'SUBMITTED', 'يرجى مراجعة العبارات').status === 'SUBMITTED', 'المدير يعيد المعتمد للوكيل بسبب مكتوب');
+  ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد تقريراً بانتظار الوكيل إلى المسودة (مراقبة لا تداخل)');
+  const rm = __api.api_remind(M), rm2 = __api.api_remind(M);
+  ok(rm.sent.length === 1 && rm.sent[0].count >= 1, 'تذكير الوكيل يُرسل لفرعه');
+  ok(rm2.sent.length === 0 && rm2.wait.length === 1 && rm2.wait[0].minutes > 0 && rm2.wait[0].minutes <= 240, 'التذكير مقيّد مرة كل 4 ساعات لكل فرع');
+  ok(/غير مصرّح/.test(err(() => __api.api_remind(C))) && /غير مصرّح/.test(err(() => __api.api_remind(D))) && /غير مصرّح/.test(err(() => __api.api_feed(C))) && /غير مصرّح/.test(err(() => __api.api_feed(D))), 'التذكير والتغذية للمدير/المهندس فقط');
+  const rd = __api.api_boot(D).user.remind;
+  ok(rd && /^\d{4}-\d\d-\d\dT/.test(rd.at) && !__api.api_boot(C).user.remind, 'الوكيل وحده يصله تنبيه التذكير');
+  const fd = __api.api_feed(M), kinds = fd.rows.map(r => r.kind), js = JSON.stringify(fd);
+  ok(['approve', 'return', 'remind'].every(k => kinds.includes(k)) && fd.rows.every(r => r.count > 0 && /^\d{4}-\d\d-\d\d/.test(r.hour) && r.role), 'تغذية المتابعة: أعداد مجمّعة بالساعة والدور ونوع الحدث');
+  ok(!js.includes(sid) && !js.includes('طالب') && !js.includes('يرجى مراجعة'), 'التغذية بلا معرّفات طلاب ولا أسماء ولا نص الأسباب');
+  ok(__api.api_transition(D, sid, 'APPROVED').status === 'APPROVED', 'الوكيل يعتمد بعد إعادة المدير');
+  ok(__api.api_transition(C, sid, 'PUBLISHED').status === 'PUBLISHED', 'الموجه يصدّر المعتمد (صدر)');
+  ok(__api.api_transition(M, sid, 'SUBMITTED', 'تصحيح بعد الإصدار').status === 'SUBMITTED' && __api.api_getReport(D, sid).status === 'SUBMITTED', 'المدير يعيد المصدَّر للوكيل بسبب');
+  // فرع بلا وكيلة (الصالحية بنات): المديرة تعتمد وتعيد للمسودة فقط
+  const CG = T('موجهة الابتدائي - الصالحية بنات', '7777'), MG = T('مديرة المدرسة - الصالحية بنات', '593027'), gid = __api.api_students(CG).filter(x => ['NONE', 'DRAFT'].includes(x.status))[0].id;
+  fill(CG, gid); ok(__api.api_transition(CG, gid, 'SUBMITTED').status === 'REVIEWED', 'الصالحية: الإرسال يصل مديرة المدرسة مباشرة');
+  ok(__api.api_transition(MG, gid, 'APPROVED').status === 'APPROVED', 'الصالحية: المديرة تعتمد');
+  ok(/بلا وكيلة/.test(err(() => __api.api_transition(MG, gid, 'SUBMITTED', 'سبب'))), 'الصالحية: لا إعادة «للوكيل» (لا وكيلة)');
+  ok(__api.api_transition(MG, gid, 'DRAFT', 'سبب').status === 'DRAFT', 'الصالحية: المديرة تعيد للمسودة');
+  ok(!__api.api_feed(MG).rows.some(r => r.kind === 'remind') && __api.api_remind(MG).sent.length === 0, 'نطاق الفرع: مديرة الصالحية لا ترى تذكيرات البنين ولا ترسل لفرع بلا وكيلة'); }
+ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

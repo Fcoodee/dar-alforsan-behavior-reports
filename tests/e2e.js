@@ -56,10 +56,18 @@ async function suite(b,url,tag){
  await p.click('#audit');await p.waitForTimeout(300);await p.click('#auditBody',{position:{x:5,y:5}});await p.waitForTimeout(200);ok(await p.$eval('#auditDlg',d=>d.open),tag+' النقر داخل النافذة لا يغلقها');
  await p.click('#auditDlg button');await p.waitForTimeout(200);
  await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(300);
- await p.click('[data-go=DRAFT]');await p.waitForTimeout(300);
- ok((await p.textContent('#msg')).includes('سبب'),tag+' الإعادة للمسودة بلا سبب مرفوضة');
+ ok(await p.$('[data-go=DRAFT]')===null&&await p.$('[data-go=PUBLISHED]')===null&&await p.$('[data-go=APPROVED]')===null&&await p.$('[data-go=SUBMITTED]')!==null,tag+' المدير مراقب: لا مسودة ولا تصدير ولا اعتماد، والإعادة للوكيل فقط');
+ await p.click('[data-go=SUBMITTED]');await p.waitForTimeout(300);
+ ok((await p.textContent('#msg')).includes('سبب'),tag+' الإعادة للوكيل بلا سبب مرفوضة');
+ await p.fill('#reason','يرجى مراجعة العبارات');await p.click('[data-go=SUBMITTED]');await p.waitForTimeout(300);
+ ok((await p.textContent('.badge.b-SUBMITTED'))==='بانتظار الوكيل',tag+' المدير يعيد التقرير المعتمد للوكيل بسبب مكتوب');
+ ok(await p.$('.mon')!==null&&!(await p.$eval('#monRem',e=>e.disabled)),tag+' لوحة المتابعة وزر «تذكير الوكيل» ظاهران للمدير');
+ await p.click('#monRem');await p.waitForTimeout(400);ok((await p.textContent('#monMsg')).includes('أُرسل التذكير'),tag+' تذكير الوكيل يُرسل');
+ await p.click('#monRem');await p.waitForTimeout(400);ok((await p.textContent('#monMsg')).includes('سبق التذكير'),tag+' التذكير مقيّد مرة كل 4 ساعات');
+ await p.click('#monRef');await p.waitForTimeout(400);{const ft=await p.textContent('#monFeed');ok(ft.includes('أعاد للوكيل')&&ft.includes('أرسل تذكيراً'),tag+' تغذية المتابعة (cc) تعرض أعداداً بلا أسماء طلاب');ok(!/AHL-P-|\u0637\u0627\u0644\u0628 \d/.test(ft),tag+' التغذية بلا معرّفات');}
+ await relog(p,url,'dep0','admin48');await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);await p.click('[data-go=APPROVED]');await p.waitForTimeout(300);
  await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير ينشر ما اعتمده الوكيل');
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر',tag+' الوكيل يصدّر بعد اعتماده (صدر)');
  
  // مهندس النظام
  await relog(p,url,'syseng','eng');
@@ -143,8 +151,12 @@ async function dd(b,url,tag){
  ok((await p.textContent('.hero .pl.act b').catch(()=>'0'))==='0'&&await p.$('#apprOpen')===null,tag+' المدير: لا اعتماد ينتظره (الاعتماد للوكيل)');
  await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
  ok(await p.$('[data-go=APPROVED]')===null&&await p.$('.badge.b-APPROVED')!==null,tag+' المدير يرى المعتمد من الوكيل دون زر اعتماد');
+ ok(await p.$('[data-go=PUBLISHED]')===null&&await p.$('[data-go=DRAFT]')===null&&await p.$('[data-go=SUBMITTED]')!==null,tag+' المدير مراقب: لا تصدير ولا مسودة، ويعيد للوكيل فقط');
+ await p.click('#logout');await p.waitForSelector('#lf');
+ await pick_(p,'counselor','primary');await p.click('[data-stu="AHL-P-0001"]');await p.waitForTimeout(200);
+ ok(await p.$('[data-go=PUBLISHED]')!==null,tag+' الموجه يرى زر التصدير للمعتمد');
  await p.click('[data-go=PUBLISHED]');await p.waitForTimeout(300);
- ok((await p.textContent('.badge.b-PUBLISHED'))==='منشور',tag+' المدير ينشر المعتمد');
+ ok((await p.textContent('.badge.b-PUBLISHED'))==='صدر',tag+' الموجه يصدّر المعتمد (صدر)');
  await p.click('#logout');await p.waitForSelector('#lf');
  await p.selectOption('#lr','admin');await p.fill('#au','syseng');await p.fill('#ap','eng');await p.click('#lf button');await p.waitForSelector('.hero');await p.waitForTimeout(400);
  g=await guard();ok(g.us!=='none'&&!g.copy&&!g.ctx&&!g.sel&&!g.key,tag+' مدير النظام وحده يحدّد وينسخ '+JSON.stringify(g));
