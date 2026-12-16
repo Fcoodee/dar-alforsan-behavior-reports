@@ -22,7 +22,7 @@ var PERIODS = { S1P1: { semester: 'الفصل الدراسي الأول', label:
 var DEFAULT_PERIOD = 'S1P1';
 // أسماء الموقِّعين في أسفل التقرير. تُقرأ من ورقة Config (المفتاح = اسم الدور كما هنا، والقيمة = الاسم)، وهذه القيم افتراضية إن غاب المفتاح.
 // الخانة الفارغة تظهر خط توقيع بلا اسم. مدير المدرسة واحد لكل الأقسام.
-var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد حيدر', 'مدير المدرسة (EN)': 'Mr. Walid Haidar' };
+var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد بن عيسى حيدر', 'مدير المدرسة (EN)': 'Mr. Waleed bin Essa Haider' };
 var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
 var STAGES = ['kg', 'primary', 'middle', 'secondary'];
 // الفروع: بنين/بنات. خانة «الفرع» الفارغة = السلامة بنين (للتوافق مع البيانات الحالية).
@@ -1203,7 +1203,7 @@ function selfTest() {
     ok(!!lg.token && lg.user.role === 'counselor', 'الموجه يدخل بلا رمز ويحصل على جلسة');
     ok(api_users().filter(function (u) { return u.username === 'TEST_مدير'; })[0].needsPin === true && api_users().filter(function (u) { return u.username === 'TEST_موجه ابتدائي'; })[0].needsPin === true, 'الرمز مطلوب لكل المستخدمين (المدير والموجه)');
     ok(api_me(lg.token).stage === 'primary', 'الجلسة تعيد مرحلة المستخدم');
-    ok(api_me(lg.token).signatures['مدير المدرسة'] === 'أ. وليد حيدر' && api_me(lg.token).signatures['الأهلي - الابتدائي - الموجه'].length > 3, 'التوقيعات: مدير المدرسة والموجه/الوكيل (الابتدائي) من Config أو الافتراضي');
+    ok(api_me(lg.token).signatures['مدير المدرسة'] === 'أ. وليد بن عيسى حيدر' && api_me(lg.token).signatures['الأهلي - الابتدائي - الموجه'].length > 3, 'التوقيعات: مدير المدرسة والموجه/الوكيل (الابتدائي) من Config أو الافتراضي');
     ok(api_me(lg.token).period.code === period_() && !!PERIODS[period_()], 'الجلسة تعيد الفترة الحالية (' + period_() + ')');
     throws(function () { api_login('TEST_مدير', 'خطأ'); }, 'رمز المدير الخاطئ مرفوض');
     throws(function () { api_login('TEST_مدير', ''); }, 'دخول المدير بلا رمز مرفوض');
