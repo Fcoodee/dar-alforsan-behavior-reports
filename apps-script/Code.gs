@@ -73,7 +73,7 @@ function girlsAccounts_() {
         });
       });
     });
-    out.push({ username: 'مديرة المدرسة - ' + BRANCHES[o.branch].label, role: 'مديرة المدرسة', dept: 'الكل', stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
+    out.push({ username: o.branch === 'salamah-g' ? 'مديرة مدارس البنات' : 'مديرة المدرسة - ' + BRANCHES[o.branch].label, role: 'مديرة المدرسة', dept: 'الكل', stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
   });
   return out;
 }
