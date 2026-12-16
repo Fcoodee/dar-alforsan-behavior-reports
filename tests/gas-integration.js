@@ -371,6 +371,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const stampOk = await pp.evaluate(() => sheetHtml('ط', [], 'c', 'الأهلي', 'primary', 'f', 'salihiyah-g', 'APPROVED').includes('stamp_salihiyah'));
   const stampB = await pp.evaluate(() => sheetHtml('ط', [], 'c', 'الأهلي', 'primary', 'm', 'salamah-b', 'APPROVED').includes('stamp_salihiyah'));
   ok(!stampDraft && stampOk && !stampB, 'الختم: بعد الاعتماد فقط وفي الصالحية بنات فقط');
+  const dipStamp = await pp.evaluate(() => { const U = S.user, old = U.signatures; const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='; U.signatures = Object.assign({}, old, { 'ختم الدبلوما بنين (توقيع)': png, 'الدبلوما - الابتدائي - الموجه (توقيع)': png });
+    const f = (d, br, st) => sheetHtml('ط', [], 'c', d, 'primary', 'm', br, st), r = { ok: /class="stamp"/.test(f('الدبلوما', 'salamah-b', 'APPROVED')), draft: /class="stamp"/.test(f('الدبلوما', 'salamah-b', 'DRAFT')), ahli: /class="stamp"/.test(f('الأهلي', 'salamah-b', 'APPROVED')), sigDraft: /sigimg/.test(f('الأهلي', 'salamah-b', 'DRAFT')) }; U.signatures = old; return r; });
+  ok(dipStamp.ok && !dipStamp.draft && !dipStamp.ahli && !dipStamp.sigDraft, 'ختم الدبلوما بنين: بعد الاعتماد وللدبلوما فقط، وصور التوقيع لا تظهر في المسودة');
   const exp = await pp.evaluate(async () => {
     const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));
     const pdf = Exp.pdf(j), z = Exp.zip([{ name: 'AHL-P-0001.pdf', data: pdf }, { name: 'AHL-P-0002.pdf', data: pdf }]);

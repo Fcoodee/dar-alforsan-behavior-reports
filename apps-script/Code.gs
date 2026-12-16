@@ -84,7 +84,7 @@ var SIGN_KEYS = (function () {
     else if (o.branch === 'salamah-b') k.push(signKey_(o.branch, t.dept, 'primary', 'الموجه'), signKey_(o.branch, t.dept, 'primary', 'الوكيل'));
     else t.stages.forEach(function (st) { k.push(signKey_(o.branch, t.dept, st, 'الموجه'), signKey_(o.branch, t.dept, st, 'الوكيل')); });
   }); });
-  k.push('مدير المدرسة', 'مدير المدرسة (EN)', 'مديرة فرع الصالحية', 'مديرة فرع السلامة بنات', 'مديرة فرع الصالحية (EN)', 'مديرة فرع السلامة بنات (EN)');
+  k.push('ختم الدبلوما بنين', 'مدير المدرسة', 'مدير المدرسة (EN)', 'مديرة فرع الصالحية', 'مديرة فرع السلامة بنات', 'مديرة فرع الصالحية (EN)', 'مديرة فرع السلامة بنات (EN)');
   return k;
 })();
 
