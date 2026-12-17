@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.33'), 'رقم الإصدار v12.1.33 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.34'), 'رقم الإصدار v12.1.34 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -447,7 +447,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await pp.keyboard.press('Escape');
   // مدير المدرسة: لوحة بلا عرض للرموز القديمة ولا تعيين يدوي
   await plogin('مدير المدرسة', mgrPin); await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg .prow');
-  ok(await pp.$('[data-ps]') === null && await pp.$('[data-pm]') === null && await pp.$('#pprint') === null && (await pp.$$('.prow')).length >= 2, 'لوحة مدير المدرسة: لا إظهار ولا رمز يدوي ولا طباعة');
+  ok(await pp.$('[data-ps]') !== null && await pp.$('[data-pm]') === null && await pp.$('#pprint') === null && (await pp.$$('.prow')).length >= 2, 'لوحة مدير المدرسة: إظهار الرمز الحالي متاح، ولا رمز يدوي ولا طباعة');
+  await pp.click('[data-ps] >> nth=0'); ok(/^\d{6}$/.test(await pp.$eval('.prow .pv:not(.pdots)', e => e.textContent)), 'مدير المدرسة: يظهر الرمز الحالي (6 أرقام) لموجهي/وكلاء فرعه');
   await pp.click('[data-pr] >> nth=0'); await pp.waitForSelector('.pnew', { timeout: 15000 });
   ok(/^\d{6}$/.test(await pp.$eval('.prow .pv:not(.pdots)', e => e.textContent)), 'مدير المدرسة: الرمز الجديد يظهر مرة واحدة بعد إعادة التعيين');
   await pp.keyboard.press('Escape');
@@ -488,8 +489,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     __api.api_setPin(A, 'مدير المدرسة', '135791'); __api.api_setPin(A, 'مديرة المدرسة - الصالحية بنات', '246802');
     const P = __api.api_login('مدير المدرسة', '135791').token, PG = __api.api_login('مديرة المدرسة - الصالحية بنات', '246802').token;
     const pl = __api.api_pinList(P), plg = __api.api_pinList(PG);
-    ok(pl.length >= 2 && pl.every(x => !('pin' in x) && ['counselor', 'deputy'].includes(x.role) && !x.branch.includes('salihiyah')), 'مدير المدرسة: قائمة فرعه فقط، موجه/وكيل، بلا عرض للرموز');
-    ok(plg.length === 1 && plg[0].username.includes('الصالحية') && !('pin' in plg[0]), 'مديرة الصالحية: ترى حسابات فرعها فقط');
+    ok(pl.length >= 2 && pl.every(x => /^\d{6}$/.test(x.pin || '') && ['counselor', 'deputy'].includes(x.role) && !x.branch.includes('salihiyah')), 'مدير المدرسة: قائمة فرعه فقط، موجه/وكيل، مع الرمز الحالي');
+    ok(plg.length === 1 && plg[0].username.includes('الصالحية') && /^\d{6}$/.test(plg[0].pin || ''), 'مديرة الصالحية: ترى حسابات فرعها فقط');
     const rp = __api.api_setPin(P, 'موجه الابتدائي', ''); let e1 = '', e2 = '', e3 = '', e4 = '';
     try { __api.api_setPin(P, 'موجه الابتدائي', '123456'); } catch (e) { e1 = e.message; }
     try { __api.api_setPin(P, 'موجهة الابتدائي - الصالحية بنات', ''); } catch (e) { e2 = e.message; }

@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.33';
+var VERSION = 'v12.1.34';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -447,11 +447,11 @@ function pinScope_(c, r) {
 }
 function api_pinList(token) {
   var c = pinCtx_(token);
-  audit_(c.username, 'VIEW_PINS', 'Staff', c.role === 'admin' ? 'عرض لوحة الرموز' : 'عرض لوحة إعادة التعيين (فرعه)');
+  audit_(c.username, 'VIEW_PINS', 'Staff', c.role === 'admin' ? 'عرض لوحة الرموز' : 'عرض رموز فرعه (مدير/مديرة)');
   return table_('Staff').filter(function (r) { return trim_(r.username) && truthy_(r.active) && pinScope_(c, r); }).map(function (r) {
     var cx = null; try { cx = ctxOfRow_(r); } catch (e) {}
-    var o = { username: trim_(r.username), role: roleInfo_(r.role).role, branch: cx ? cx.branches.join('+') : trim_(r.branch), dept: cx ? cx.departments.join('+') : '', stage: cx ? cx.stages.join('+') : '', has: !!trim_(r.pin), canView: c.role === 'admin' };
-    if (c.role === 'admin') o.pin = pinReveal_(r.pin);
+    var o = { username: trim_(r.username), role: roleInfo_(r.role).role, branch: cx ? cx.branches.join('+') : trim_(r.branch), dept: cx ? cx.departments.join('+') : '', stage: cx ? cx.stages.join('+') : '', has: !!trim_(r.pin), canView: true };
+    o.pin = pinReveal_(r.pin);
     return o;
   });
 }
