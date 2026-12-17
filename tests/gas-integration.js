@@ -358,6 +358,15 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await pp.click('.dash [data-sl$="|SUBMITTED"]'); await pp.waitForSelector('#stDlg[open] .slc');
   ok((await pp.textContent('#stDlg .why0')).includes('بانتظار مراجعتك') && (await pp.$$('#stDlg .slc .why')).length === nSub0, 'قائمة التقارير: تفسير الحالة أعلى القائمة وبجانب كل تقرير');
   ok((await pp.$$('#stDlg .slc')).length === nSub0 && await pp.$$eval('#stDlg .slc[data-k="SUBMITTED"]', e => e.length) === nSub0, 'لوحة المتابعة: ضغط الرقم يفتح بطاقات التقارير بالحالة (' + nSub0 + ')');
+  // أزرار الاعتماد داخل قائمة «بانتظار الوكيل»
+  ok(await pp.$('#slAll') !== null && (await pp.$$('#stDlg [data-sa]')).length === nSub0 && (await pp.$$('#stDlg [data-sb]')).length === nSub0, 'قائمة بانتظار الوكيل: «اعتماد» و«إعادة» لكل تقرير + «اعتماد الكل»');
+  await pp.click('#stDlg [data-sa] >> nth=0'); await pp.waitForFunction(() => /اعتُمد 1 تقريراً/.test((document.querySelector('#slMsg') || {}).textContent || ''), null, { timeout: 25000 });
+  ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === nSub0 - 1 && (await pp.$$('#stDlg .slc')).length === nSub0 - 1, 'اعتماد تقرير واحد من القائمة: خرج منها وصار معتمداً');
+  await pp.click('#stDlg [data-sb] >> nth=0'); await pp.waitForTimeout(300);
+  ok((await pp.textContent('#slMsg')).includes('سبب الإعادة') && (await pp.$$('#stDlg .slc')).length === nSub0 - 1, 'الإعادة بلا سبب مرفوضة');
+  await pp.fill('#slRsn', 'يلزم تحسين العبارات'); await pp.click('#stDlg [data-sb] >> nth=0'); await pp.waitForFunction(() => /أُعيد 1 تقريراً/.test((document.querySelector('#slMsg') || {}).textContent || ''), null, { timeout: 25000 });
+  ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === nSub0 - 2, 'الإعادة بسبب من القائمة: عاد المسودة');
+  await pp.click('#slAll'); ok((await pp.textContent('#slAll')).includes('تأكيد'), '«اعتماد الكل» يطلب تأكيداً ثانياً');
   await pp.click('#stDlg [data-sv]'); await pp.waitForTimeout(800);
   ok(await pp.evaluate(() => !document.querySelector('#stDlg').open && S.cur && S.status === 'SUBMITTED'), 'زر «عرض التقرير» يفتح التقرير ويغلق القائمة');
   await pp.evaluate(async () => { const f = S.students.find(x => x.status === 'NONE' || x.status === 'DRAFT'); if (f) await pick(f.id, true); });
