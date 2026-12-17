@@ -183,6 +183,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.textContent('[data-go=SUBMITTED]')).includes('لمديرة المدرسة'), 'الصالحية بنات: زر الإرسال يشير لمديرة المدرسة لا للوكيلة');
   await p.click('[data-go=SUBMITTED]'); await p.waitForTimeout(600);
   ok((await p.textContent('.badge.b-REVIEWED')) === 'بانتظار المدير' && (await p.$('.badge.b-SUBMITTED')) === null, 'الصالحية بنات: لا وكيلة، الإرسال ينتقل مباشرة لمديرة المدرسة للاعتماد');
+  { const th = await p.$$eval('.dash thead th', e => e.map(x => x.textContent)); ok(th.includes('بانتظار المديرة') && !th.includes('بانتظار الوكيلة') && !th.some(x => /الوكيل/.test(x)) && th.includes('مسودة (لم تُرسل)'), 'لوحة الصالحية: «بانتظار المديرة» بلا عمود وكيل، والمسودة موضَّحة'); }
   await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
   const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
   ok(!(/ابنتنا/.test(mixSheet)) && mixSheet.includes('ابننا') && mixSheet.includes('الموجهة الطلابية') && mixSheet.includes('الصالحية - مسار التعليم الأهلي - بنات') && mixOpts.includes('يلتزم بتعليمات المعلم') && (await p.$$eval('.gx', e => e.length)) === 1, 'الصالحية المختلطة: الطالب (بنين) بصياغة المذكر، والتوقيعات بحسب الفرع (موجهة)، وشارة «بنين» في القائمة');
@@ -234,6 +235,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.evaluate(async () => { await pick(S.students[0].id); await toggle('strength', S.lib.find(l => l.category === 'strength').text); await toggle('improve', S.lib.find(l => l.category === 'improve').text); await toggle('recommend', S.lib.find(l => l.category === 'recommend').text); });
   await p.click('[data-go=SUBMITTED]'); await p.waitForTimeout(500);
   ok((await p.textContent('.badge.b-SUBMITTED')) === 'بانتظار الوكيل', 'الموجه يرسل التقرير فيُحفظ في ورقة Reports');
+  { const th = await p.$$eval('.dash thead th', e => e.map(x => x.textContent)); ok(th.includes('بانتظار الوكيل') && !th.some(x => /المدير|المديرة/.test(x)), 'لوحة البنين: عمود الوكيل بلا «بانتظار المدير»'); }
   const nz = a => a.filter(r => r.some(v => v !== '' && v !== null && v !== undefined)).length;
   ok(nz(data.Reports) === 3 && nz(data.Items) === 7, 'كُتب صف في Reports وثلاثة بنود في Items (+الرأس)');
   ok(data.Reports.slice(1).some(r => r.includes('موجه الابتدائي')), 'منشئ التقرير مسجّل باسم الدور');
