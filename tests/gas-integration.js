@@ -183,6 +183,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await p.textContent('[data-go=SUBMITTED]')).includes('لمديرة المدرسة'), 'الصالحية بنات: زر الإرسال يشير لمديرة المدرسة لا للوكيلة');
   await p.click('[data-go=SUBMITTED]'); await p.waitForTimeout(600);
   ok((await p.textContent('.badge.b-REVIEWED')) === 'بانتظار المدير' && (await p.$('.badge.b-SUBMITTED')) === null, 'الصالحية بنات: لا وكيلة، الإرسال ينتقل مباشرة لمديرة المدرسة للاعتماد');
+  ok((await p.getAttribute('[data-stu].k-REVIEWED', 'title')).includes('أُرسل لمديرة المدرسة') && (await p.textContent('.c2 .why')).startsWith('ℹ'), 'تفسير الحالة للموجهة (الصالحية): تلميح على القائمة وسطر تفسير في التقرير');
+  ok((await p.textContent('.dwh')).includes('بانتظار المديرة') && (await p.textContent('.dwh')).includes('إرسالها لمديرة المدرسة للاعتماد'), 'لوحة الصالحية: شرح الحالات بالمؤنث');
   { const th = await p.$$eval('.dash thead th', e => e.map(x => x.textContent)); ok(th.includes('بانتظار المديرة') && !th.includes('بانتظار الوكيلة') && !th.some(x => /الوكيل/.test(x)) && th.includes('مسودة (لم تُرسل)'), 'لوحة الصالحية: «بانتظار المديرة» بلا عمود وكيل، والمسودة موضَّحة'); }
   await p.click('[data-stu] >> nth=2'); await p.waitForTimeout(600);
   const mixSheet = await p.textContent('.sheet'), mixOpts = await p.textContent('.opts');
@@ -354,6 +356,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await pp.waitForSelector('#apprOpen'); ok(await pp.$eval('#apprOpen', e => e.classList.contains('alert') && /بانتظار اعتمادك/.test(e.textContent)), 'الوكيل: زر وامض «بانتظار اعتمادك»');
   const nSub0 = await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length);
   await pp.click('.dash [data-sl$="|SUBMITTED"]'); await pp.waitForSelector('#stDlg[open] .slc');
+  ok((await pp.textContent('#stDlg .why0')).includes('بانتظار مراجعتك') && (await pp.$$('#stDlg .slc .why')).length === nSub0, 'قائمة التقارير: تفسير الحالة أعلى القائمة وبجانب كل تقرير');
   ok((await pp.$$('#stDlg .slc')).length === nSub0 && await pp.$$eval('#stDlg .slc[data-k="SUBMITTED"]', e => e.length) === nSub0, 'لوحة المتابعة: ضغط الرقم يفتح بطاقات التقارير بالحالة (' + nSub0 + ')');
   await pp.click('#stDlg [data-sv]'); await pp.waitForTimeout(800);
   ok(await pp.evaluate(() => !document.querySelector('#stDlg').open && S.cur && S.status === 'SUBMITTED'), 'زر «عرض التقرير» يفتح التقرير ويغلق القائمة');

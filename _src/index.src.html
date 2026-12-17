@@ -268,6 +268,7 @@ body{padding-bottom:52px}
 .sheet.en .td+.td{border-right:0;border-left:1px solid #9fb0bd}
 .drvb{opacity:.55;cursor:not-allowed;display:inline-flex;align-items:center;gap:6px}.drvb:hover{opacity:.7}.drvm{flex:1 1 100%;font-size:13px;color:var(--warn,#8a5a00)}.drvm:empty{display:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #printArea{display:none}
+.why{font-size:12.5px;color:#4a5b68;line-height:1.7;margin-top:3px}.why0{background:#f3f8fb;border:1px solid #c3d8e6;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13px;color:#1d3c52;line-height:1.7}.dwh{margin-top:8px;font-size:13px}.dwh summary{cursor:pointer;font-weight:700;color:#14425f}.dwh ul{margin:6px 0 0;padding-inline-start:20px;line-height:1.9}
 #prDlg{max-width:860px}#prDlg .bl{max-height:300px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}#prDlg .bl label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13.5px;border-radius:8px;padding:2px 8px}#prDlg .bl label:nth-child(even){background:#f7fafc}#prDlg .pcf{padding:10px;border:1px solid #e3cf9a;background:#fffaf0;border-radius:8px;margin:8px 0}.pr1{background:#e3f3e6;color:#1d4a2c;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}.pr0{background:#fbecc8;color:#5c4306;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 @media print{dialog{display:none!important}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -344,6 +345,16 @@ const CATS=['strength','improve','recommend'];
 const STAGE_AR={kg:'رياض الأطفال',primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي',all:'كل المراحل'};
 const ROLE_AR={counselor:'موجه طلابي',deputy:'وكيل شؤون الطلاب',principal:'مدير المدرسة',admin:'مدير النظام'};
 const stLbl=s=>{const k=typeof s==='string'?s:s.status,pr=typeof s==='string'?false:s.printed;return k==='PUBLISHED'?(pr?'صدر · طُبع':'صدر · بانتظار الطباعة'):k==='APPROVED'&&pr?'معتمد · طُبع':ST_AR[k];};
+const femUser=()=>!!(S.user&&S.user.branches&&S.user.branches.length&&S.user.branches.every(b=>b.gender==='f'));
+function stWhy(st,printed,s){const r=(S.user||{}).role,f=femUser(),ct=f?'الموجهة':'الموجه',dp=f?'الوكيلة':'الوكيل',pr=f?'المديرة':'المدير',nd=!!(s&&s.branch==='salihiyah-g'),to=nd?'لمديرة المدرسة':f?'للوكيلة':'للوكيل',mine=r==='counselor',dep=r==='deputy';
+ switch(st){
+  case'NONE':return 'لم تُكتب أي عبارات لهذا الطالب بعد.';
+  case'DRAFT':return mine?'مسودة محفوظة ولم تُرسل بعد: تلزم مراجعتها ثم إرسالها '+to+' للاعتماد.':dep?'لم يُرسله '+ct+' بعد، ويصلك للاعتماد بعد إرساله فقط (عرض فقط).':'لم يُرسله '+ct+' بعد؛ ما زال مسودة عنده.';
+  case'SUBMITTED':return mine?'أُرسل إلى '+dp+' وينتظر اعتماده؛ التقرير مقفل ولا يُعدَّل.':dep?'بانتظار مراجعتك: اعتمده أو أعده للمسودة بسبب مكتوب.':'بانتظار اعتماد '+dp+' (دورك مراقبة، ويمكنك التذكير).';
+  case'REVIEWED':return mine?'أُرسل لمديرة المدرسة (لا وكيلة في هذا الفرع) وينتظر اعتمادها.':r==='principal'?'بانتظار اعتمادك.':'بانتظار اعتماد '+pr+'.';
+  case'APPROVED':return (mine||dep)?'معتمد'+(printed?' وطُبع':'')+': يمكنك تصديره (صدر) أو طباعته.':'اعتمده '+(nd?'مديرة المدرسة':dp)+(printed?' وطُبع.':'.');
+  case'PUBLISHED':return 'صدر: جاهز للتسليم، '+(printed?'وقد طُبع.':'وبانتظار الطباعة.');
+ }return '';}
 const ST_AR={NONE:'لم يبدأ',DRAFT:'مسودة',SUBMITTED:'بانتظار الوكيل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
 const TRANS={
  DRAFT:{SUBMITTED:['counselor','deputy','admin']},
@@ -517,6 +528,7 @@ function dashHtml(){
  return '<section class="card dash"><div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:18px">المتابعة وفاعلية العمل على التقارير</h2><span class="sub">'+stageLabel(u)+' · '+rl+'</span></div>'+
   '<p class="dmsg">'+msg+'</p><div class="wrap" style="justify-content:flex-start"><table class="dt dtm"><thead><tr><th>المرحلة</th><th>الطلاب</th><th class="c-NONE">لم يبدأ</th><th class="c-DRAFT">'+lDraft+'</th>'+(showSub?'<th class="c-SUBMITTED">'+lSub+'</th>':'')+(showRev?'<th class="c-REVIEWED">'+lRev+'</th>':'')+'<th class="c-DONE">معتمد</th><th>نسبة الإرسال</th><th>التوزيع</th></tr></thead><tbody>'+
   rowsSt.map(s=>row(STAGE_AR[s],agg(S.stats,[s]),false,s)).join('')+(rowsSt.length>1?row('الإجمالي',tot,true,'all'):'')+'</tbody></table></div>'+
+  '<details class="dwh"><summary>ما معنى كل حالة؟</summary><ul>'+[['NONE','لم يبدأ'],['DRAFT',lDraft]].concat(showSub?[['SUBMITTED',lSub]]:[]).concat(showRev?[['REVIEWED',lRev]]:[]).concat([['APPROVED','معتمد'],['PUBLISHED','صدر']]).map(x=>'<li><b>'+esc(x[1])+':</b> '+esc(stWhy(x[0],false,{branch:onlyNoDep?'salihiyah-g':''}))+'</li>').join('')+'</ul></details>'+
   '<div class="legend"><span><i style="background:#e3eaf0;border:1px solid #c3cfd8"></i>لم يبدأ</span><span><i style="background:#1d4a2c"></i>معتمد</span>'+(showRev?'<span><i style="background:#1b6a96"></i>'+lRev+'</span>':'')+(showSub?'<span><i style="background:#d99a1e"></i>'+lSub+'</span>':'')+'<span><i style="background:#9fb0bd"></i>مسودة</span></div></section>';}
 
 
@@ -1142,9 +1154,9 @@ function stList(sk,k){
  const u=S.user,ok=x=>k==='DONE'?['APPROVED','PUBLISHED'].includes(x.status):x.status===k;
  const L2=S.students.filter(x=>ok(x)&&(sk==='all'||x.stage===sk));
  const ttl=(k==='DONE'?'معتمد':ST_AR[k])+' — '+(sk==='all'?'كل المراحل':STAGE_AR[sk]);
- const ro=u.role==='deputy'&&k==='DRAFT';
- $('#stBody').innerHTML='<h3 style="margin:0 0 4px">'+esc(ttl)+' <span class="sub">('+L2.length+')</span></h3>'+(ro?'<p class="sub" style="margin:0 0 6px">عرض فقط: المسودات يحرّرها الموجه ويرسلها إليك للمراجعة.</p>':'')+
-  (L2.length?L2.slice(0,200).map(x=>'<div class="slc" data-k="'+x.status+'"><div><b>'+esc(x.name)+'</b><br><small>'+L(x.class)+' · '+STAGE_AR[x.stage]+'</small></div><div class="row" style="gap:8px"><span class="badge b-'+(x.status==='NONE'?'DRAFT':x.status)+'">'+ST_AR[x.status]+'</span><button class="btn" data-sv="'+esc(x.id)+'">عرض التقرير</button></div></div>').join('')+(L2.length>200?'<p class="sub">يعرض أول 200. استخدم البحث للباقي.</p>':''):'<p class="sub">لا توجد تقارير في هذه الحالة.</p>');
+ const ro=u.role==='deputy'&&k==='DRAFT',kk=k==='DONE'?'APPROVED':k;
+ $('#stBody').innerHTML='<h3 style="margin:0 0 4px">'+esc(ttl)+' <span class="sub">('+L2.length+')</span></h3><p class="why0">ℹ '+esc(stWhy(kk,false,L2[0]))+'</p>'+
+  (L2.length?L2.slice(0,200).map(x=>'<div class="slc" data-k="'+x.status+'"><div><b>'+esc(x.name)+'</b><br><small>'+L(x.class)+' · '+STAGE_AR[x.stage]+'</small><div class="why">'+esc(stWhy(x.status,x.printed,x))+'</div></div><div class="row" style="gap:8px"><span class="badge b-'+(x.status==='NONE'?'DRAFT':x.status)+'">'+ST_AR[x.status]+'</span><button class="btn" data-sv="'+esc(x.id)+'">عرض التقرير</button></div></div>').join('')+(L2.length>200?'<p class="sub">يعرض أول 200. استخدم البحث للباقي.</p>':''):'<p class="sub">لا توجد تقارير في هذه الحالة.</p>');
  $('#stBody').querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{$('#stDlg').close();await pick(b.dataset.sv,ro);});
  openDlg($('#stDlg'));}
 function openAppr(){apprState();renderAppr();openDlg($('#apprDlg'));}
@@ -1176,10 +1188,10 @@ function render(){
  '<div class="cols">'+
  '<section class="card c1"><div class="clsbox"><label for="clsSel" style="font-weight:700">الفصل</label><div class="clsrow"><button class="btn" id="clsPrev" type="button" aria-label="الفصل السابق" title="الفصل السابق">›</button><select id="clsSel">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<option value="'+esc(c)+'" data-cls="'+esc(c)+'"'+(c===S.cls&&!q?' selected':'')+'>'+L(c)+' ('+d+'/'+n.length+')</option>';}).join('')+'</select><button class="btn" id="clsNext" type="button" aria-label="الفصل التالي" title="الفصل التالي">‹</button></div>'+clsProgHtml(vis)+'</div>'+
   '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
- '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+stLbl(s)+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
+ '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'" title="'+esc(stWhy(s.status,s.printed,s))+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+stLbl(s)+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
  '<section class="card c2">'+(stu?
   '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+stLbl({status:S.status,printed:!!stu.printed})+'</span></div>'+
-  navHtml()+(editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
+  '<div class="why">ℹ '+esc(stWhy(S.status,!!stu.printed,stu))+'</div>'+navHtml()+(editable()?'':'<div class="sub">'+(['counselor','deputy','admin'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
   [['strength','fs-s','النقاط الإيجابية ونقاط القوة'],['improve','fs-i','نقاط تحتاج إلى دعم وتحسين'],['recommend','fs-r','التوصيات']].map(([c,k,t])=>
    '<fieldset class="'+k+'"><legend>'+t+' ('+S.items.filter(i=>i.category===c).length+'/'+MAX[c]+')</legend><div class="opts">'+optsHtml(c)+'</div>'+
    '</fieldset>').join('')+
