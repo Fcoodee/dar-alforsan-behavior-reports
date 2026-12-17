@@ -256,7 +256,7 @@ body{padding-bottom:52px}
 .sheet .ft{text-align:center;font-size:15.5px;font-weight:800}
 .sheet .sg{margin-top:auto;display:flex;align-items:flex-end;gap:14px;justify-content:space-between}
 .sheet .sc{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-size:13.5px}
-.sheet .sg{position:relative}.sheet .stamp{position:absolute;width:96px;height:96px;object-fit:contain;left:50%;bottom:-4px;transform:translateX(-50%) rotate(-6deg);opacity:.9;pointer-events:none}
+.sheet .stslot{width:0;position:relative;align-self:stretch;flex:0 0 0}.sheet .stamp2{position:absolute;bottom:2px;left:0;width:76px;height:76px;object-fit:contain;transform:translateX(-50%) rotate(-6deg);opacity:.92;pointer-events:none}.sheet .sg{position:relative}.sheet .stamp{position:absolute;width:96px;height:96px;object-fit:contain;left:50%;bottom:-4px;transform:translateX(-50%) rotate(-6deg);opacity:.9;pointer-events:none}
 .sheet .sc b{font-weight:800}.sheet .sn{min-height:18px;font-weight:700;color:#1d2b38}
 .sheet .sl{display:flex;align-items:flex-end;justify-content:center;width:78%;height:26px;border-bottom:1.5px solid #55697a;position:relative}.sheet .sl.hs{height:40px}.sheet .sigimg{max-height:38px;max-width:100%;object-fit:contain;margin-bottom:1px}
 .sheet .ps{text-align:center;font-size:11px;color:#4a5b69;margin-top:2px}
@@ -335,7 +335,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.30';
+const VERSION='v12.1.31';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -961,7 +961,8 @@ function signHtml(dept,stage,en,gender,branch,status){
  const sw=stage==='kg'?'رياض الأطفال':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
  const lab=en?['Student Counselor',tk==='diploma'?'Deputy Head (Diploma Section)':'Deputy Head',f?'Girls Schools Principal':'Boys Schools Principal']
   :[f?'الموجهة الطلابية':'الموجه الطلابي',(f?'وكيلة ':'وكيل ')+(tk==='diploma'?'قسم الدبلوما':tk==='special'?'قسم التربية الخاصة':sw),f?'مديرة مدارس البنات':'مدير مدارس البنين'];
- return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&(branch==='salihiyah-g'||(tk==='diploma'&&(!branch||branch==='salamah-b'))))).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').join('')+(ap&&tk==='diploma'&&(!branch||branch==='salamah-b')&&/^data:image\/png;base64,/.test(sg['ختم الدبلوما بنين (توقيع)']||'')?'<img class="stamp" src="'+sg['ختم الدبلوما بنين (توقيع)']+'" alt="">':'')+(branch==='salihiyah-g'&&(status==='APPROVED'||status==='PUBLISHED')?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
+ const gk=tk==='diploma'?'ختم السلامة بنات الدبلوما (توقيع)':'ختم السلامة بنات الأهلي (توقيع)',gst=ap&&branch==='salamah-g'&&(tk==='diploma'||tk==='ahli')&&/^data:image\/png;base64,/.test(sg[gk]||'')?'<div class="stslot"><img class="stamp2" src="'+sg[gk]+'" alt=""></div>':'';
+ return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&(branch==='salihiyah-g'||(tk==='diploma'&&(!branch||branch==='salamah-b'))))).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').map((h,i)=>i===1?h+gst:h).join('')+(ap&&tk==='diploma'&&(!branch||branch==='salamah-b')&&/^data:image\/png;base64,/.test(sg['ختم الدبلوما بنين (توقيع)']||'')?'<img class="stamp" src="'+sg['ختم الدبلوما بنين (توقيع)']+'" alt="">':'')+(branch==='salihiyah-g'&&(status==='APPROVED'||status==='PUBLISHED')?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
 function sheetHtml(name,items,cls,dept,stage,gender,branch,status){
  const en=isEnDept(dept),fem=gender==='f',T=en?(fem?T_EN_F:T_EN):(fem?T_AR_F:T_AR),lg=deptLogo(dept),sep=en?'border-right':'border-left';
  const g=c=>items.filter(i=>i.category===c).map(i=>i.text);
