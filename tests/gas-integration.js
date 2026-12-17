@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.31'), 'رقم الإصدار v12.1.31 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.32'), 'رقم الإصدار v12.1.32 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -511,6 +511,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(/بلا وكيل/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))) || /غير|لا تملك|متاح/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))), 'الدبلوما بنين: وكيل الأهلي لا يعتمدها');
     ok(__api.api_transition(M, 'DIPB-1', 'APPROVED').status === 'APPROVED', 'الدبلوما بنين: المدير يعتمد');
     ok(__api.api_transition(M, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: المدير يعيد للمسودة (بلا وكيل)');
+    { const n0 = data.Config.length; data.Config.push(['مدير المدرسة (EN)', 'Mr. Walid Haidar', 'x'], ['الدبلوما - الموجه', '', 'x']); cacheMap.delete('cfg_sign#n'); bustTbl();
+      const sg = __api.api_me(M).signatures; data.Config.length = n0; cacheMap.delete('cfg_sign#n');
+      ok(sg['مدير المدرسة (EN)'] === 'Mr. Waleed Bin Essa Haider' && sg['الدبلوما - الموجه'] === 'Mr. Tarek Bin Mansour' && sg['الأهلي - الثانوي - الوكيل'] === 'أ. البدر عبده الشريف' && sg['مديرة فرع السلامة بنات'] === 'أ. ملاك سعد المطيري', 'التوقيعات: الاسم القديم/الفارغ في Config لا يطغى على الأسماء المعتمدة'); }
     data.Students.pop(); data.Staff.pop(); bustTbl(); }
   ok(__api.api_transition(M, sid, 'SUBMITTED', 'يرجى مراجعة العبارات').status === 'SUBMITTED', 'المدير يعيد المعتمد للوكيل بسبب مكتوب');
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد تقريراً بانتظار الوكيل إلى المسودة (مراقبة لا تداخل)');
