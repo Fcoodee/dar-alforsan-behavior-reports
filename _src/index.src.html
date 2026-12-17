@@ -36,7 +36,7 @@ h1{margin:0;font-size:21px;font-weight:800}
 .clsbox{display:flex;flex-direction:column;gap:6px}.clsrow{display:flex;gap:6px;align-items:stretch}.clsrow select{flex:1;min-width:0;min-height:48px;border:1px solid #9fb0bd;border-radius:8px;padding:0 6px;font:inherit;font-size:14px;font-weight:700;background:#fff}.clsrow .btn{min-width:44px;font-size:20px;padding:0}
 .cprog{display:flex;align-items:center;gap:8px}.cprog .bar{flex:1;height:8px}.cprog small{white-space:nowrap;color:var(--mut);font-weight:700}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg2 .btn{padding:0 8px;font-size:13px}
-.st2{flex-wrap:nowrap;gap:8px;min-height:44px;padding:4px 10px;border-inline-start:5px solid #c3cfd8}.st2 b{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st2 .badge{font-size:11.5px;padding:2px 8px;white-space:nowrap}
+.st2{flex-wrap:nowrap;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border-inline-start:5px solid #c3cfd8}.st2 b{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.35}.st2 .badge{font-size:11.5px;padding:2px 8px;white-space:nowrap}
 .st2.k-DRAFT{border-inline-start-color:#8a99a6}.st2.k-SUBMITTED{border-inline-start-color:#d99a1e}.st2.k-REVIEWED{border-inline-start-color:#1b6a96}.st2.k-APPROVED,.st2.k-PUBLISHED{border-inline-start-color:#1d4a2c}.st2.sel{background:#e1eef8;border-color:#14425f;border-inline-start-color:#14425f}
 .navb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f4f8fb;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.navb .sub{flex:1;text-align:center;font-weight:700}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
@@ -335,7 +335,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.28';
+const VERSION='v12.1.29';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
