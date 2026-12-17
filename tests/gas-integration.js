@@ -215,7 +215,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(shAr.replace(/<[^>]+>/g, '').includes('تقرير الأداء السلوكي - الفترة الأولى - الفصل الدراسي الأول 1448-1449هـ / 2026-2027م') && shAr.includes('السلامة - مسار التعليم الأهلي - بنين') && !shAr.includes('بتاريخ:') && shAr.includes('يسعدنا أن نتوجه إليكم') && !shAr.includes('في ختام رحلة'), 'العنوان بلا سطر تاريخ، والمقدمة تبدأ بـ«يسعدنا أن نتوجه إليكم»');
   ok(/تاريخ الطباعة: \S+ \d+ [\u0621-\u064A ]+ \d{4} هـ الموافق \d+ \S+ \d{4}م · \d+:\d\d/.test(shAr.replace(/<[^>]*>/g, '')) && /Printed: \w+,? \d+ \w+ \d{4} · \d+ [A-Za-z -]+ \d{4} AH · \d+:\d\d/.test(shEn.replace(/<[^>]*>/g, '')), 'تاريخ الطباعة المرن: اليوم + هجري + ميلادي + الوقت (عربي وإنجليزي)');
   ok(shAr.includes('الموجه الطلابي') && shAr.includes('وكيل المرحلة الابتدائية') && shAr.includes('مدير مدارس البنين') && shAr.includes('أ. أحمد كمال خلاف') && shAr.includes('أ. محمد بن ناصر آل عامر') && shAr.includes('أ. وليد بن عيسى حيدر'), 'التوقيعات (الأهلي/الابتدائي): الموجه والوكيل والمدير بأسمائهم من Config');
-  ok(shEn.includes('Student Counselor') && shEn.includes('Deputy Head (Diploma Section)') && shEn.includes('Boys Schools Principal') && shEn.includes('Mr. Waleed bin Essa Haider') && !shEn.includes('أحمد كمال') && !shEn.includes('Printed: Printed'), 'توقيعات الدبلوما: مسمّيات إنجليزية بلا أسماء موجّه/وكيل الأهلي');
+  ok(shEn.includes('Student Counselor') && !shEn.includes('Deputy Head') && shEn.includes('Boys Schools Principal') && shEn.includes('Mr. Waleed Bin Essa Haider') && !shEn.includes('أحمد كمال') && !shEn.includes('Printed: Printed'), 'توقيعات الدبلوما بنين: موجه ومدير فقط (بلا وكيل) بمسمّيات إنجليزية');
   const shMid = await p.evaluate(() => sheetHtml('طالب', [], 'الأول المتوسط أ', 'الأهلي', 'middle'));
   ok(shMid.includes('وكيل المرحلة المتوسطة') && !shMid.includes('أحمد كمال') && !shMid.includes('آل عامر') && shMid.includes('أ. وليد بن عيسى حيدر'), 'توقيعات المتوسط: أسماء الموجه والوكيل فارغة (خط توقيع) ومدير المدرسة موجود');
   ok(shAr.includes('ونأمل استثمار الوقت') && !shAr.includes('الصيفية') && !shAr.includes('الخريف') && shEn.includes('We hope this time will be well used') && !/summer|autumn/.test(shEn), 'الخاتمة: «استثمار الوقت» بدل ذكر الإجازة');
@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.29'), 'رقم الإصدار v12.1.29 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.30'), 'رقم الإصدار v12.1.30 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -498,6 +498,17 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');
   ok(/للوكيل فقط/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد للمسودة في فرع فيه وكيل');
   ok(/سبب/.test(err(() => __api.api_transition(M, sid, 'SUBMITTED', ''))), 'الإعادة للوكيل تتطلب سبباً مكتوباً');
+  { const bustTbl = () => { for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k); };
+    // الدبلوما بنين (السلامة): بلا وكيل ← الإرسال يحيل للمدير، والمدير يعتمد ويعيد للمسودة
+    data.Students.push(['DIPB-1', 'الدبلوما الأمريكية', 'ابتدائي', 'Grade 3', 'A', 'Student D', '', 'نعم']);
+    data.Staff.push(['موجه قسم الدبلوما', 'موجه قسم الدبلوما', '', '', '5555', 'نعم']); bustTbl();
+    const DC = T('موجه قسم الدبلوما', '5555'); fill(DC, 'DIPB-1');
+    const r1 = __api.api_transition(DC, 'DIPB-1', 'SUBMITTED');
+    ok(r1.status === 'REVIEWED', 'الدبلوما بنين: الإرسال يُحال مباشرة للمدير (بلا وكيل)');
+    ok(/بلا وكيل/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))) || /غير|لا تملك|متاح/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))), 'الدبلوما بنين: وكيل الأهلي لا يعتمدها');
+    ok(__api.api_transition(M, 'DIPB-1', 'APPROVED').status === 'APPROVED', 'الدبلوما بنين: المدير يعتمد');
+    ok(__api.api_transition(M, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: المدير يعيد للمسودة (بلا وكيل)');
+    data.Students.pop(); data.Staff.pop(); bustTbl(); }
   ok(__api.api_transition(M, sid, 'SUBMITTED', 'يرجى مراجعة العبارات').status === 'SUBMITTED', 'المدير يعيد المعتمد للوكيل بسبب مكتوب');
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد تقريراً بانتظار الوكيل إلى المسودة (مراقبة لا تداخل)');
   const rm = __api.api_remind(M), rm2 = __api.api_remind(M);

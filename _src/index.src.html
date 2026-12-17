@@ -335,7 +335,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.29';
+const VERSION='v12.1.30';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -346,13 +346,13 @@ const STAGE_AR={kg:'رياض الأطفال',primary:'الابتدائي',middle
 const ROLE_AR={counselor:'موجه طلابي',deputy:'وكيل شؤون الطلاب',principal:'مدير المدرسة',admin:'مدير النظام'};
 const stLbl=s=>{const k=typeof s==='string'?s:s.status,pr=typeof s==='string'?false:s.printed;return k==='PUBLISHED'?(pr?'صدر · طُبع':'صدر · بانتظار الطباعة'):k==='APPROVED'&&pr?'معتمد · طُبع':ST_AR[k];};
 const femUser=()=>!!(S.user&&S.user.branches&&S.user.branches.length&&S.user.branches.every(b=>b.gender==='f'));
-function stWhy(st,printed,s){const r=(S.user||{}).role,f=femUser(),ct=f?'الموجهة':'الموجه',dp=f?'الوكيلة':'الوكيل',pr=f?'المديرة':'المدير',nd=!!(s&&s.branch==='salihiyah-g'),to=nd?'لمديرة المدرسة':f?'للوكيلة':'للوكيل',mine=r==='counselor',dep=r==='deputy';
+function stWhy(st,printed,s){const r=(S.user||{}).role,f=femUser(),ct=f?'الموجهة':'الموجه',dp=f?'الوكيلة':'الوكيل',pr=f?'المديرة':'المدير',nd=noDepS(s),pm=s&&s.gender==='f'||(s&&s.branch&&s.branch!=='salamah-b')?'مديرة':'مدير',to=nd?'ل'+pm+' المدرسة':f?'للوكيلة':'للوكيل',mine=r==='counselor',dep=r==='deputy';
  switch(st){
   case'NONE':return 'لم تُكتب أي عبارات لهذا الطالب بعد.';
   case'DRAFT':return mine?'مسودة محفوظة ولم تُرسل بعد: تلزم مراجعتها ثم إرسالها '+to+' للاعتماد.':dep?'لم يُرسله '+ct+' بعد، ويصلك للاعتماد بعد إرساله فقط (عرض فقط).':'لم يُرسله '+ct+' بعد؛ ما زال مسودة عنده.';
   case'SUBMITTED':return mine?'أُرسل إلى '+dp+' وينتظر اعتماده؛ التقرير مقفل ولا يُعدَّل.':dep?'بانتظار مراجعتك: اعتمده أو أعده للمسودة بسبب مكتوب.':'بانتظار اعتماد '+dp+' (دورك مراقبة، ويمكنك التذكير).';
-  case'REVIEWED':return mine?'أُرسل لمديرة المدرسة (لا وكيلة في هذا الفرع) وينتظر اعتمادها.':r==='principal'?'بانتظار اعتمادك.':'بانتظار اعتماد '+pr+'.';
-  case'APPROVED':return (mine||dep)?'معتمد'+(printed?' وطُبع':'')+': يمكنك تصديره (صدر) أو طباعته.':'اعتمده '+(nd?'مديرة المدرسة':dp)+(printed?' وطُبع.':'.');
+  case'REVIEWED':return mine?'أُرسل ل'+pm+' المدرسة (لا وكيل في هذا الفرع/القسم) وينتظر اعتماد'+(pm==='مديرة'?'ها':'ه')+'.':r==='principal'?'بانتظار اعتمادك.':'بانتظار اعتماد '+pr+'.';
+  case'APPROVED':return (mine||dep)?'معتمد'+(printed?' وطُبع':'')+': يمكنك تصديره (صدر) أو طباعته.':'اعتمده '+(nd?pm+' المدرسة':dp)+(printed?' وطُبع.':'.');
   case'PUBLISHED':return 'صدر: جاهز للتسليم، '+(printed?'وقد طُبع.':'وبانتظار الطباعة.');
  }return '';}
 const ST_AR={NONE:'لم يبدأ',DRAFT:'مسودة',SUBMITTED:'بانتظار الوكيل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
@@ -515,7 +515,7 @@ function dashHtml(){
  const SC={primary:'#2e7d4f',middle:'#1b6a96',secondary:'#7a4fa3'};
  const rowsSt=(r=>r.length?r:st)(st.filter(x=>S.stats&&S.stats.stages&&S.stats.stages[x]));
  const bk=(u.branches||[]).map(b=>b.key),noDep=!bk.length||bk.includes('all')||bk.includes('salihiyah-g'),onlyNoDep=bk.length>0&&bk.every(k=>k==='salihiyah-g'),showSub=!onlyNoDep||tot.SUBMITTED>0,showRev=noDep||tot.REVIEWED>0;
- const lSub=fem?'بانتظار الوكيلة':'بانتظار الوكيل',lRev=u.role==='principal'&&bk.includes('salihiyah-g')?'بانتظار اعتمادك':fem?'بانتظار المديرة':'بانتظار المدير',lDraft='مسودة (لم تُرسل)';
+ const lSub=fem?'بانتظار الوكيلة':'بانتظار الوكيل',lRev=u.role==='principal'?'بانتظار اعتمادك':fem?'بانتظار المديرة':'بانتظار المدير',lDraft='مسودة (لم تُرسل)';
  let msg='';
  if(u.role==='counselor')msg='أرسلتَ <b>'+sent(tot)+'</b> من <b>'+tot.total+'</b> تقريراً، والمتبقي لك <b>'+(tot.total-sent(tot))+'</b>.';
  else if(u.role==='deputy')msg='بانتظار مراجعتك واعتمادك <b>'+tot.SUBMITTED+'</b> تقريراً، ولم يصلك بعد <b>'+(tot.total-sent(tot))+'</b> من أصل <b>'+tot.total+'</b>.';
@@ -949,6 +949,7 @@ function printStamp(en){ // تاريخ ووقت الطباعة: اليوم + ه�
  return 'تاريخ الطباعة: '+dy+(hs?' '+hs:'')+(g?' الموافق '+g+'م':'')+(tm?' · '+tm:'');}
 const TRK_SHORT={ahli:'الأهلي',diploma:'الدبلوما',special:'التربية الخاصة'},STG_LBL={kg:'رياض الأطفال',primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي'};
 const BR_LBL={'salamah-b':'السلامة بنين','salamah-g':'السلامة بنات','salihiyah-g':'الصالحية بنات'},PRINC_KEY={'salihiyah-g':'مديرة فرع الصالحية','salamah-g':'مديرة فرع السلامة بنات'};
+const noDepS=x=>!!x&&(x.branch==='salihiyah-g'||((!x.branch||x.branch==='salamah-b')&&/diploma|دبلوما/i.test(x.department||'')));/* فروع/أقسام بلا وكيل: يعتمد المدير/ـة */
 const trackKey=d=>/diploma|دبلوما/i.test(d||'')?'diploma':/special|خاصة/i.test(d||'')?'special':'ahli';
 function signKey(branch,dept,stage,role){const tk=trackKey(dept),tr=TRK_SHORT[tk];
  if(!branch||branch==='salamah-b')return (tk==='ahli'?'الأهلي - '+(STG_LBL[stage]||'الابتدائي'):tr)+' - '+role;
@@ -960,7 +961,7 @@ function signHtml(dept,stage,en,gender,branch,status){
  const sw=stage==='kg'?'رياض الأطفال':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
  const lab=en?['Student Counselor',tk==='diploma'?'Deputy Head (Diploma Section)':'Deputy Head',f?'Girls Schools Principal':'Boys Schools Principal']
   :[f?'الموجهة الطلابية':'الموجه الطلابي',(f?'وكيلة ':'وكيل ')+(tk==='diploma'?'قسم الدبلوما':tk==='special'?'قسم التربية الخاصة':sw),f?'مديرة مدارس البنات':'مدير مدارس البنين'];
- return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&branch==='salihiyah-g')).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').join('')+(ap&&tk==='diploma'&&(!branch||branch==='salamah-b')&&/^data:image\/png;base64,/.test(sg['ختم الدبلوما بنين (توقيع)']||'')?'<img class="stamp" src="'+sg['ختم الدبلوما بنين (توقيع)']+'" alt="">':'')+(branch==='salihiyah-g'&&(status==='APPROVED'||status==='PUBLISHED')?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
+ return '<div class="sg">'+[[lab[0],cn,sg[signKey(branch,dept,stage,'الموجه')+' (توقيع)']],[lab[1],dn,sg[signKey(branch,dept,stage,'الوكيل')+' (توقيع)']],[lab[2],pn,sg[pk+' (توقيع)']]].filter((x,i)=>!(i===1&&(branch==='salihiyah-g'||(tk==='diploma'&&(!branch||branch==='salamah-b'))))).map(x=>'<div class="sc"><b>'+esc(x[0])+(en?'':' :')+'</b><span class="sn">'+(x[1]?esc(x[1]):'&nbsp;')+'</span><i class="sl'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?' hs':'')+'">'+(ap&&x[2]&&/^data:image\/png;base64,/.test(x[2])?'<img class="sigimg" src="'+x[2]+'" alt="">':'')+'</i>'+'</div>').join('')+(ap&&tk==='diploma'&&(!branch||branch==='salamah-b')&&/^data:image\/png;base64,/.test(sg['ختم الدبلوما بنين (توقيع)']||'')?'<img class="stamp" src="'+sg['ختم الدبلوما بنين (توقيع)']+'" alt="">':'')+(branch==='salihiyah-g'&&(status==='APPROVED'||status==='PUBLISHED')?'<img class="stamp" src="assets/stamp_salihiyah.png" alt="">':'')+'</div>';}
 function sheetHtml(name,items,cls,dept,stage,gender,branch,status){
  const en=isEnDept(dept),fem=gender==='f',T=en?(fem?T_EN_F:T_EN):(fem?T_AR_F:T_AR),lg=deptLogo(dept),sep=en?'border-right':'border-left';
  const g=c=>items.filter(i=>i.category===c).map(i=>i.text);
@@ -989,9 +990,9 @@ function optsHtml(cat){
 function actionsHtml(){
  const out=[],u=S.user.role,st=S.status;
  const t=TRANS[st]||{};
- const _cs=curStudent(),nod=_cs&&_cs.branch==='salihiyah-g';
+ const _cs=curStudent(),nod=noDepS(_cs),_pm=_cs&&(_cs.gender==='f'||(_cs.branch&&_cs.branch!=='salamah-b'))?'لمديرة':'لمدير';
  const back=st==='APPROVED'||st==='PUBLISHED';
- const lbl={SUBMITTED:back?'إعادة للوكيل':(nod?'إرسال لمديرة المدرسة للاعتماد':'إرسال للوكيل'),REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:(u==='deputy'?'اعتماد الوكيل':'اعتماد المدير'),PUBLISHED:'تصدير وتوليد PDF',DRAFT:'إعادة للمسودة'};
+ const lbl={SUBMITTED:back?'إعادة للوكيل':(nod?'إرسال '+_pm+' المدرسة للاعتماد':'إرسال للوكيل'),REVIEWED:'مراجعة واعتماد الوكيل',APPROVED:(u==='deputy'?'اعتماد الوكيل':'اعتماد المدير'),PUBLISHED:'تصدير وتوليد PDF',DRAFT:'إعادة للمسودة'};
  // المدير/المديرة مراقب: في فرع فيه وكيل يعيد للوكيل فقط (لا للمسودة)، وفي فرع بلا وكيلة يعيد للمسودة فقط
  const allow=to=>t[to].includes(u)&&!(u==='principal'&&((to==='DRAFT'&&!nod)||(to==='SUBMITTED'&&nod)));
  let needR=false;

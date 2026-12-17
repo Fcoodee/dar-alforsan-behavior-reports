@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.29';
+var VERSION = 'v12.1.30';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -22,7 +22,7 @@ var PERIODS = { S1P1: { semester: 'الفصل الدراسي الأول', label:
 var DEFAULT_PERIOD = 'S1P1';
 // أسماء الموقِّعين في أسفل التقرير. تُقرأ من ورقة Config (المفتاح = اسم الدور كما هنا، والقيمة = الاسم)، وهذه القيم افتراضية إن غاب المفتاح.
 // الخانة الفارغة تظهر خط توقيع بلا اسم. مدير المدرسة واحد لكل الأقسام.
-var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد بن عيسى حيدر', 'مدير المدرسة (EN)': 'Mr. Waleed bin Essa Haider' };
+var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. أحمد كمال خلاف', 'الأهلي - الابتدائي - الوكيل': 'أ. محمد بن ناصر آل عامر', 'مدير المدرسة': 'أ. وليد بن عيسى حيدر', 'مدير المدرسة (EN)': 'Mr. Waleed Bin Essa Haider' };
 var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
 var STAGES = ['kg', 'primary', 'middle', 'secondary'];
 // الفروع: بنين/بنات. خانة «الفرع» الفارغة = السلامة بنين (للتوافق مع البيانات الحالية).
@@ -33,6 +33,8 @@ function branchOf_(v) { var t = String(v === null || v === undefined ? '' : v).t
 /** الصفوف المختلطة (بنين وبنات) لكل فرع: الاستثناء الوحيد لقاعدة «جنس الفرع». الصالحية: من الأول إلى الثالث الابتدائي. */
 // فروع لا توجد فيها وكيلة: تنتقل التقارير المرسلة مباشرة إلى مديرة المدرسة
 var NO_DEPUTY = { 'salihiyah-g': true };
+// الدبلوما بنين (السلامة) بلا وكيل حالياً: يعتمد المدير. (على مستوى القسم لا الفرع)
+function noDep_(stu) { var b = branchOf_(stu.branch); return !!NO_DEPUTY[b] || (b === 'salamah-b' && /دبلوم|diploma/i.test(String(stu.department || stu['القسم'] || ''))); }
 // السلامة بنات: الروضة (تمهيدي/روضة/KG) والصفوف 1–3 بمسميات المصدر كما هي (الأهلي «الأول الابتدائية»، الخاصة «اولى ابتدائي»، الدبلوما «1 Grade»/«Grade 2»)
 var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) الابتدائي/,
   'salamah-g': /^(KG\b|تمهيدي|روضة|(الأول|الثاني|الثالث) الابتدائي|(اول[ىي]?|ثاني|ثالث) ابتدائي|[123] Grade\b|Grade [123]\b)/i };
@@ -962,7 +964,7 @@ function transition_(ctx, studentId, to, reason) {
     var allowed = (TRANSITIONS[rep.status] || {})[to];
     if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك.');
     if (to === 'DRAFT' && !trim_(reason)) throw new Error('سبب الإعادة مطلوب.');
-    var nd0 = !!NO_DEPUTY[branchOf_(stu.branch)];
+    var nd0 = noDep_(stu);
     if (ctx.role === 'principal') {  // مراقبة لا تداخل
       if (!nd0 && to === 'DRAFT') throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
       if (nd0 && to === 'SUBMITTED') throw new Error('هذا الفرع بلا وكيلة: الإعادة للمسودة.');
@@ -973,10 +975,10 @@ function transition_(ctx, studentId, to, reason) {
       (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
       if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
     }
-    if (to === 'APPROVED' && rep.status === 'SUBMITTED' && NO_DEPUTY[branchOf_(stu.branch)]) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
+    if (to === 'APPROVED' && rep.status === 'SUBMITTED' && noDep_(stu)) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
     var from = rep.status, auto = false;
     // فروع بلا وكيلة (الصالحية بنات): الإرسال يُحال مباشرة لمديرة المدرسة للاعتماد (REVIEWED) دون مرحلة الوكيل
-    if (to === 'SUBMITTED' && NO_DEPUTY[branchOf_(stu.branch)]) { to = 'REVIEWED'; auto = true; }
+    if (to === 'SUBMITTED' && noDep_(stu)) { to = 'REVIEWED'; auto = true; }
     var upd = { status: to, updatedAt: new Date() };
     if (auto) upd.reviewedBy = 'بدون وكيلة';
     else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
