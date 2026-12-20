@@ -100,6 +100,8 @@ label.o input{width:18px;height:18px;margin-top:2px;flex:none}
 .scaled .sheet{position:absolute;top:0;right:0;-webkit-transform:scale(var(--sc));transform:scale(var(--sc));-webkit-transform-origin:top right;transform-origin:top right}
 dialog{border:1px solid var(--line);border-radius:10px;max-width:760px;width:92%}
 #auditDlg{max-width:980px}.auw{max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#auditDlg .atabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#auditDlg .atabs .btn.sel{background:#14425f;color:#fff}#auditDlg .afl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px;font-size:13px}#auditDlg .afl select,#auditDlg .afl input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card,#fff);color:inherit}
+.sensb{display:inline-block;background:#c0392b;color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:800;margin-inline-start:6px}tr.asens td{background:#fdeceb!important}
 table.au{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}table.au th{position:sticky;top:0;background:#14425f;color:#fff;padding:8px 10px;text-align:right;z-index:1}table.au td{border-bottom:1px solid #e3eaf0;padding:6px 10px;text-align:right;vertical-align:middle}
 table.au tbody tr:nth-child(even) td{background:#fafcfd}table.au tr.aday td{background:#eaf3f9;color:#14425f;font-weight:800;padding:5px 10px;border-bottom:1px solid #c3d6e3}
 table.au .at{font-variant-numeric:tabular-nums;white-space:nowrap;color:#3d4e5c;direction:ltr;text-align:right}table.au .ag{color:#3d4e5c;font-size:12px;word-break:break-all}table.au .ad{color:#3d4e5c;font-size:12.5px}
@@ -335,7 +337,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.34';
+const VERSION='v12.1.35';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -450,7 +452,7 @@ const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,la
  const start=l=>{q.push(l||'');lab();clearTimeout(ht);ht=null;fz=0;if(++n===1&&!on){const now=performance.now();if(!(now-lastEnd<700))t0=now;clearTimeout(t);t=setTimeout(show,Math.max(0,150-(now-t0)));}};
  const end=l=>{const ix=q.lastIndexOf(l||'');if(ix>=0)q.splice(ix,1);lab();if(--n>0)return;n=0;det=null;q.length=0;lastEnd=performance.now();fz=lastEnd;if(on){tick();ht=setTimeout(()=>{if(n===0)hide();},Math.max(600,400-(Date.now()-since)));}else{clearTimeout(t);t=null;}};
  return{run:async(f,l)=>{start(l);try{return await f();}finally{end(l);}},set:(l,d,t)=>{det={l,d,t};lab();},active:()=>n>0};})();
-const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
+const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
 const TO_AR={SUBMITTED:'إرسال للاعتماد',REVIEWED:'مراجعة التقرير',APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',PUBLISHED:'تصدير (صدر)'};
 const taskLabel=(fn,a)=>{const n=Array.isArray(a[1])?a[1].length:0;
  if(fn==='api_transition')return (TO_AR[a[2]]||'تنفيذ إجراء')+' — تقرير واحد';
@@ -464,7 +466,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a),taskLa
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -508,7 +510,7 @@ function adminPanelHtml(){
  return '<section class="card admp" aria-label="لوحة مدير النظام"><h2 style="margin:0 0 8px;font-size:18px">لوحة مدير النظام</h2><div class="tiles">'+
   '<div class="tile"><b>تبديل القسم</b><div class="row">'+seg+'</div><small>يصفّي قوائم الطلاب والفصول أدناه (الإحصاءات تشمل كل الأقسام).</small></div>'+
   '<div class="tile"><b>لمحة النظام</b><table class="dt"><thead><tr><th>الفرع</th><th>الطلاب</th><th>بانتظار</th><th>معتمد</th></tr></thead><tbody>'+Object.keys(by).map(k=>'<tr><th scope="row">'+esc(k)+'</th><td>'+by[k].n+'</td><td>'+by[k].wait+'</td><td>'+by[k].ok+'</td></tr>').join('')+'</tbody></table></div>'+
-  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق</button><button type="button" class="btn" id="t-health">صحة النظام</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
+  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-health">صحة النظام</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
   '</div></section>';}
 function maintHtml(){
  if(S.user.role!=='admin')return '';
@@ -1265,13 +1267,41 @@ function bind(){
  const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
  const tp=$('#t-pins');if(tp)tp.onclick=openPins;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
- const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جارٍ الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;
+ const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جارٍ الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;refreshSensBadge();
  const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
- const au=$('#audit');if(au)au.onclick=async()=>{const rows=await B.audit();
-  const AA={LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],SAVE:['حفظ بنود','a-sv'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],BULK_TRANSITION:['نقل جماعي','a-bk'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin']};
+ const au=$('#audit');if(au)au.onclick=async()=>{if(S.user.role==='admin'&&!B.isMock)return openAuditAdmin();const rows=await B.audit();
+  const AA={LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],SAVE:['حفظ بنود','a-sv'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],BULK_TRANSITION:['نقل جماعي','a-bk'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],LOGOUT:['خروج','a-x'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
   const day=x=>x.ts.slice(0,10),tm=x=>x.ts.slice(11,19);let last='';
   $('#auditBody').innerHTML='<h3 style="margin:0 0 4px">سجل التدقيق <span class="sub">(آخر '+rows.length+' إجراءً، الأحدث أولاً)</span></h3><div class="auw"><table class="au"><thead><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr></thead><tbody>'+rows.map(x=>{const a=AA[x.action]||[x.action,'a-x'],nd=day(x)!==last;last=day(x);
    return (nd?'<tr class="aday"><td colspan="5">'+esc(day(x))+'</td></tr>':'')+'<tr class="'+a[1]+'"><td class="at">'+esc(tm(x))+'</td><td class="aw"><b>'+esc(x.email)+'</b></td><td><span class="abg '+a[1]+'" title="'+esc(x.action)+'">'+esc(a[0])+'</span></td><td class="ag">'+esc(x.target)+'</td><td class="ad">'+esc(x.detail)+'</td></tr>';}).join('')+'</tbody></table></div>';openDlg($('#auditDlg'));};
+}
+
+/* ═════════ سجل التدقيق لمدير النظام: تبويبات + شارة «حدث حساس» ═════════ */
+const AUD_ACT={LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],LOGOUT:['خروج','a-x'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
+const AUD_ST={DRAFT:'مسودة',SUBMITTED:'أُرسل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
+const AUD_ROLE={counselor:'موجه',deputy:'وكيل',principal:'مدير',admin:'مدير النظام'};
+const audS={tab:'sec',days:7,actor:'',busy:false};
+let sensN=0,sensT=0;
+function paintSens(){const b=$('#sensB');if(!b)return;b.hidden=!sensN;b.textContent=sensN+' حدث حساس';}
+async function refreshSensBadge(){if(B.isMock||!$('#sensB'))return;paintSens();if(Date.now()-sensT<90000)return;sensT=Date.now();try{const r=await B.auditViewQ({tab:'sec',days:7,limit:1});sensN=r.sensitive||0;paintSens();}catch(e){sensT=0;}}
+async function openAuditAdmin(){audS.tab=audS.tab||'sec';await renderAuditAdmin();openDlg($('#auditDlg'));}
+async function renderAuditAdmin(){
+ const body=$('#auditBody');let r;
+ try{r=await B.auditView({tab:audS.tab,days:audS.days,actor:audS.actor,limit:300});}catch(e){body.innerHTML='<p class="err">'+esc(e.message)+'</p>';return;}
+ const tabs=[['sec','أمن الحسابات'],['login','الدخول'],['rep','حركة التقارير']];
+ const day=x=>x.ts.slice(0,10),tm=x=>x.ts.slice(11,19);let last='';
+ const tbl=rows=>rows.length?'<div class="auw"><table class="au"><thead><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr></thead><tbody>'+rows.map(x=>{const a=AUD_ACT[x.action]||[x.action,'a-x'],nd=day(x)!==last;last=day(x);
+  const det=x.action==='TRANSITION'?x.detail.replace(/\b(DRAFT|SUBMITTED|REVIEWED|APPROVED|PUBLISHED)\b/g,m=>AUD_ST[m]):x.detail;
+  return (nd?'<tr class="aday"><td colspan="5">'+esc(day(x))+'</td></tr>':'')+'<tr class="'+a[1]+(x.sens?' asens':'')+'"><td class="at">'+esc(tm(x))+'</td><td class="aw"><b>'+esc(x.email)+'</b>'+(AUD_ROLE[x.role]?' <small>('+AUD_ROLE[x.role]+')</small>':'')+'</td><td><span class="abg '+a[1]+'" title="'+esc(x.action)+'">'+esc(a[0])+'</span>'+(x.sens?'<span class="sensb" title="'+esc(x.sens)+'">حدث حساس</span>':'')+'</td><td class="ag">'+esc(x.target)+'</td><td class="ad">'+esc(x.sens&&!x.detail?x.sens:det)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="sub">لا سجلات ضمن هذه الفترة.</p>';
+ let extra='';
+ if(r.tab==='login'){const ll=r.lastLogins||[];extra='<h4 style="margin:10px 0 4px">آخر دخول لكل حساب <span class="sub">(ضمن آخر '+r.scanned+' سجل؛ الأقدم أولاً)</span></h4><div class="auw" style="max-height:26vh"><table class="au"><thead><tr><th>الحساب</th><th>الدور</th><th>الفرع</th><th>آخر دخول</th></tr></thead><tbody>'+ll.map(u=>'<tr><td><b>'+esc(u.username)+'</b></td><td>'+esc(AUD_ROLE[u.role]||u.role)+'</td><td class="ag">'+esc(u.branch)+'</td><td class="at">'+(u.last?esc(u.last.replace('T',' ')):'<span class="pmute">لم يدخل ضمن الفترة المفحوصة</span>')+'</td></tr>').join('')+'</tbody></table></div><h4 style="margin:10px 0 4px">سجل الدخول والخروج</h4>';}
+ if(r.tab==='rep'){const d=r.daily||[];extra='<h4 style="margin:10px 0 4px">حصيلة يومية <span class="sub">(بحسب النقلات المسجّلة)</span></h4><div class="auw" style="max-height:22vh"><table class="au"><thead><tr><th>اليوم</th><th>أُرسل</th><th>بانتظار المدير</th><th>اعتُمد</th><th>صدر</th><th>أُعيد للمسودة</th></tr></thead><tbody>'+(d.length?d.map(x=>'<tr><td class="at">'+esc(x.day)+'</td><td>'+x.sent+'</td><td>'+x.reviewed+'</td><td>'+x.approved+'</td><td><b>'+x.published+'</b></td><td>'+x.returned+'</td></tr>').join(''):'<tr><td colspan="6" class="sub">لا نقلات ضمن الفترة.</td></tr>')+'</tbody></table></div><h4 style="margin:10px 0 4px">التفصيل</h4>';}
+ body.innerHTML='<h3 style="margin:0 0 4px">سجل التدقيق'+(r.sensitive?'<span class="sensb">'+r.sensitive+' حدث حساس خلال '+r.days+' أيام</span>':'')+'</h3>'+
+  '<div class="atabs" role="tablist">'+tabs.map(([k,t])=>'<button type="button" role="tab" class="btn'+(audS.tab===k?' sel':'')+'" data-at="'+k+'" aria-selected="'+(audS.tab===k)+'">'+t+'</button>').join('')+'</div>'+
+  '<div class="afl"><label>الفترة <select id="audDays">'+[1,7,30,90].map(n=>'<option value="'+n+'"'+(audS.days===n?' selected':'')+'>'+(n===1?'آخر يوم':'آخر '+n+' يوماً')+'</option>').join('')+'</select></label><label>الحساب <input id="audActor" type="text" placeholder="اسم الحساب (مطابق تماماً)" value="'+esc(audS.actor)+'"></label><button type="button" class="btn" id="audGo">تطبيق</button></div>'+extra+tbl(r.rows);
+ body.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{audS.tab=b.dataset.at;renderAuditAdmin();});
+ const go=()=>{audS.days=parseInt($('#audDays').value,10)||7;audS.actor=$('#audActor').value.trim();renderAuditAdmin();};
+ $('#audGo').onclick=go;$('#audDays').onchange=go;$('#audActor').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};
 }
 
 /* ═════════ التصدير الجماعي: PDF لكل طالب (ملف مضغوط) — توليد داخل المتصفح بلا خادم ═════════ */

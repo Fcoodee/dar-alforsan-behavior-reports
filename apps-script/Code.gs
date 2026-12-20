@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.34';
+var VERSION = 'v12.1.35';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -484,7 +484,7 @@ function api_resetPins(token, usernames) {
   table_('Staff').filter(function (r) { return want[trim_(r.username)] && truthy_(r.active) && roleInfo_(r.role).role !== 'admin' && pinScope_(c, r); }).forEach(function (r) {
     var pin = randomPin_(6); setCells_('Staff', r._row, { pin: newPinLine_(pin) }); out.push({ username: trim_(r.username), pin: pin });
   });
-  bust_('Staff'); audit_(c.username, 'RESET_PINS', 'Staff', out.length + ' حساب');
+  bust_('Staff'); audit_(c.username, 'RESET_PINS', 'Staff', out.length + ' حساب: ' + out.map(function (x) { return x.username; }).join('، ').slice(0, 400));
   return out;
 }
 /** (قديمة) إعادة تعيين الكل دفعة واحدة، لمدير النظام فقط. */
@@ -613,6 +613,10 @@ function api_login(username, pin) {
   if (!s || (needsPin_(s) && !pinOk_(s.pin, pin))) {
     cache.put(key, String(fails + 1), LOCK_SECONDS);
     cache.put('fail_all', String(failsAll + 1), LOCK_SECONDS);
+    try {
+      audit_(trim_(username).slice(0, 60), 'LOGIN_FAIL', s ? 'رمز خاطئ' : 'حساب غير معروف', '');
+      if (fails + 1 === MAX_FAILS) audit_(trim_(username).slice(0, 60), 'LOGIN_LOCK', '-', 'قُفل الدخول ' + LOCK_SECONDS + ' ثانية بعد ' + MAX_FAILS + ' محاولات خاطئة');
+    } catch (e) {}
     throw new Error(s ? 'رمز العبور خاطئ. الرجاء التواصل مع مدير المدرسة أو مدير النظام لطلب رمز العبور أو لإعادة تعيينه.' : 'بيانات الدخول غير صحيحة.');
   }
   cache.remove(key);
@@ -687,6 +691,10 @@ function api_adminLogin(pin, section) {
     .sort(function (a, b) { return (roleInfo_(a.role).role === 'admin' ? 0 : 1) - (roleInfo_(b.role).role === 'admin' ? 0 : 1); })[0];
   if (!hit) {
     cache.put('fail_land', String(fails + 1), LOCK_SECONDS); cache.put('fail_all', String(failsAll + 1), LOCK_SECONDS);
+    try {
+      audit_('(الهبوط)', 'LOGIN_FAIL', 'landing', 'رمز غير صحيح من صفحة الهبوط');
+      if (fails + 1 === MAX_FAILS) audit_('(الهبوط)', 'LOGIN_LOCK', 'landing', 'قُفل دخول الهبوط ' + LOCK_SECONDS + ' ثانية');
+    } catch (e) {}
     throw new Error('الرمز غير صحيح.');
   }
   cache.remove('fail_land');
@@ -697,7 +705,14 @@ function api_adminLogin(pin, section) {
 /** تنبيهات الإعداد للوحة مدير النظام (لا أسماء ولا رموز). */
 function api_health(token) { adminCtx_(token); return checkSetup(); }
 
-function api_logout(token) { if (token) CacheService.getScriptCache().remove('tok_' + token); return true; }
+function api_logout(token) {
+  if (token) {
+    var cache = CacheService.getScriptCache(), raw = cache.get('tok_' + token);
+    try { if (raw) audit_(JSON.parse(raw).username, 'LOGOUT', '-', ''); } catch (e) {}
+    cache.remove('tok_' + token);
+  }
+  return true;
+}
 
 /* ───────────── الصلاحيات ───────────── */
 
@@ -792,6 +807,54 @@ function api_audit(token) {
     var ts = a.ts instanceof Date ? Utilities.formatDate(a.ts, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") : trim_(a.ts);
     return { ts: ts, email: a.email, action: a.action, target: a.target, detail: a.detail };
   });
+}
+
+/* ───────── عرض سجل التدقيق لمدير النظام بتبويبات (أمن الحسابات / الدخول / حركة التقارير) ─────────
+ * لا رموز ولا أسماء طلاب: الأهداف معرّفات داخلية. «حدث حساس» = مدير/مديرة غيّر رمزاً، قفل دخول، تبديل مستخدم، وضع الاختبار. */
+var AUDIT_TABS = {
+  sec: ['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
+  login: ['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN', 'LOGOUT', 'LOGIN_FAIL', 'LOGIN_LOCK'],
+  rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND']
+};
+function auditSens_(action, actorRole) {
+  if (['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS'].indexOf(action) >= 0 && actorRole === 'principal') return 'مدير/مديرة غيّر رمز عبور';
+  if (action === 'LOGIN_LOCK') return 'قفل دخول بعد محاولات خاطئة';
+  if (action === 'SWITCH_USER') return 'تبديل مستخدم (وضع الاختبار)';
+  if (action === 'TEST_MODE_ON' || action === 'TEST_MODE_OFF') return 'تغيير وضع الاختبار';
+  return '';
+}
+function api_auditView(token, o) {
+  adminCtx_(token); o = o || {};
+  var tab = AUDIT_TABS[o.tab] ? o.tab : 'sec';
+  var days = Math.min(Math.max(parseInt(o.days, 10) || 7, 1), 90), limit = Math.min(Math.max(parseInt(o.limit, 10) || 200, 1), 500);
+  var since = Date.now() - days * 86400000, actor = trim_(o.actor || '');
+  var staff = {}, branchOf = {};
+  table_('Staff').forEach(function (r) { var u = trim_(r.username); if (!u) return; staff[u] = roleInfo_(r.role).role; var cx = null; try { cx = ctxOfRow_(r); } catch (e) {} branchOf[u] = cx ? cx.branches.join('+') : trim_(r.branch); });
+  var branch = trim_(o.branch || ''), allRows = table_('Audit').slice(-4000);
+  var fmt = function (a) { return a.ts instanceof Date ? Utilities.formatDate(a.ts, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") : trim_(a.ts); };
+  var t0 = function (a) { return a.ts instanceof Date ? a.ts.getTime() : new Date(trim_(a.ts)).getTime(); };
+  var sensCount = 0, rows = [], daily = {}, lastLogin = {};
+  for (var i = allRows.length - 1; i >= 0; i--) {
+    var a = allRows[i], act = trim_(a.action), who = trim_(a.email), t = t0(a);
+    if (['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN'].indexOf(act) >= 0 && !lastLogin[who]) lastLogin[who] = fmt(a);
+    if (t < since) continue;
+    var why = auditSens_(act, staff[who]);
+    if (why) sensCount++;
+    if (AUDIT_TABS[tab].indexOf(act) < 0) continue;
+    if (actor && who !== actor) continue;
+    if (branch && (branchOf[who] || '').split('+').indexOf(branch) < 0) continue;
+    if (tab === 'rep' && act === 'TRANSITION') {
+      var m = String(a.detail || '').match(/->\s*([A-Z]+)(?:\s|$|\()/g), to = m ? m[m.length - 1].replace(/[^A-Z]/g, '') : '';
+      var d = fmt(a).slice(0, 10), dd = daily[d] || (daily[d] = { SUBMITTED: 0, REVIEWED: 0, APPROVED: 0, PUBLISHED: 0, DRAFT: 0 });
+      if (to && dd[to] !== undefined) dd[to]++;
+    }
+    if (rows.length < limit) rows.push({ ts: fmt(a), email: who, role: staff[who] || '', branch: branchOf[who] || '', action: act, target: trim_(a.target), detail: trim_(a.detail), sens: why });
+  }
+  var out = { tab: tab, days: days, rows: rows, sensitive: sensCount, scanned: allRows.length };
+  if (tab === 'rep') out.daily = Object.keys(daily).sort().reverse().map(function (d) { return { day: d, sent: daily[d].SUBMITTED, reviewed: daily[d].REVIEWED, approved: daily[d].APPROVED, published: daily[d].PUBLISHED, returned: daily[d].DRAFT }; });
+  if (tab === 'login') out.lastLogins = Object.keys(staff).filter(function (u) { return staff[u] !== 'admin'; }).map(function (u) { return { username: u, role: staff[u], branch: branchOf[u] || '', last: lastLogin[u] || '' }; })
+    .sort(function (x, y) { return (x.last || '').localeCompare(y.last || ''); });
+  return out;
 }
 
 function api_getReport(token, studentId) { return getReport_(ctx_(token), studentId); }
@@ -1298,7 +1361,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

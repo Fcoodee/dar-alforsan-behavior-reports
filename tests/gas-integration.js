@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.34'), 'رقم الإصدار v12.1.34 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.35'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -433,6 +433,13 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(runR.n >= 1 && runR.count === runR.n && runR.skipped === 1 && /\.pdf$|\.zip$/.test(runR.name), 'التصدير الجماعي: يشمل المعتمد/المنشور فقط ويتخطّى غيره (' + JSON.stringify(runR) + ')');
   ok(perrs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'Pages: لا أخطاء JavaScript ' + JSON.stringify(perrs));
   await plogin('مدير النظام');
+  await pp.waitForSelector('#t-audit');
+  await pp.click('#t-audit'); await pp.waitForSelector('#auditBody .atabs');
+  { const t = await pp.textContent('#auditBody'); ok(t.includes('أمن الحسابات') && t.includes('الدخول') && t.includes('حركة التقارير'), 'مدير النظام: سجل التدقيق بثلاثة تبويبات');
+    await pp.click('[data-at="login"]'); await pp.waitForSelector('#auditBody .atabs'); await pp.waitForTimeout(300);
+    ok((await pp.textContent('#auditBody')).includes('آخر دخول لكل حساب'), 'تبويب الدخول: آخر دخول لكل حساب');
+    await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
+  await pp.click('#auditDlg button:has-text("إغلاق")');
   await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg .prow');
   const hid = await pp.$eval('#pinsDlg .pdots', e => e.textContent);
   await pp.click('[data-ps] >> nth=0'); const shown = await pp.$eval('#pinsDlg .prow .pv:not(.pdots)', e => e.textContent).catch(() => '');
@@ -502,6 +509,25 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(rr.length === 1 && rr[0].username === 'موجه الابتدائي', 'إعادة التعيين الجماعية: تتجاهل الخارج عن النطاق وحساب مدير النظام');
     let den = ''; try { __api.api_pinList(__api.api_login('موجه الابتدائي', rr[0].pin).token); } catch (e) { den = e.message; }
     ok(den.includes('غير مصرّح'), 'الموجه لا يدخل لوحة الرموز');
+    { // سجل التدقيق لمدير النظام: تبويبات + حدث حساس
+      const err = f => { try { f(); return ''; } catch (e) { return e.message; } };
+      const V = __api.api_auditView(A, { tab: 'sec', days: 1, limit: 200 });
+      ok(V.rows.some(x => (x.action === 'SET_PIN' || x.action === 'RESET_PINS') && x.email === 'مدير المدرسة' && x.sens), 'التدقيق: تغيير المدير لرمز عبور = حدث حساس');
+      ok(V.rows.some(x => x.action === 'RESET_PINS' && /موجه الابتدائي/.test(x.detail)), 'RESET_PINS يذكر أسماء الحسابات لا العدد فقط');
+      ok(!V.rows.some(x => x.action === 'SET_PIN' && x.email === 'مدير النظام' && x.sens) && V.sensitive >= 1, 'تغيير مدير النظام للرمز ليس حدثاً حساساً، وعدّاد الحساس يعمل');
+      ok(err(() => __api.api_auditView(P, { tab: 'sec' })).includes('غير مصرّح'), 'عرض التدقيق بتبويباته لمدير النظام فقط');
+      for (let i = 0; i < 5; i++) err(() => __api.api_login('حساب_وهمي_للاختبار', '999999'));
+      cacheMap.delete('fail_حساب_وهمي_للاختبار'); cacheMap.delete('fail_all');
+      const V2 = __api.api_auditView(A, { tab: 'login', days: 1, limit: 200 });
+      ok(V2.rows.filter(x => x.action === 'LOGIN_FAIL' && x.email === 'حساب_وهمي_للاختبار').length === 5 && V2.rows.some(x => x.action === 'LOGIN_LOCK' && x.sens), 'الدخول الفاشل مسجَّل، والقفل حدث حساس');
+      ok(!JSON.stringify(V2).includes('999999'), 'الرمز المُدخَل الخاطئ لا يُسجَّل');
+      const tmp = __api.api_login('موجه الابتدائي', rr[0].pin).token; __api.api_logout(tmp);
+      const V3 = __api.api_auditView(A, { tab: 'login', days: 1, limit: 200 });
+      ok(V3.rows.some(x => x.action === 'LOGOUT' && x.email === 'موجه الابتدائي') && V3.lastLogins.some(x => x.username === 'موجه الابتدائي' && x.last), 'الخروج مسجَّل، وآخر دخول لكل حساب يظهر');
+      ok(!V3.lastLogins.some(x => x.role === 'admin'), 'آخر دخول: لا يشمل مدير النظام');
+      const V4 = __api.api_auditView(A, { tab: 'rep', days: 7, limit: 200 });
+      ok(V4.rows.some(x => x.action === 'TRANSITION') && Array.isArray(V4.daily), 'تبويب حركة التقارير: النقلات + حصيلة يومية');
+    }
     const all = __api.api_resetAllPins(A, true);
     ok(all.length >= 5 && !all.some(x => x.username === 'مدير النظام') && !!__api.api_login('مدير النظام', '864209').token, 'إعادة تعيين الكل: عدا مدير النظام'); }
   // «صدر» ومراقبة المدير: الموجه يرسل ← الوكيل يعتمد ← الموجه/الوكيل يصدّر؛ المدير يعيد للوكيل بسبب فقط، ويذكّر، ويرى تغذية أعداد
