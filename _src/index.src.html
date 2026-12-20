@@ -338,7 +338,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.37';
+const VERSION='v12.1.38';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1289,6 +1289,7 @@ async function openAuditAdmin(){audS.tab=audS.tab||'sec';await renderAuditAdmin(
 async function renderAuditAdmin(){
  const body=$('#auditBody');let r;
  try{r=await B.auditView({tab:audS.tab,days:audS.days,actor:audS.actor,limit:300});}catch(e){body.innerHTML='<p class="err">'+esc(e.message)+'</p>';return;}
+ sensN=r.sensitive||0;sensT=Date.now();paintSens();
  const tabs=[['sec','أمن الحسابات'],['login','الدخول'],['rep','حركة التقارير']];
  const day=x=>x.ts.slice(0,10),tm=x=>x.ts.slice(11,19);let last='';
  const tbl=rows=>rows.length?'<div class="auw"><table class="au"><thead><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr></thead><tbody>'+rows.map(x=>{const a=AUD_ACT[x.action]||[x.action,'a-x'],nd=day(x)!==last;last=day(x);
@@ -1299,10 +1300,10 @@ async function renderAuditAdmin(){
  if(r.tab==='rep'){const d=r.daily||[];extra='<h4 style="margin:10px 0 4px">حصيلة يومية <span class="sub">(بحسب النقلات المسجّلة)</span></h4><div class="auw" style="max-height:22vh"><table class="au"><thead><tr><th>اليوم</th><th>أُرسل</th><th>بانتظار المدير</th><th>اعتُمد</th><th>صدر</th><th>أُعيد للمسودة</th></tr></thead><tbody>'+(d.length?d.map(x=>'<tr><td class="at">'+esc(x.day)+'</td><td>'+x.sent+'</td><td>'+x.reviewed+'</td><td>'+x.approved+'</td><td><b>'+x.published+'</b></td><td>'+x.returned+'</td></tr>').join(''):'<tr><td colspan="6" class="sub">لا نقلات ضمن الفترة.</td></tr>')+'</tbody></table></div><h4 style="margin:10px 0 4px">التفصيل</h4>';}
  body.innerHTML='<h3 style="margin:0 0 4px">سجل التدقيق'+(r.sensitive?'<span class="sensb">'+r.sensitive+' حدث حساس خلال '+r.days+' أيام</span>':'')+'</h3>'+
   '<div class="atabs" role="tablist">'+tabs.map(([k,t])=>'<button type="button" role="tab" class="btn'+(audS.tab===k?' sel':'')+'" data-at="'+k+'" aria-selected="'+(audS.tab===k)+'">'+t+'</button>').join('')+'</div>'+
-  '<div class="afl"><label>الفترة <select id="audDays">'+[1,7,30,90].map(n=>'<option value="'+n+'"'+(audS.days===n?' selected':'')+'>'+(n===1?'آخر يوم':'آخر '+n+' يوماً')+'</option>').join('')+'</select></label><label>الحساب <input id="audActor" type="text" placeholder="اسم الحساب (مطابق تماماً)" value="'+esc(audS.actor)+'"></label><button type="button" class="btn" id="audGo">تطبيق</button></div>'+extra+tbl(r.rows);
+  '<div class="afl"><label>الفترة <select id="audDays">'+[1,7,30,90].map(n=>'<option value="'+n+'"'+(audS.days===n?' selected':'')+'>'+(n===1?'آخر يوم':'آخر '+n+' يوماً')+'</option>').join('')+'</select></label><label>الحساب <input id="audActor" type="text" placeholder="اسم الحساب (مطابق تماماً)" value="'+esc(audS.actor)+'"></label><button type="button" class="btn" id="audGo">تطبيق</button><button type="button" class="btn" id="audRef" title="جلب أحدث الأحداث دون إغلاق النافذة">↻ تحديث</button><span class="sub" id="audAt" aria-live="polite">آخر تحديث: '+new Date().toLocaleTimeString('ar-SA-u-nu-latn',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'</span></div>'+extra+tbl(r.rows);
  body.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{audS.tab=b.dataset.at;renderAuditAdmin();});
  const go=()=>{audS.days=parseInt($('#audDays').value,10)||7;audS.actor=$('#audActor').value.trim();renderAuditAdmin();};
- $('#audGo').onclick=go;$('#audDays').onchange=go;$('#audActor').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};
+ $('#audGo').onclick=go;$('#audRef').onclick=async()=>{const bx=body.querySelector('.auw');const top=bx?bx.scrollTop:0;await renderAuditAdmin();const nb=$('#auditBody .auw');if(nb)nb.scrollTop=top;};$('#audDays').onchange=go;$('#audActor').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};
 }
 
 /* ═════════ التصدير الجماعي: PDF لكل طالب (ملف مضغوط) — توليد داخل المتصفح بلا خادم ═════════ */

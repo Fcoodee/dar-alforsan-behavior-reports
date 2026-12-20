@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.37'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.38'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -448,6 +448,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   { const t = await pp.textContent('#auditBody'); ok(t.includes('أمن الحسابات') && t.includes('الدخول') && t.includes('حركة التقارير'), 'مدير النظام: سجل التدقيق بثلاثة تبويبات');
     await pp.click('[data-at="login"]'); await pp.waitForSelector('#auditBody .atabs'); await pp.waitForTimeout(300);
     ok((await pp.textContent('#auditBody')).includes('آخر دخول لكل حساب'), 'تبويب الدخول: آخر دخول لكل حساب');
+    { const before = await pp.textContent('#audAt'); await pp.waitForTimeout(1100); await pp.click('#audRef'); await pp.waitForFunction(b => document.querySelector('#audAt') && document.querySelector('#audAt').textContent !== b, before, { timeout: 15000 }); ok(await pp.isVisible('#auditBody .atabs'), 'سجل التدقيق: زر «تحديث» يجلب الأحداث دون إغلاق النافذة'); }
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
   await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg .prow');
