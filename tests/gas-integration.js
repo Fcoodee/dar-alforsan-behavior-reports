@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.38'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.39'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -259,6 +259,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('[data-stu="' + id + '"]'); await p.waitForTimeout(300);
   ok(await p.$('[data-go=APPROVED]') === null && (await p.textContent('.badge.b-APPROVED')) === 'معتمد', 'المدير يرى التقرير معتمداً من الوكيل بلا زر اعتماد');
   ok(await p.$('#audit') !== null, 'زر سجل التدقيق يظهر للمدير');
+  await p.click('#help'); await p.waitForSelector('#helpDlg[open]'); { const h = await p.textContent('#helpBody'); ok(h.includes('مدير/ـة المدرسة') && h.includes('تذكير الوكيل') && !h.includes('سجل التدقيق'), 'دليل الدور: المدير يرى دليله لا دليل مدير النظام'); } await p.click('#helpDlg button:has-text("إغلاق")');
   await p.click('#audit'); await p.waitForTimeout(500);
   ok((await p.textContent('#auditBody')).includes('نقل حالة') && (await p.textContent('#auditBody')).includes('وكيل الابتدائي'), 'سجل التدقيق يُقرأ من ورقة Audit باسم الدور');
   await p.click('#auditDlg button');
@@ -434,6 +435,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(perrs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'Pages: لا أخطاء JavaScript ' + JSON.stringify(perrs));
   await plogin('مدير النظام');
   await pp.waitForSelector('#t-audit');
+  await pp.click('#help'); await pp.waitForSelector('#helpDlg[open]'); ok((await pp.textContent('#helpBody')).includes('مدير النظام') && (await pp.textContent('#helpBody')).includes('سجل التدقيق') && !(await pp.textContent('#helpBody')).includes('اعتماد الكل'), 'دليل الدور: مدير النظام يرى دليله فقط'); await pp.click('#helpDlg button:has-text("إغلاق")');
   { // طباعة: تقرير واحد = صفحة واحدة (لا صفحة فارغة)، وثلاثة = ثلاث
     const pr = await pp.evaluate(() => { const st = S.students.find(x => ['APPROVED', 'PUBLISHED'].includes(x.status)) || S.students[0]; return !!st; });
     await pp.evaluate(() => { const s = S.students[0]; const h = sheetHtml(s.name, [], s.classLabel || s.class, s.department, s.stage, s.gender, s.branch, 'APPROVED'); document.querySelector('#printArea').innerHTML = h; });

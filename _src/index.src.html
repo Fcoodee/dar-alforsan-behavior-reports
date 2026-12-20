@@ -102,6 +102,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:760px;width:92%
 #auditDlg{max-width:980px}.auw{max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
 #auditDlg .atabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#auditDlg .atabs .btn.sel{background:#14425f;color:#fff}#auditDlg .afl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px;font-size:13px}#auditDlg .afl select,#auditDlg .afl input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card,#fff);color:inherit}
 .sensb{display:inline-block;background:#c0392b;color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:800;margin-inline-start:6px}tr.asens td{background:#fdeceb!important}
+#helpDlg{max-width:760px}#helpDlg h3{margin:0 0 2px}#helpDlg .cyc{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}#helpDlg .cyc span{background:#e3eaf0;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;color:#33414d}#helpDlg .cyc span.me{background:#14577a;color:#fff}#helpDlg table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 10px}#helpDlg th,#helpDlg td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;vertical-align:top}#helpDlg th{background:#eaf3f9;color:#14425f}#helpDlg .hn{background:#fff8e1;border:1px solid #f0dc9a;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:6px 0}
 table.au{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}table.au th{position:sticky;top:0;background:#14425f;color:#fff;padding:8px 10px;text-align:right;z-index:1}table.au td{border-bottom:1px solid #e3eaf0;padding:6px 10px;text-align:right;vertical-align:middle}
 table.au tbody tr:nth-child(even) td{background:#fafcfd}table.au tr.aday td{background:#eaf3f9;color:#14425f;font-weight:800;padding:5px 10px;border-bottom:1px solid #c3d6e3}
 table.au .at{font-variant-numeric:tabular-nums;white-space:nowrap;color:#3d4e5c;direction:ltr;text-align:right}table.au .ag{color:#3d4e5c;font-size:12px;word-break:break-all}table.au .ad{color:#3d4e5c;font-size:12.5px}
@@ -326,6 +327,7 @@ body{padding-bottom:52px}
 <div id="ticker"></div>
 <div id="app"></div>
 <div id="printArea" aria-hidden="true"></div>
+<dialog id="helpDlg" aria-label="دليل الدور"><div id="helpBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -338,7 +340,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.38';
+const VERSION='v12.1.39';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1221,7 +1223,7 @@ function render(){
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
- "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+testSwHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
+ "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+testSwHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+"<button class=\"btn\" id=\"help\" title=\"دليل مختصر لدورك بحسب دورة إصدار التقرير\">؟ دليل دوري</button><button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/الصادر ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+remBanner()+dashHtml()+monHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
@@ -1260,6 +1262,7 @@ function bind(){
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));bindMon();
  const r=$('#reason');if(r)r.oninput=()=>{S.reason=r.value;};
  const q=$('#q');if(q)q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};
+ const hp=$('#help');if(hp)hp.onclick=openHelp;
  const lo=$('#logout');if(lo)lo.onclick=B.isMock?Auth.logout:(async()=>{await B.logout();setSec('');S.user=null;S.cur=null;await boot();});
  app.querySelectorAll('[data-flt]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.flt;render();});
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
@@ -1275,6 +1278,49 @@ function bind(){
   const day=x=>x.ts.slice(0,10),tm=x=>x.ts.slice(11,19);let last='';
   $('#auditBody').innerHTML='<h3 style="margin:0 0 4px">سجل التدقيق <span class="sub">(آخر '+rows.length+' إجراءً، الأحدث أولاً)</span></h3><div class="auw"><table class="au"><thead><tr><th>الوقت</th><th>الحساب</th><th>الإجراء</th><th>الهدف</th><th>تفصيل</th></tr></thead><tbody>'+rows.map(x=>{const a=AA[x.action]||[x.action,'a-x'],nd=day(x)!==last;last=day(x);
    return (nd?'<tr class="aday"><td colspan="5">'+esc(day(x))+'</td></tr>':'')+'<tr class="'+a[1]+'"><td class="at">'+esc(tm(x))+'</td><td class="aw"><b>'+esc(x.email)+'</b></td><td><span class="abg '+a[1]+'" title="'+esc(x.action)+'">'+esc(a[0])+'</span></td><td class="ag">'+esc(x.target)+'</td><td class="ad">'+esc(x.detail)+'</td></tr>';}).join('')+'</tbody></table></div>';openDlg($('#auditDlg'));};
+}
+
+/* ═════════ دليل الدور: «إذا أردت كذا فاذهب إلى…» بحسب دورة التقرير ═════════ */
+function helpData(u){
+ const nd=S.students&&S.students.some(noDepS);
+ const CY=[['مسودة','counselor'],['إرسال','counselor'],['اعتماد','deputy'],['صدر','counselor,deputy'],['طباعة','counselor,deputy']];
+ const D={
+ counselor:{t:'الموجه الطلابي: تكتب وترسل',me:'مسودة,إرسال,صدر,طباعة',rows:[
+  ['تعبئة تقرير طالب','اختر الفصل ثم الطالب، وحدّد العبارات (4 قوة، 4 تحسين، 3 توصيات)'],
+  ['تعبئة فصل كامل بعبارات موحّدة','«إجراءات جماعية» ← ① تطبيق العبارات (تُنشأ مسودات فقط)'],
+  ['إرسال التقارير للاعتماد','زر «إرسال» في التقرير، أو «إجراءات جماعية» ← ② إرسال المحدد'],
+  ['إصدار تقرير بعد اعتماده','زر «صدر» في التقرير المعتمد'],
+  ['طباعة التقارير المعتمدة','«طباعة المحدد» (دفعات 60) ثم أكّد «طُبع» بعد الطباعة'],
+  ['معرفة حالة تقرير أو سبب إعادته','شارة الحالة وسطر الشرح (ℹ) بجانب التقرير']],
+  notes:[nd?'في بعض الفروع/الأقسام لا يوجد وكيل: الإرسال يصل مباشرة للمدير/ـة ليعتمد.':'']},
+ deputy:{t:'وكيل المرحلة: تراجع وتعتمد',me:'اعتماد,صدر,طباعة',rows:[
+  ['معرفة ما ينتظرك','زر «N بانتظار اعتمادك» أو قائمة «بانتظار الوكيل»'],
+  ['اعتماد تقرير أو الكل','«اعتماد» لكل سطر، أو «اعتماد الكل» (بتأكيد ثانٍ)'],
+  ['إعادة تقرير للموجه','«إعادة للمسودة»: يظهر مربع السبب بجانب السطر ثم «تأكيد الإعادة» (السبب مطلوب)'],
+  ['الإصدار والطباعة','«صدر» ثم «طباعة المحدد» كما للموجه']],notes:[]},
+ principal:{t:'مدير/ـة المدرسة: مراقبة ومتابعة',me:'اعتماد,صدر',rows:[
+  ['متابعة تقدم فرعك','لوحة المتابعة (مسودة / بانتظار / معتمد)'],
+  ['إعادة تقرير معتمد أو صادر','«إعادة»: يعود للوكيل بسبب مكتوب'],
+  ['تذكير الوكيل بما تأخر','«تذكير الوكيل» (مرة كل 4 ساعات لكل فرع)'],
+  ['رمز عبور موجه أو وكيل فرعك','«رموز العبور» ← «إظهار» أو «إعادة تعيين» (رمزك أنت غير ظاهر)'],
+  ...(nd?[['اعتماد تقارير الفرع/القسم بلا وكيل','«بانتظار اعتمادك»: تعتمد أنت وتُعيد للمسودة عند الحاجة']]:[])],
+  notes:['في فرع فيه وكيل: لا تعتمد ولا تصدّر؛ دورك رقابي (إعادة للوكيل بسبب، وتذكير).']},
+ admin:{t:'مدير النظام: إدارة ورقابة',me:'',rows:[
+  ['معرفة من دخل ومتى','«سجل التدقيق» ← تبويب «الدخول» (آخر دخول لكل حساب)'],
+  ['معرفة من غيّر رمزاً أو فشل دخوله','تبويب «أمن الحسابات» وشارة «حدث حساس»'],
+  ['تتبع إرسال وإصدار التقارير','تبويب «حركة التقارير» (حصيلة يومية)'],
+  ['جلب أحدث الأحداث','زر «↻ تحديث» داخل السجل'],
+  ['إدارة الرموز (يدوي، الكل، ورقة توزيع)','«رموز العبور»'],
+  ['فحص الإعدادات','«صحة النظام»'],
+  ['تبديل الحساب للتجربة','قائمة «⚠ وضع الاختبار» (مؤقتة؛ عطّلها قبل البيانات الحقيقية)']],notes:[]}};
+ return{d:D[u.role]||D.counselor,CY};
+}
+function openHelp(){
+ const u=S.user,{d,CY}=helpData(u),me=(d.me||'').split(',');
+ const cyc=u.role==='admin'?'':'<div class="cyc" aria-label="دورة التقرير">'+CY.map(c=>'<span'+(me.includes(c[0])?' class="me"':'')+'>'+c[0]+'</span>').join('<span style="background:none;padding:0">←</span>')+'</div><p class="sub" style="margin:0">المظلّل هو ما يخصّك في دورة تصدير التقرير.</p>';
+ $('#helpBody').innerHTML='<h3>'+esc(d.t)+'</h3>'+cyc+'<table><thead><tr><th>إذا أردت…</th><th>اذهب إلى…</th></tr></thead><tbody>'+d.rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'</td></tr>').join('')+'</tbody></table>'+d.notes.filter(Boolean).map(n=>'<div class="hn">'+esc(n)+'</div>').join('')+
+  (u.role==='admin'?'':'<div class="hn">للطباعة: اضبط Margins = None وScale = 100% وأوقف Headers and footers.</div>');
+ openDlg($('#helpDlg'));
 }
 
 /* ═════════ سجل التدقيق لمدير النظام: تبويبات + شارة «حدث حساس» ═════════ */
