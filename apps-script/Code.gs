@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.42';
+var VERSION = 'v12.1.43';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -803,7 +803,15 @@ function testInfo_(token) {
 function api_audit(token) {
   var ctx = ctx_(token);
   if (['principal', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
-  return table_('Audit').slice(-60).reverse().map(function (a) {
+  var rowsA = table_('Audit');
+  if (ctx.role === 'principal') {  // المدير/المديرة: حركة مستخدمي فرعه فقط، ولا أي سطر لمدير النظام أو لفروع أخرى أو لأحداث النظام
+    var by = {}; table_('Staff').forEach(function (x) { try { by[trim_(x.username)] = ctxOfRow_(x); } catch (e) {} });
+    rowsA = rowsA.slice(-1500).filter(function (a) {
+      var c = by[trim_(a.email)];
+      return !!c && c.role !== 'admin' && c.branches.some(function (b) { return b !== 'all' && ctx.branches.indexOf(b) >= 0; });
+    });
+  }
+  return rowsA.slice(-60).reverse().map(function (a) {
     var ts = a.ts instanceof Date ? Utilities.formatDate(a.ts, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") : trim_(a.ts);
     return { ts: ts, email: a.email, action: a.action, target: a.target, detail: a.detail };
   });
@@ -1141,6 +1149,7 @@ function api_feed(token) {
            : (m[2] === 'SUBMITTED' && m[1] !== 'DRAFT') ? 'return' : 'submit';
     } else return;
     if (!b || (!all && ctx.branches.indexOf(b) < 0)) return;
+    if (ctx.role === 'principal' && (roleOf[trim_(a.email)] === 'admin' || !roleOf[trim_(a.email)])) return;  // لا حركة لمدير النظام ولا لمجهول في تغذية المدير
     var hour = Utilities.formatDate(d, 'Asia/Riyadh', 'yyyy-MM-dd HH'), role = roleOf[trim_(a.email)] || '', k = hour + '|' + role + '|' + kind;
     agg[k] = agg[k] || { hour: hour, role: role, kind: kind, count: 0 }; agg[k].count++;
   });
