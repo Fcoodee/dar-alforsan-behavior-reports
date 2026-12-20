@@ -340,7 +340,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.41';
+const VERSION='v12.1.42';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1065,7 +1065,7 @@ function renderPins(){
   '<div class="ptool"><input id="pq" type="search" placeholder="بحث بالاسم" value="'+esc(a.q)+'" aria-label="بحث">'+
   (adm?'<div class="pseg" role="group" aria-label="القسم">'+[['all','الكل'],['b','البنين'],['g','البنات']].map(([k,t])=>'<button type="button" data-pf="'+k+'" class="'+(a.f===k?'on':'')+'" aria-pressed="'+(a.f===k)+'">'+t+'</button>').join('')+'</div>':'')+
   (a.confirmAll?'<span class="pconf">إعادة تعيين <b>'+targets.length+'</b> حساباً؟</span><button class="pb pbp" id="pall2" type="button">تأكيد</button><button class="pb" id="pallx" type="button">إلغاء</button>':'<button class="pb pbp" id="pall" type="button"'+(a.prog?' disabled':'')+'>'+(adm?'إعادة تعيين الكل':'إعادة تعيين كل حسابات الفرع')+'</button>')+
-  (adm?'<button class="pb" id="pshowall" type="button">إظهار/إخفاء الكل</button><button class="pb" id="pprint" type="button">طباعة ورقة التوزيع</button>':'')+
+  (adm?'<button class="pb" id="pshowall" type="button">إظهار/إخفاء الكل</button>'+['salamah-b','salamah-g','salihiyah-g'].map(k=>'<button class="pb" data-pp="'+k+'" type="button" title="موجهو ووكلاء الفرع فقط، بلا المدراء">ورقة '+PBR_NAME[k].replace('فرع ','')+'</button>').join(''):'')+
   (Object.keys(a.fresh).length?'<button class="pb" id="pcopyall" type="button">نسخ الرموز الجديدة</button>':'')+'</div>'+
   (a.prog?'<div class="pprog" role="progressbar" aria-valuemin="0" aria-valuemax="'+tot+'" aria-valuenow="'+done+'"><div class="pbar"><i style="width:'+Math.round(done/tot*100)+'%"></i></div><span>تم تعيين <b>'+done+'</b> من <b>'+tot+'</b> — '+esc(a.prog.last||'')+'</span><button class="pb" id="pstop" type="button">إيقاف</button></div>':'')+
   '<div class="plist">'+(Object.keys(groups).length?Object.keys(groups).map(k=>{const g=BR_G[k.split('+')[0]]||'';const col=g==='f'?'#8a3b6b':g==='m'?'#1d5a8a':'#43206a';
@@ -1082,7 +1082,7 @@ function renderPins(){
  g('#pshowall',()=>{a.show.size?a.show.clear():a.rows.forEach(r=>a.show.add(r.username));renderPins();});
  g('#pall',()=>{a.confirmAll=true;renderPins();});g('#pallx',()=>{a.confirmAll=false;renderPins();});g('#pall2',()=>resetAll());g('#pstop',()=>{a.stop=true;});
  g('#pcopyall',async()=>{const t=Object.keys(a.fresh).map(u=>u+'\t'+a.fresh[u]).join('\n');try{await navigator.clipboard.writeText(t);pmsg('نُسخت الرموز الجديدة. سلّم كل رمز لصاحبه سراً ثم امسح الحافظة.','ok');}catch(e){pmsg('تعذّر النسخ.','err');}});
- g('#pprint',printPins);
+ document.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>printPins(b.dataset.pp));
 }
 function flashRow(u){const a=pinsState();a.flash.add(u);setTimeout(()=>{a.flash.delete(u);if($('#pinsDlg').open)renderPins();},1500);}
 async function setPin(u,v){const a=pinsState();a.busy.add(u);renderPins();
@@ -1096,14 +1096,16 @@ async function resetAll(){const a=pinsState(),us=a.rows.filter(r=>r.role!=='admi
   const n=a.prog.done;a.msg=(a.stop?'أُوقفت العملية بعد ':'اكتمل: أُعيد تعيين ')+n+' من '+us.length+' حساباً. الرموز الجديدة ظاهرة ويمكن نسخها.';a.kind=a.stop?'err':'ok';}
  catch(e){a.msg=e.message;a.kind='err';}
  a.busy.clear();a.prog=null;renderPins();}
-function printPins(){const a=pinsState(),rows=a.rows.filter(r=>r.role!=='admin'&&pinOf(a,r));
- if(!rows.length){pmsg('لا رموز ظاهرة للطباعة. أعد التعيين أو اضغط «إظهار الكل» أولاً (الرموز القديمة غير المتاحة لا تُطبع).','err');return;}
+function printPins(key){const a=pinsState(),brN=PBR_NAME[key]||'';  // ورقة لكل فرع، لموجهي ووكلاء الفرع فقط (بلا حسابات المدراء ولا مدير النظام)
+ const all=a.rows.filter(r=>(r.role==='counselor'||r.role==='deputy')&&(r.branch||'').split('+')[0]===key),rows=all.filter(r=>pinOf(a,r));
+ if(!rows.length){pmsg('لا رموز ظاهرة لـ'+brN+'. اضغط «إظهار الكل» أو أعد التعيين أولاً (الرموز القديمة غير المتاحة لا تُطبع).','err');return;}
+ if(rows.length<all.length)pmsg('طُبع '+rows.length+' من '+all.length+' حساباً في '+brN+'؛ الباقي بلا رمز ظاهر (أعد تعيينه ثم اطبع).','');
  const per=14,pages=[];for(let k=0;k<rows.length;k+=per)pages.push(rows.slice(k,k+per));
  const col=r=>{const g=BR_G[(r.branch||'').split('+')[0]]||'';return g==='f'?'#8a3b6b':g==='m'?'#1d5a8a':'#43206a';};
  const stamp=esc(printStamp(false)),who=esc(S.user.name||'مدير النظام');
  const pg=(rs,n)=>'<section class="pg"><img class="bg" src="assets/bg.png" alt=""><div class="wm"><img src="assets/wm.png" alt=""></div><div class="body">'+
   '<h2>ورقة توزيع رموز العبور <span class="sec">سرّي</span></h2>'+
-  '<div class="sub">منصة تقارير الأداء السلوكي · مدارس دار الفرسان الأهلية · '+esc(yearBoth(false))+'</div>'+
+  '<div class="sub">منصة تقارير الأداء السلوكي · '+esc(brN)+' · '+esc(yearBoth(false))+'</div>'+
   '<p>منصة لإعداد تقارير الأداء السلوكي لطلاب وطالبات مدارس دار الفرسان الأهلية، تُدوَّن فيها الملاحظات من مكتبة عبارات معتمدة، وتُراجَع وتُعتمد، ثم يصدر التقرير بصيغة PDF. رمز العبور شخصي لصاحبه، ولا يُشارَك ولا يُرسَل عبر قنوات عامة.</p>'+
   '<table><thead><tr><th style="width:36px">م</th><th>الحساب</th><th style="width:76px">الدور</th><th style="width:130px">رمز العبور</th><th style="width:130px">توقيع الاستلام</th></tr></thead><tbody>'+
   rs.map((r,k)=>'<tr style="--c:'+col(r)+'"><td>'+(n*per+k+1)+'</td><td class="nm"><b>'+esc(r.username)+'</b><small>'+esc(PBR_NAME[(r.branch||'').split('+')[0]]||'')+'</small></td><td><span class="rl" style="background:'+(PIN_ROLE[r.role]||['','#e3eaf0'])[1]+';color:'+(PIN_ROLE[r.role]||['','','#334'])[2]+'">'+esc((PIN_ROLE[r.role]||[''])[0])+'</span></td><td class="pn">'+esc(pinOf(a,r))+'</td><td></td></tr>').join('')+'</tbody></table>'+
@@ -1120,7 +1122,7 @@ function printPins(){const a=pinsState(),rows=a.rows.filter(r=>r.role!=='admin'&
   '.pn{font-family:Consolas,monospace;font-size:18px;font-weight:800;letter-spacing:3px;text-align:center;color:#14425f}'+
   '.warn{border:1px solid #e3cf9a;background:#fffaf0;color:#7a4b00;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center}.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:12px;color:#4a5b69}.ps{text-align:center;font-size:11px;color:#4a5b69}';
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:900px;height:1200px;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة توزيع رموز العبور</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body>'+pages.map(pg).join('')+'</body></html>');d.close();
+ const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة توزيع رموز العبور - '+esc(brN)+'</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body>'+pages.map(pg).join('')+'</body></html>');d.close();
  const go=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){pmsg('تعذّرت الطباعة من هذا المتصفح.','err');}setTimeout(()=>f.remove(),5000);};
  const imgs=[...d.images].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.onload=im.onerror=r;}));
  Promise.race([Promise.all(imgs.concat([d.fonts?d.fonts.ready:Promise.resolve()])),new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(go,250));}
