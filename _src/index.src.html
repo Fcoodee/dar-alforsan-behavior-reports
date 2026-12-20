@@ -274,9 +274,10 @@ body{padding-bottom:52px}
 #prDlg{max-width:860px}#prDlg .bl{max-height:300px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}#prDlg .bl label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13.5px;border-radius:8px;padding:2px 8px}#prDlg .bl label:nth-child(even){background:#f7fafc}#prDlg .pcf{padding:10px;border:1px solid #e3cf9a;background:#fffaf0;border-radius:8px;margin:8px 0}.pr1{background:#e3f3e6;color:#1d4a2c;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}.pr0{background:#fbecc8;color:#5c4306;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 @media print{dialog{display:none!important}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
- body{background:#fff}#app{display:none}
- #printArea{display:block}
- .sheet{break-after:page;margin:0}
+ html,body{margin:0!important;padding:0!important;height:auto!important;background:#fff}#app{display:none}
+ #printArea{display:block;margin:0;padding:0}
+ .sheet{height:1122px;break-after:page;page-break-after:always;margin:0}
+ #printArea>.sheet:last-child{break-after:auto;page-break-after:auto}
  @page{size:A4;margin:0}
 }
 .gx{font-size:11px;font-weight:700;background:#fbecc8;color:#5c4306;border-radius:6px;padding:1px 6px;margin-inline-start:4px}
@@ -337,7 +338,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.36';
+const VERSION='v12.1.37';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1107,7 +1108,7 @@ function printPins(){const a=pinsState(),rows=a.rows.filter(r=>r.role!=='admin'&
   '<div class="warn">⚠ تُسلَّم الرموز يداً لأصحابها، وتُتلف هذه الورقة بعد الاستلام. لا تُصوَّر ولا تُحفظ.</div>'+
   '<div class="foot"><span>طُبعت بواسطة: '+who+'</span><span>صفحة '+(n+1)+' من '+pages.length+'</span></div><div class="ps">'+stamp+'</div></div></section>';
  const css='@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:"Tajawal","Segoe UI","SF Arabic","Noto Sans Arabic",Tahoma,sans-serif;color:#16222d}'+
-  '.pg{position:relative;width:794px;height:1123px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}.bg{position:absolute;left:0;top:0;width:794px;height:1123px}'+
+  '.pg{position:relative;width:794px;height:1122px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}.bg{position:absolute;left:0;top:0;width:794px;height:1123px}'+
   '.wm{position:absolute;left:0;top:0;width:794px;height:1022px;overflow:hidden}.wm img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.08}'+
   '.body{position:absolute;left:0;right:0;top:150px;height:860px;padding:0 56px;display:flex;flex-direction:column;gap:8px}'+
   'h2{margin:0;text-align:center;font-size:22px;font-weight:800;color:#14577a}h2 .sec{display:inline-block;margin-inline-start:10px;font-size:13px;background:#a02020;color:#fff;border-radius:999px;padding:1px 12px;vertical-align:middle}'+

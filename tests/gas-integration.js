@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.36'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.37'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -434,6 +434,16 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(perrs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'Pages: لا أخطاء JavaScript ' + JSON.stringify(perrs));
   await plogin('مدير النظام');
   await pp.waitForSelector('#t-audit');
+  { // طباعة: تقرير واحد = صفحة واحدة (لا صفحة فارغة)، وثلاثة = ثلاث
+    const pr = await pp.evaluate(() => { const st = S.students.find(x => ['APPROVED', 'PUBLISHED'].includes(x.status)) || S.students[0]; return !!st; });
+    await pp.evaluate(() => { const s = S.students[0]; const h = sheetHtml(s.name, [], s.classLabel || s.class, s.department, s.stage, s.gender, s.branch, 'APPROVED'); document.querySelector('#printArea').innerHTML = h; });
+    await pp.emulateMedia({ media: 'print' });
+    const pdf1 = await pp.pdf({ preferCSSPageSize: true, printBackground: true });
+    await pp.evaluate(() => { const a = document.querySelector('#printArea'); a.innerHTML = a.innerHTML.repeat(3); });
+    const pdf3 = await pp.pdf({ preferCSSPageSize: true, printBackground: true });
+    await pp.emulateMedia({ media: 'screen' }); await pp.evaluate(() => { document.querySelector('#printArea').innerHTML = ''; });
+    const cnt = b => (b.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+    ok(pr && cnt(pdf1) === 1 && cnt(pdf3) === 3, 'الطباعة: تقرير واحد = صفحة واحدة بلا صفحة فارغة، وثلاثة = ثلاث صفحات (' + cnt(pdf1) + '/' + cnt(pdf3) + ')'); }
   await pp.click('#t-audit'); await pp.waitForSelector('#auditBody .atabs');
   { const t = await pp.textContent('#auditBody'); ok(t.includes('أمن الحسابات') && t.includes('الدخول') && t.includes('حركة التقارير'), 'مدير النظام: سجل التدقيق بثلاثة تبويبات');
     await pp.click('[data-at="login"]'); await pp.waitForSelector('#auditBody .atabs'); await pp.waitForTimeout(300);
