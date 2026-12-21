@@ -330,6 +330,7 @@ body{padding-bottom:52px}
 <dialog id="helpDlg" aria-label="دليل الدور"><div id="helpBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="purgeDlg" aria-label="إعادة ضبط التقارير"><div id="purgeBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="prDlg" aria-label="طباعة التقارير"><div id="prBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -340,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.44';
+const VERSION='v12.1.45';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -455,7 +456,7 @@ const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,la
  const start=l=>{q.push(l||'');lab();clearTimeout(ht);ht=null;fz=0;if(++n===1&&!on){const now=performance.now();if(!(now-lastEnd<700))t0=now;clearTimeout(t);t=setTimeout(show,Math.max(0,150-(now-t0)));}};
  const end=l=>{const ix=q.lastIndexOf(l||'');if(ix>=0)q.splice(ix,1);lab();if(--n>0)return;n=0;det=null;q.length=0;lastEnd=performance.now();fz=lastEnd;if(on){tick();ht=setTimeout(()=>{if(n===0)hide();},Math.max(600,400-(Date.now()-since)));}else{clearTimeout(t);t=null;}};
  return{run:async(f,l)=>{start(l);try{return await f();}finally{end(l);}},set:(l,d,t)=>{det={l,d,t};lab();},active:()=>n>0};})();
-const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
+const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_purgeReports:'إعادة ضبط التقارير',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
 const TO_AR={SUBMITTED:'إرسال للاعتماد',REVIEWED:'مراجعة التقرير',APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',PUBLISHED:'تصدير (صدر)'};
 const taskLabel=(fn,a)=>{const n=Array.isArray(a[1])?a[1].length:0;
  if(fn==='api_transition')return (TO_AR[a[2]]||'تنفيذ إجراء')+' — تقرير واحد';
@@ -469,7 +470,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a),taskLa
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),purge:o=>au('api_purgeReports',o),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -513,7 +514,7 @@ function adminPanelHtml(){
  return '<section class="card admp" aria-label="لوحة مدير النظام"><h2 style="margin:0 0 8px;font-size:18px">لوحة مدير النظام</h2><div class="tiles">'+
   '<div class="tile"><b>تبديل القسم</b><div class="row">'+seg+'</div><small>يصفّي قوائم الطلاب والفصول أدناه (الإحصاءات تشمل كل الأقسام).</small></div>'+
   '<div class="tile"><b>لمحة النظام</b><table class="dt"><thead><tr><th>الفرع</th><th>الطلاب</th><th>بانتظار</th><th>معتمد</th></tr></thead><tbody>'+Object.keys(by).map(k=>'<tr><th scope="row">'+esc(k)+'</th><td>'+by[k].n+'</td><td>'+by[k].wait+'</td><td>'+by[k].ok+'</td></tr>').join('')+'</tbody></table></div>'+
-  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-health">صحة النظام</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
+  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-health">صحة النظام</button><button type="button" class="btn" id="t-purge" style="border-color:#a02020;color:#a02020">إعادة ضبط التقارير</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
   '</div></section>';}
 function maintHtml(){
  if(S.user.role!=='admin')return '';
@@ -1126,6 +1127,29 @@ function printPins(key){const a=pinsState(),brN=PBR_NAME[key]||'';  // ورقة 
  const go=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){pmsg('تعذّرت الطباعة من هذا المتصفح.','err');}setTimeout(()=>f.remove(),5000);};
  const imgs=[...d.images].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.onload=im.onerror=r;}));
  Promise.race([Promise.all(imgs.concat([d.fonts?d.fonts.ready:Promise.resolve()])),new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(go,250));}
+/* ───── إعادة ضبط التقارير (مدير النظام): معاينة بالأعداد ثم حذف بعبارة تأكيد ───── */
+const PU=()=>S.purge||(S.purge={b:'salamah-b',t:'all',pre:null,msg:'',kind:'',conf:''});
+const PU_ST={DRAFT:'مسودة',SUBMITTED:'مرسل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر',NONE:'بلا حالة'};
+function renderPurge(){const p=PU(),pre=p.pre;
+ const trk=p.b==='salihiyah-g'?[['all','كل المسارات'],['ahli','الأهلي']]:[['all','كل المسارات'],['ahli','الأهلي'],['diploma','الدبلوما'],['special','التربية الخاصة']];
+ if(!trk.some(x=>x[0]===p.t))p.t='all';
+ const need=pre?'حذف '+pre.reports:'',opt=(a,v)=>a.map(x=>'<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>').join('');
+ $('#purgeBody').innerHTML='<h3 style="margin:0 0 6px;color:#8a1f1f">إعادة ضبط التقارير</h3>'+
+  '<p class="sub" style="margin:0 0 10px">يحذف <b>كل</b> تقارير الفرع والمسار المختارين (مسودة، مرسل، معتمد، صادر، وتجارب) من كل الفترات مع بنودها، نهائياً. لا يمس الطلاب ولا الحسابات ولا المكتبة ولا سجل التدقيق.</p>'+
+  '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end"><label>الفرع<br><select id="pgB">'+opt([['salamah-b','السلامة بنين'],['salamah-g','السلامة بنات'],['salihiyah-g','الصالحية بنات']],p.b)+'</select></label>'+
+  '<label>المسار<br><select id="pgT">'+opt(trk,p.t)+'</select></label><button type="button" class="btn" id="pgPre">احسب ما سيُحذف</button></div>'+
+  (pre?'<div class="tile" style="margin-top:10px"><b>'+(pre.reports?'سيُحذف:':'لا تقارير في هذا النطاق.')+'</b><div>طلاب النطاق: '+pre.students+' · تقارير: <b>'+pre.reports+'</b> · بنود: '+pre.items+'</div>'+
+   (pre.reports?'<div class="sub">'+Object.keys(pre.byStatus).map(k=>esc(PU_ST[k]||k)+' '+pre.byStatus[k]).join(' · ')+'</div>':'')+'</div>'+
+   (pre.reports?'<label style="display:block;margin-top:10px">للتأكيد اكتب: <b>'+esc(need)+'</b><br><input id="pgC" type="text" autocomplete="off" value="'+esc(p.conf)+'" style="width:100%"></label>'+
+   '<div class="row" style="margin-top:8px"><button type="button" class="btn" id="pgGo" style="background:#a02020;color:#fff" disabled>حذف نهائي</button></div>':''):'')+
+  '<div id="pgMsg" class="'+(p.kind==='err'?'err':'sub')+'" role="status" style="margin-top:8px">'+esc(p.msg)+'</div>';
+ const go=$('#pgGo');
+ $('#pgB').onchange=e=>{p.b=e.target.value;p.pre=null;p.conf='';p.msg='';renderPurge();};
+ $('#pgT').onchange=e=>{p.t=e.target.value;p.pre=null;p.conf='';p.msg='';renderPurge();};
+ $('#pgPre').onclick=async()=>{p.msg='';p.conf='';try{p.pre=await B.purge({branch:p.b,track:p.t});}catch(e){p.pre=null;p.msg=e.message;p.kind='err';}renderPurge();};
+ const c=$('#pgC');if(c){const chk=()=>{p.conf=c.value;go.disabled=c.value.trim()!==need;};c.oninput=chk;chk();}
+ if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,confirm:need});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
+function openPurge(){const p=PU();p.pre=null;p.msg='';p.kind='';p.conf='';renderPurge();openDlg($('#purgeDlg'));}
 async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
  const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}
 
@@ -1272,7 +1296,7 @@ function bind(){
  const pr=$('#print');if(pr)pr.onclick=doPrint;drvBind('drv');
  const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
- const tp=$('#t-pins');if(tp)tp.onclick=openPins;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
+ const tp=$('#t-pins');if(tp)tp.onclick=openPins;const tg=$('#t-purge');if(tg)tg.onclick=openPurge;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
  const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جارٍ الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;refreshSensBadge();
  const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{if(S.user.role==='admin'&&!B.isMock)return openAuditAdmin();const rows=await B.audit();
@@ -1326,7 +1350,7 @@ function openHelp(){
 }
 
 /* ═════════ سجل التدقيق لمدير النظام: تبويبات + شارة «حدث حساس» ═════════ */
-const AUD_ACT={LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],LOGOUT:['خروج','a-x'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
+const AUD_ACT={PURGE_REPORTS:['حذف تقارير (إعادة ضبط)','a-pin'],LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],LOGOUT:['خروج','a-x'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
 const AUD_ST={DRAFT:'مسودة',SUBMITTED:'أُرسل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
 const AUD_ROLE={counselor:'موجه',deputy:'وكيل',principal:'مدير',admin:'مدير النظام'};
 const audS={tab:'sec',days:7,actor:'',busy:false};

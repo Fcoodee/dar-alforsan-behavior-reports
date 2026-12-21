@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.44';
+var VERSION = 'v12.1.45';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -337,6 +337,42 @@ function appendObj_(name, obj) {
 function deleteRows_(name, rows) {
   var sh = SpreadsheetApp.getActive().getSheetByName(name);
   rows.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+}
+
+/** حذف صفوف دفعة واحدة بمجموعات متجاورة (أسرع بكثير من حذف صف صف). */
+function deleteRowsBulk_(name, rows) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(name); rows = rows.slice().sort(function (a, b) { return b - a; });
+  var i = 0;
+  while (i < rows.length) { var end = rows[i], start = end, j = i + 1; while (j < rows.length && rows[j] === start - 1) { start = rows[j]; j++; } sh.deleteRows(start, end - start + 1); i = j; }
+}
+/** نطاق إعادة الضبط: فرع واحد (إلزامي) + مسار أو الكل. كل الحالات وكل الفترات. */
+function purgeScope_(o) {
+  var bk = trim_(o.branch), tk = trim_(o.track || 'all');
+  if (['salamah-b', 'salamah-g', 'salihiyah-g'].indexOf(bk) < 0) throw new Error('اختر الفرع.');
+  if (['all', 'ahli', 'diploma', 'special'].indexOf(tk) < 0) throw new Error('مسار غير معروف.');
+  var sids = {}, n = 0;
+  table_('Students').forEach(function (s) { if (branchOf_(s.branch) !== bk) return; if (tk !== 'all' && norm_(DEPT_MAP, s.department) !== tk) return; sids[trim_(s.id)] = 1; n++; });
+  var reps = table_('Reports').filter(function (r) { return sids[trim_(r.studentId)]; }), rid = {}, by = {};
+  reps.forEach(function (r) { rid[trim_(r.id)] = 1; var st = trim_(r.status) || 'DRAFT'; by[st] = (by[st] || 0) + 1; });
+  var items = table_('Items').filter(function (i) { return rid[trim_(i.reportId)]; });
+  return { branch: bk, track: tk, students: n, reports: reps.length, items: items.length, byStatus: by, _reps: reps, _items: items };
+}
+/** مدير النظام فقط. بلا confirm = معاينة بالأعداد؛ ومع confirm = «حذف N» (N عدد التقارير المعروض) يحذف التقارير وبنودها نهائياً.
+ *  لا يمس الطلاب ولا الحسابات ولا المكتبة ولا سجل التدقيق (يُسجَّل فيه PURGE_REPORTS بالأعداد فقط). */
+function api_purgeReports(token, o) {
+  var ctx = adminCtx_(token); o = o || {};
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sc = purgeScope_(o), out = { branch: sc.branch, track: sc.track, students: sc.students, reports: sc.reports, items: sc.items, byStatus: sc.byStatus, deleted: false };
+    if (!trim_(o.confirm)) return out;
+    if (trim_(o.confirm) !== 'حذف ' + sc.reports) throw new Error('عبارة التأكيد غير مطابقة.');
+    if (!sc.reports) throw new Error('لا تقارير للحذف في هذا النطاق.');
+    deleteRowsBulk_('Items', sc._items.map(function (i) { return i._row; }));
+    deleteRowsBulk_('Reports', sc._reps.map(function (r) { return r._row; }));
+    sc._reps.forEach(function (r) { cdel_('itm_' + trim_(r.id)); }); bustAll_();
+    audit_(ctx.username, 'PURGE_REPORTS', sc.branch + '/' + sc.track, 'reports=' + sc.reports + ' items=' + sc.items + ' students=' + sc.students + ' | ' + Object.keys(sc.byStatus).map(function (k) { return k + ':' + sc.byStatus[k]; }).join(','));
+    out.deleted = true; return out;
+  } finally { lock.releaseLock(); }
 }
 
 /* ───────────── الإعداد (يُشغَّل مرة واحدة من مدير النظام) ───────────── */
@@ -823,12 +859,13 @@ function api_audit(token) {
 /* ───────── عرض سجل التدقيق لمدير النظام بتبويبات (أمن الحسابات / الدخول / حركة التقارير) ─────────
  * لا رموز ولا أسماء طلاب: الأهداف معرّفات داخلية. «حدث حساس» = مدير/مديرة غيّر رمزاً، قفل دخول، تبديل مستخدم، وضع الاختبار. */
 var AUDIT_TABS = {
-  sec: ['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
+  sec: ['PURGE_REPORTS', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
   login: ['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN', 'LOGOUT', 'LOGIN_FAIL', 'LOGIN_LOCK'],
   rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND']
 };
 function auditSens_(action, actorRole) {
   if (['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS'].indexOf(action) >= 0 && actorRole === 'principal') return 'مدير/مديرة غيّر رمز عبور';
+  if (action === 'PURGE_REPORTS') return 'حذف تقارير (إعادة ضبط)';
   if (action === 'LOGIN_LOCK') return 'قفل دخول بعد محاولات خاطئة';
   if (action === 'SWITCH_USER') return 'تبديل مستخدم (وضع الاختبار)';
   if (action === 'TEST_MODE_ON' || action === 'TEST_MODE_OFF') return 'تغيير وضع الاختبار';
@@ -1373,7 +1410,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

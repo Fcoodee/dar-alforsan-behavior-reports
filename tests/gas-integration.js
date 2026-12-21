@@ -14,7 +14,7 @@ Sheet.prototype = {
     setValue(v) { s.d[r - 1] = s.d[r - 1] || []; s.d[r - 1][c - 1] = v; return this; },
     getValues() { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push((s.d[r - 1 + i] || [])[c - 1 + j] ?? ''); o.push(row); } return o; },
     setFontWeight() { return this; } }; },
-  setFrozenRows() {}, appendRow(row) { this.d.push(row); }, deleteRow(r) { this.d.splice(r - 1, 1); },
+  setFrozenRows() {}, appendRow(row) { this.d.push(row); }, deleteRow(r) { this.d.splice(r - 1, 1); }, deleteRows(r, n) { this.d.splice(r - 1, n); },
   getDataRange() { const s = this; return { getValues() { const w = s.getLastColumn(); return s.d.map(r => { const x = r.slice(); while (x.length < w) x.push(''); return x.map(v => v === undefined ? '' : v); }); } }; }
 };
 const crypto = require('crypto'); const cacheMap = new Map();
@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.44'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.45'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -453,8 +453,16 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     { const before = await pp.textContent('#audAt'); await pp.waitForTimeout(1100); await pp.click('#audRef'); await pp.waitForFunction(b => document.querySelector('#audAt') && document.querySelector('#audAt').textContent !== b, before, { timeout: 15000 }); ok(await pp.isVisible('#auditBody .atabs'), 'سجل التدقيق: زر «تحديث» يجلب الأحداث دون إغلاق النافذة'); }
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
+  // واجهة إعادة ضبط التقارير (مدير النظام): معاينة ثم زر الحذف لا يعمل إلا بعبارة التأكيد الصحيحة
+  await pp.click('#t-purge'); await pp.waitForSelector('#purgeDlg #pgPre'); await pp.click('#pgPre'); await pp.waitForSelector('#purgeBody .tile');
+  const pgTxt = await pp.textContent('#purgeBody'), pgNeed = (pgTxt.match(/حذف \d+/) || [''])[0];
+  const pgF = [/طلاب النطاق/.test(pgTxt)];
+  if (await pp.$('#pgGo')) { pgF.push(await pp.$eval('#pgGo', e => e.disabled)); await pp.click('#pgC'); await pp.keyboard.type('حذف 999999'); pgF.push(await pp.$eval('#pgGo', e => e.disabled)); await pp.fill('#pgC', ''); await pp.keyboard.type(pgNeed); pgF.push(!(await pp.$eval('#pgGo', e => e.disabled))); }
+  pgF.push((await pp.$$('#pgT option')).length === 4);
+  ok(pgF.every(Boolean), 'واجهة إعادة الضبط: معاينة بالأعداد، وزر الحذف معطّل حتى تُكتب عبارة التأكيد الصحيحة' + (pgF.every(Boolean) ? '' : ' ' + JSON.stringify(pgF) + JSON.stringify(await pp.evaluate(() => ({ v: document.querySelector('#pgC').value, n: document.querySelector('#purgeBody b:last-of-type') && [...document.querySelectorAll('#purgeBody label b')].map(x => x.textContent) })))));
+  await pp.click('#purgeDlg button:has-text("إغلاق")');
   await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg .prow');
-  // ورقة توزيع الرموز لكل فرع (v12.1.44): ثلاثة أزرار، وبلا حسابات المدراء ولا مدير النظام
+  // ورقة توزيع الرموز لكل فرع (v12.1.45): ثلاثة أزرار، وبلا حسابات المدراء ولا مدير النظام
   ok((await pp.$$('[data-pp]')).length === 3 && await pp.$('#pprint') === null, 'لوحة مدير النظام: ثلاثة أزرار ورقة توزيع (السلامة بنين/بنات/الصالحية بنات)');
   await pp.click('#pshowall'); await pp.click('[data-pp="salamah-b"]'); await pp.waitForTimeout(900);
   const sh = await pp.evaluate(() => { const f = [...document.querySelectorAll('iframe')].pop(), d = f && f.contentDocument; if (!d) return null; return { roles: [...d.querySelectorAll('td .rl')].map(e => e.textContent), brs: [...d.querySelectorAll('.nm small')].map(e => e.textContent), title: d.title, sub: (d.querySelector('.sub') || {}).textContent }; });
@@ -572,6 +580,16 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(__api.api_transition(DC, 'DIPB-1', 'PUBLISHED').status === 'PUBLISHED', 'الدبلوما بنين: الموجه يصدّر');
     ok(__api.api_transition(M, 'DIPB-1', 'SUBMITTED', 'مراجعة').status === 'SUBMITTED', 'الدبلوما بنين: المدير يعيد للموجه بسبب مكتوب');
     ok(__api.api_transition(DC, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: الموجه يعيد للمسودة');
+    // إعادة ضبط التقارير (v12.1.45): مدير النظام فقط، معاينة ثم حذف بعبارة تأكيد، ضمن الفرع والمسار فقط
+    { const AD = T('مدير النظام', '864209'), nRep = () => data.Reports.length - 1, nIt = () => data.Items.length - 1, nAhli = data.Reports.length - 1;
+      ok(/غير مصرّح/.test(err(() => __api.api_purgeReports(M, { branch: 'salamah-b', track: 'diploma' }))) && /غير مصرّح/.test(err(() => __api.api_purgeReports(DC, { branch: 'salamah-b', track: 'diploma' }))), 'إعادة الضبط: مدير النظام فقط');
+      ok(/اختر الفرع/.test(err(() => __api.api_purgeReports(AD, { track: 'all' }))), 'إعادة الضبط: الفرع إلزامي (لا «الكل»)');
+      const pre = __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma' });
+      ok(pre.deleted === false && pre.reports === 1 && pre.students === 1 && pre.items >= 3 && nRep() === nAhli, 'إعادة الضبط: المعاينة بالأعداد بلا حذف');
+      ok(/مطابقة/.test(err(() => __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', confirm: 'حذف' }))) && nRep() === nAhli, 'إعادة الضبط: عبارة تأكيد خاطئة لا تحذف');
+      const it0 = nIt(), done = __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', confirm: 'حذف 1' });
+      ok(done.deleted === true && nRep() === nAhli - 1 && nIt() === it0 - pre.items && !data.Reports.some(r => r.includes('DIPB-1')) && data.Reports.length > 1, 'إعادة الضبط: حذف تقارير الدبلوما بنين وبنودها فقط، وبقيت تقارير المسارات الأخرى');
+      ok(data.Audit.some(r => r.includes('PURGE_REPORTS') && r.some(c => String(c).includes('reports=1'))) && __api.api_students(AD).some(x => x.id === 'DIPB-1'), 'إعادة الضبط: سجل التدقيق PURGE_REPORTS بالأعداد، والطالب نفسه باقٍ'); }
     { const n0 = data.Config.length; data.Config.push(['مدير المدرسة (EN)', 'Mr. Walid Haidar', 'x'], ['الدبلوما - الموجه', '', 'x']); cacheMap.delete('cfg_sign#n'); bustTbl();
       const sg = __api.api_me(M).signatures; data.Config.length = n0; cacheMap.delete('cfg_sign#n');
       ok(sg['مدير المدرسة (EN)'] === 'Mr. Waleed Bin Essa Haider' && sg['الدبلوما - الموجه'] === 'Mr. Tarek Bin Mansour' && sg['الأهلي - الثانوي - الوكيل'] === 'أ. البدر عبده الشريف' && sg['مديرة فرع السلامة بنات'] === 'أ. ملاك سعد المطيري', 'التوقيعات: الاسم القديم/الفارغ في Config لا يطغى على الأسماء المعتمدة'); }
@@ -608,7 +626,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_transition(C, sid, 'PUBLISHED').status === 'PUBLISHED' && me(sid).printed === true, 'صدر بعد الطباعة يحتفظ بعلامة طُبع');
   ok(/غير مصرّح/.test(err(() => __api.api_markPrinted(M, [sid]))), 'المدير مراقب فقط: لا يسجّل الطباعة');
   ok(/200/.test(err(() => __api.api_markPrinted(C, Array.from({ length: 201 }, (_, i) => 'X' + i)))), 'سقف 200 تقرير');
-  // سجل المدير/المديرة (v12.1.44): حركة مستخدمي فرعه فقط، بلا أي سطر لمدير النظام ولا لفروع أخرى
+  // سجل المدير/المديرة (v12.1.45): حركة مستخدمي فرعه فقط، بلا أي سطر لمدير النظام ولا لفروع أخرى
   data.Audit.push([new Date(), 'مدير النظام', 'RESET_PINS', 'x', 'سطر إدارة اختباري']); data.Audit.push([new Date(), 'موجهة الابتدائي - الصالحية بنات', 'TRANSITION', 'x', 'DRAFT -> SUBMITTED سطر فرع آخر']);
   const aM = __api.api_audit(M);
   ok(aM.length > 0 && aM.every(a => a.email !== 'مدير النظام' && a.email !== 'owner' && !/الصالحية/.test(a.email)) && !JSON.stringify(aM).includes('سطر إدارة اختباري') && !JSON.stringify(aM).includes('سطر فرع آخر'), 'سجل مدير السلامة بنين: بلا أسطر مدير النظام ولا فرع آخر');
