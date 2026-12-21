@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.46';
+const VERSION='v12.1.47';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1150,7 +1150,7 @@ function renderPurge(){const p=PU(),pre=p.pre;
  $('#pgT').onchange=e=>{p.t=e.target.value;p.pre=null;p.conf='';p.msg='';renderPurge();};
  $('#pgPre').onclick=async()=>{p.msg='';p.conf='';try{p.pre=await B.purge({branch:p.b,track:p.t,stage:p.g});}catch(e){p.pre=null;p.msg=e.message;p.kind='err';}renderPurge();};
  const c=$('#pgC');if(c){const chk=()=>{p.conf=c.value;go.disabled=c.value.trim()!==need;};c.oninput=chk;chk();}
- if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,stage:p.g,confirm:need});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
+ if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,stage:p.g,expect:p.pre.reports,confirm:need});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
 function openPurge(){const p=PU();p.pre=null;p.msg='';p.kind='';p.conf='';renderPurge();openDlg($('#purgeDlg'));}
 async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
  const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}

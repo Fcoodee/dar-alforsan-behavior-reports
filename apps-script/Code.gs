@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.46';
+var VERSION = 'v12.1.47';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -367,7 +367,9 @@ function api_purgeReports(token, o) {
   try {
     var sc = purgeScope_(o), out = { branch: sc.branch, track: sc.track, stage: sc.stage, students: sc.students, reports: sc.reports, items: sc.items, byStatus: sc.byStatus, deleted: false };
     if (!trim_(o.confirm)) return out;
-    if (trim_(o.confirm) !== 'حذف ' + sc.reports) throw new Error('عبارة التأكيد غير مطابقة.');
+    var typed = trim_(o.confirm).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0]/g, ' ').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\s+/g, ' ');
+    if (o.expect !== undefined && o.expect !== null && Number(o.expect) !== sc.reports) throw new Error('تغيّر عدد التقارير منذ المعاينة (كان ' + Number(o.expect) + '، الآن ' + sc.reports + '). اضغط «احسب ما سيُحذف» من جديد.');
+    if (typed !== 'حذف ' + sc.reports) throw new Error('عبارة التأكيد غير مطابقة: المطلوب «حذف ' + sc.reports + '» (المُرسَل: «' + typed.slice(0, 20) + '»).');
     if (!sc.reports) throw new Error('لا تقارير للحذف في هذا النطاق.');
     deleteRowsBulk_('Items', sc._items.map(function (i) { return i._row; }));
     deleteRowsBulk_('Reports', sc._reps.map(function (r) { return r._row; }));

@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.46'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.47'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -585,6 +585,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
       ok(/غير مصرّح/.test(err(() => __api.api_purgeReports(M, { branch: 'salamah-b', track: 'diploma' }))) && /غير مصرّح/.test(err(() => __api.api_purgeReports(DC, { branch: 'salamah-b', track: 'diploma' }))), 'إعادة الضبط: مدير النظام فقط');
       ok(/اختر الفرع/.test(err(() => __api.api_purgeReports(AD, { track: 'all' }))), 'إعادة الضبط: الفرع إلزامي (لا «الكل»)');
       const pre = __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma' });
+      ok(/تغيّر عدد التقارير/.test(err(() => __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', expect: 99, confirm: 'حذف 1' }))) && nRep() === nAhli, 'إعادة الضبط: تغيّر العدد منذ المعاينة يرفض بسبب واضح');
       { const stg = data.Students.find(x => x[0] === 'DIPB-1'), pk = __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', stage: 'kg' }), pa = __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', stage: 'all' });
         ok(pk.reports === 0 && pk.stage === 'kg' && pa.reports === 1 && /مرحلة غير معروفة/.test(err(() => __api.api_purgeReports(AD, { branch: 'salamah-b', stage: 'zz' }))) && /مطابقة|لا تقارير/.test(err(() => __api.api_purgeReports(AD, { branch: 'salamah-b', track: 'diploma', stage: 'kg', confirm: 'حذف 0' }))) && nRep() === nAhli, 'إعادة الضبط: تصفية المرحلة (kg صفر، الكل 1، مرحلة خاطئة ترفض) بلا حذف'); }
       ok(pre.deleted === false && pre.reports === 1 && pre.students === 1 && pre.items >= 3 && nRep() === nAhli, 'إعادة الضبط: المعاينة بالأعداد بلا حذف');
