@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.43'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.44'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -454,7 +454,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
   await pp.waitForSelector('#pins'); await pp.click('#pins'); await pp.waitForSelector('#pinsDlg .prow');
-  // ورقة توزيع الرموز لكل فرع (v12.1.43): ثلاثة أزرار، وبلا حسابات المدراء ولا مدير النظام
+  // ورقة توزيع الرموز لكل فرع (v12.1.44): ثلاثة أزرار، وبلا حسابات المدراء ولا مدير النظام
   ok((await pp.$$('[data-pp]')).length === 3 && await pp.$('#pprint') === null, 'لوحة مدير النظام: ثلاثة أزرار ورقة توزيع (السلامة بنين/بنات/الصالحية بنات)');
   await pp.click('#pshowall'); await pp.click('[data-pp="salamah-b"]'); await pp.waitForTimeout(900);
   const sh = await pp.evaluate(() => { const f = [...document.querySelectorAll('iframe')].pop(), d = f && f.contentDocument; if (!d) return null; return { roles: [...d.querySelectorAll('td .rl')].map(e => e.textContent), brs: [...d.querySelectorAll('.nm small')].map(e => e.textContent), title: d.title, sub: (d.querySelector('.sub') || {}).textContent }; });
@@ -559,15 +559,19 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(/للوكيل فقط/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد للمسودة في فرع فيه وكيل');
   ok(/سبب/.test(err(() => __api.api_transition(M, sid, 'SUBMITTED', ''))), 'الإعادة للوكيل تتطلب سبباً مكتوباً');
   { const bustTbl = () => { for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k); };
-    // الدبلوما بنين (السلامة): بلا وكيل ← الإرسال يحيل للمدير، والمدير يعتمد ويعيد للمسودة
+    // الدبلوما بنين (السلامة): لا وكيل. موجه القسم يرسل ثم يعتمد ويصدر ويعيد (بدور الوكيل)، والمدير مراقب
     data.Students.push(['DIPB-1', 'الدبلوما الأمريكية', 'ابتدائي', 'Grade 3', 'A', 'Student D', '', 'نعم']);
     data.Staff.push(['موجه قسم الدبلوما', 'موجه قسم الدبلوما', '', '', '5555', 'نعم']); bustTbl();
     const DC = T('موجه قسم الدبلوما', '5555'); fill(DC, 'DIPB-1');
+    ok(__api.api_me(DC).role === 'deputy', 'الدبلوما بنين: موجه القسم يعمل بصلاحيات الوكيل');
     const r1 = __api.api_transition(DC, 'DIPB-1', 'SUBMITTED');
-    ok(r1.status === 'REVIEWED', 'الدبلوما بنين: الإرسال يُحال مباشرة للمدير (بلا وكيل)');
-    ok(/بلا وكيل/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))) || /غير|لا تملك|متاح/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))), 'الدبلوما بنين: وكيل الأهلي لا يعتمدها');
-    ok(__api.api_transition(M, 'DIPB-1', 'APPROVED').status === 'APPROVED', 'الدبلوما بنين: المدير يعتمد');
-    ok(__api.api_transition(M, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: المدير يعيد للمسودة (بلا وكيل)');
+    ok(r1.status === 'SUBMITTED', 'الدبلوما بنين: الإرسال يبقى بانتظار الاعتماد (لا إحالة للمدير)');
+    ok(/غير|لا تملك|متاح|بلا/.test(err(() => __api.api_transition(T('وكيل الابتدائي', '2222'), 'DIPB-1', 'APPROVED'))), 'الدبلوما بنين: وكيل الأهلي لا يعتمدها');
+    ok(/غير مسموحة|للوكيل/.test(err(() => __api.api_transition(M, 'DIPB-1', 'APPROVED'))), 'الدبلوما بنين: المدير لا يعتمد (مراقب)');
+    ok(__api.api_transition(DC, 'DIPB-1', 'APPROVED').status === 'APPROVED', 'الدبلوما بنين: الموجه يعتمد بدور الوكيل');
+    ok(__api.api_transition(DC, 'DIPB-1', 'PUBLISHED').status === 'PUBLISHED', 'الدبلوما بنين: الموجه يصدّر');
+    ok(__api.api_transition(M, 'DIPB-1', 'SUBMITTED', 'مراجعة').status === 'SUBMITTED', 'الدبلوما بنين: المدير يعيد للموجه بسبب مكتوب');
+    ok(__api.api_transition(DC, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: الموجه يعيد للمسودة');
     { const n0 = data.Config.length; data.Config.push(['مدير المدرسة (EN)', 'Mr. Walid Haidar', 'x'], ['الدبلوما - الموجه', '', 'x']); cacheMap.delete('cfg_sign#n'); bustTbl();
       const sg = __api.api_me(M).signatures; data.Config.length = n0; cacheMap.delete('cfg_sign#n');
       ok(sg['مدير المدرسة (EN)'] === 'Mr. Waleed Bin Essa Haider' && sg['الدبلوما - الموجه'] === 'Mr. Tarek Bin Mansour' && sg['الأهلي - الثانوي - الوكيل'] === 'أ. البدر عبده الشريف' && sg['مديرة فرع السلامة بنات'] === 'أ. ملاك سعد المطيري', 'التوقيعات: الاسم القديم/الفارغ في Config لا يطغى على الأسماء المعتمدة'); }
@@ -604,7 +608,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_transition(C, sid, 'PUBLISHED').status === 'PUBLISHED' && me(sid).printed === true, 'صدر بعد الطباعة يحتفظ بعلامة طُبع');
   ok(/غير مصرّح/.test(err(() => __api.api_markPrinted(M, [sid]))), 'المدير مراقب فقط: لا يسجّل الطباعة');
   ok(/200/.test(err(() => __api.api_markPrinted(C, Array.from({ length: 201 }, (_, i) => 'X' + i)))), 'سقف 200 تقرير');
-  // سجل المدير/المديرة (v12.1.43): حركة مستخدمي فرعه فقط، بلا أي سطر لمدير النظام ولا لفروع أخرى
+  // سجل المدير/المديرة (v12.1.44): حركة مستخدمي فرعه فقط، بلا أي سطر لمدير النظام ولا لفروع أخرى
   data.Audit.push([new Date(), 'مدير النظام', 'RESET_PINS', 'x', 'سطر إدارة اختباري']); data.Audit.push([new Date(), 'موجهة الابتدائي - الصالحية بنات', 'TRANSITION', 'x', 'DRAFT -> SUBMITTED سطر فرع آخر']);
   const aM = __api.api_audit(M);
   ok(aM.length > 0 && aM.every(a => a.email !== 'مدير النظام' && a.email !== 'owner' && !/الصالحية/.test(a.email)) && !JSON.stringify(aM).includes('سطر إدارة اختباري') && !JSON.stringify(aM).includes('سطر فرع آخر'), 'سجل مدير السلامة بنين: بلا أسطر مدير النظام ولا فرع آخر');

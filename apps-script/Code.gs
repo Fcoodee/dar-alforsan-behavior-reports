@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.43';
+var VERSION = 'v12.1.44';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -37,7 +37,8 @@ function branchOf_(v) { var t = String(v === null || v === undefined ? '' : v).t
 // فروع لا توجد فيها وكيلة: تنتقل التقارير المرسلة مباشرة إلى مديرة المدرسة
 var NO_DEPUTY = { 'salihiyah-g': true };
 // الدبلوما بنين (السلامة) بلا وكيل حالياً: يعتمد المدير. (على مستوى القسم لا الفرع)
-function noDep_(stu) { var b = branchOf_(stu.branch); return !!NO_DEPUTY[b] || (b === 'salamah-b' && /دبلوم|diploma/i.test(String(stu.department || stu['القسم'] || ''))); }
+function noDep_(stu) { return !!NO_DEPUTY[branchOf_(stu.branch)]; }
+// الدبلوما بنين (السلامة): لا وكيل. موجه القسم هو من يعتمد ويصدر ويقوم بدور الوكيل (قرار المالك)، فيُعامَل سياقه كوكيل في ctxOfRow_؛ والمدير مراقب كبقية الفروع.
 // السلامة بنات: الروضة (تمهيدي/روضة/KG) والصفوف 1–3 بمسميات المصدر كما هي (الأهلي «الأول الابتدائية»، الخاصة «اولى ابتدائي»، الدبلوما «1 Grade»/«Grade 2»)
 var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) الابتدائي/,
   'salamah-g': /^(KG\b|تمهيدي|روضة|(الأول|الثاني|الثالث) الابتدائي|(اول[ىي]?|ثاني|ثالث) ابتدائي|[123] Grade\b|Grade [123]\b)/i };
@@ -343,7 +344,7 @@ function deleteRows_(name, rows) {
 /** يضيف حسابات الأدوار الناقصة إلى Staff (بلا رموز؛ المدير والمهندس يُضافان يدوياً برمز). آمنة للتكرار. */
 function addMissingStaff() {
   var roles = [['موجه الابتدائي', 'الأهلي'], ['وكيل الابتدائي', 'الأهلي'], ['موجه المتوسط والثانوي', 'الأهلي'], ['وكيل المتوسط والثانوي', 'الأهلي'],
-               ['موجه قسم الدبلوما', 'الدبلوما الأمريكية'], ['وكيل قسم الدبلوما', 'الدبلوما الأمريكية'],
+               ['موجه قسم الدبلوما', 'الدبلوما الأمريكية'],
                ['موجه قسم التربية الخاصة', 'التربية الخاصة'], ['وكيل قسم التربية الخاصة', 'التربية الخاصة']];
   var have = {}; table_('Staff').forEach(function (x) { have[trim_(x.username)] = 1; });
   var added = [];
@@ -575,7 +576,9 @@ function ctxOfRow_(s) {
   if (!stages.length) throw new Error('حساب بلا مرحلة.');
   var brs = list_(BRANCH_MAP, s.branch);
   if (ri.role === 'admin') brs = ['all']; else if (!brs.length) brs = [DEFAULT_BRANCH];
-  return { email: trim_(s.username), username: trim_(s.username), name: trim_(s.name) || trim_(s.username), role: ri.role, departments: depts, stages: stages, branches: brs };
+  var eff = ri.role;
+  if (eff === 'counselor' && depts.length === 1 && depts[0] === 'diploma' && brs.length === 1 && brs[0] === 'salamah-b') eff = 'deputy';  // موجه الدبلوما بنين يقوم بدور الوكيل
+  return { email: trim_(s.username), username: trim_(s.username), name: trim_(s.name) || trim_(s.username), role: eff, departments: depts, stages: stages, branches: brs };
 }
 
 function ctx_(token) {

@@ -340,7 +340,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.43';
+const VERSION='v12.1.44';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -963,7 +963,7 @@ function printStamp(en){ // تاريخ ووقت الطباعة: اليوم + ه�
  return 'تاريخ الطباعة: '+dy+(hs?' '+hs:'')+(g?' الموافق '+g+'م':'')+(tm?' · '+tm:'');}
 const TRK_SHORT={ahli:'الأهلي',diploma:'الدبلوما',special:'التربية الخاصة'},STG_LBL={kg:'رياض الأطفال',primary:'الابتدائي',middle:'المتوسط',secondary:'الثانوي'};
 const BR_LBL={'salamah-b':'السلامة بنين','salamah-g':'السلامة بنات','salihiyah-g':'الصالحية بنات'},PRINC_KEY={'salihiyah-g':'مديرة فرع الصالحية','salamah-g':'مديرة فرع السلامة بنات'};
-const noDepS=x=>!!x&&(x.branch==='salihiyah-g'||((!x.branch||x.branch==='salamah-b')&&/diploma|دبلوما/i.test(x.department||'')));/* فروع/أقسام بلا وكيل: يعتمد المدير/ـة */
+const noDepS=x=>!!x&&x.branch==='salihiyah-g';/* فرع بلا وكيلة: تعتمد مديرة المدرسة (الدبلوما بنين: موجه القسم يعتمد بدور الوكيل) */
 const trackKey=d=>/diploma|دبلوما/i.test(d||'')?'diploma':/special|خاصة/i.test(d||'')?'special':'ahli';
 function signKey(branch,dept,stage,role){const tk=trackKey(dept),tr=TRK_SHORT[tk];
  if(!branch||branch==='salamah-b')return (tk==='ahli'?'الأهلي - '+(STG_LBL[stage]||'الابتدائي'):tr)+' - '+role;
