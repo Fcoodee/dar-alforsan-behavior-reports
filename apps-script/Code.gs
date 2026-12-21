@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.45';
+var VERSION = 'v12.1.46';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -350,12 +350,14 @@ function purgeScope_(o) {
   var bk = trim_(o.branch), tk = trim_(o.track || 'all');
   if (['salamah-b', 'salamah-g', 'salihiyah-g'].indexOf(bk) < 0) throw new Error('اختر الفرع.');
   if (['all', 'ahli', 'diploma', 'special'].indexOf(tk) < 0) throw new Error('مسار غير معروف.');
+  var sg = trim_(o.stage || 'all'), SG = { all: null, kg: ['kg'], primary: ['primary'], middle: ['middle'], secondary: ['secondary'], ms: ['middle', 'secondary'] };
+  if (!(sg in SG)) throw new Error('مرحلة غير معروفة.');
   var sids = {}, n = 0;
-  table_('Students').forEach(function (s) { if (branchOf_(s.branch) !== bk) return; if (tk !== 'all' && norm_(DEPT_MAP, s.department) !== tk) return; sids[trim_(s.id)] = 1; n++; });
+  table_('Students').forEach(function (s) { if (branchOf_(s.branch) !== bk) return; if (tk !== 'all' && norm_(DEPT_MAP, s.department) !== tk) return; if (SG[sg] && SG[sg].indexOf(stageOf_(s)) < 0) return; sids[trim_(s.id)] = 1; n++; });
   var reps = table_('Reports').filter(function (r) { return sids[trim_(r.studentId)]; }), rid = {}, by = {};
   reps.forEach(function (r) { rid[trim_(r.id)] = 1; var st = trim_(r.status) || 'DRAFT'; by[st] = (by[st] || 0) + 1; });
   var items = table_('Items').filter(function (i) { return rid[trim_(i.reportId)]; });
-  return { branch: bk, track: tk, students: n, reports: reps.length, items: items.length, byStatus: by, _reps: reps, _items: items };
+  return { branch: bk, track: tk, stage: sg, students: n, reports: reps.length, items: items.length, byStatus: by, _reps: reps, _items: items };
 }
 /** مدير النظام فقط. بلا confirm = معاينة بالأعداد؛ ومع confirm = «حذف N» (N عدد التقارير المعروض) يحذف التقارير وبنودها نهائياً.
  *  لا يمس الطلاب ولا الحسابات ولا المكتبة ولا سجل التدقيق (يُسجَّل فيه PURGE_REPORTS بالأعداد فقط). */
@@ -363,14 +365,14 @@ function api_purgeReports(token, o) {
   var ctx = adminCtx_(token); o = o || {};
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    var sc = purgeScope_(o), out = { branch: sc.branch, track: sc.track, students: sc.students, reports: sc.reports, items: sc.items, byStatus: sc.byStatus, deleted: false };
+    var sc = purgeScope_(o), out = { branch: sc.branch, track: sc.track, stage: sc.stage, students: sc.students, reports: sc.reports, items: sc.items, byStatus: sc.byStatus, deleted: false };
     if (!trim_(o.confirm)) return out;
     if (trim_(o.confirm) !== 'حذف ' + sc.reports) throw new Error('عبارة التأكيد غير مطابقة.');
     if (!sc.reports) throw new Error('لا تقارير للحذف في هذا النطاق.');
     deleteRowsBulk_('Items', sc._items.map(function (i) { return i._row; }));
     deleteRowsBulk_('Reports', sc._reps.map(function (r) { return r._row; }));
     sc._reps.forEach(function (r) { cdel_('itm_' + trim_(r.id)); }); bustAll_();
-    audit_(ctx.username, 'PURGE_REPORTS', sc.branch + '/' + sc.track, 'reports=' + sc.reports + ' items=' + sc.items + ' students=' + sc.students + ' | ' + Object.keys(sc.byStatus).map(function (k) { return k + ':' + sc.byStatus[k]; }).join(','));
+    audit_(ctx.username, 'PURGE_REPORTS', sc.branch + '/' + sc.track + '/' + sc.stage, 'reports=' + sc.reports + ' items=' + sc.items + ' students=' + sc.students + ' | ' + Object.keys(sc.byStatus).map(function (k) { return k + ':' + sc.byStatus[k]; }).join(','));
     out.deleted = true; return out;
   } finally { lock.releaseLock(); }
 }
