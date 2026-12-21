@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.47';
+const VERSION='v12.1.48';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1142,6 +1142,7 @@ function renderPurge(){const p=PU(),pre=p.pre;
   (pre?'<div class="tile" style="margin-top:10px"><b>'+(pre.reports?'سيُحذف:':'لا تقارير في هذا النطاق.')+'</b><div>طلاب النطاق: '+pre.students+' · تقارير: <b>'+pre.reports+'</b> · بنود: '+pre.items+'</div>'+
    (pre.reports?'<div class="sub">'+Object.keys(pre.byStatus).map(k=>esc(PU_ST[k]||k)+' '+pre.byStatus[k]).join(' · ')+'</div>':'')+'</div>'+
    (pre.reports?'<label style="display:block;margin-top:10px">للتأكيد اكتب: <b>'+esc(need)+'</b><br><input id="pgC" type="text" autocomplete="off" value="'+esc(p.conf)+'" style="width:100%"></label>'+
+   '<label style="display:block;margin-top:8px">رمز مدير النظام لتأكيد الحذف<br><input id="pgP" type="password" inputmode="numeric" autocomplete="off" value="" style="width:100%"></label>'+
    '<div class="row" style="margin-top:8px"><button type="button" class="btn" id="pgGo" style="background:#a02020;color:#fff" disabled>حذف نهائي</button></div>':''):'')+
   '<div id="pgMsg" class="'+(p.kind==='err'?'err':'sub')+'" role="status" style="margin-top:8px">'+esc(p.msg)+'</div>';
  const go=$('#pgGo');
@@ -1149,8 +1150,8 @@ function renderPurge(){const p=PU(),pre=p.pre;
  $('#pgG').onchange=e=>{p.g=e.target.value;p.pre=null;p.conf='';p.msg='';renderPurge();};
  $('#pgT').onchange=e=>{p.t=e.target.value;p.pre=null;p.conf='';p.msg='';renderPurge();};
  $('#pgPre').onclick=async()=>{p.msg='';p.conf='';try{p.pre=await B.purge({branch:p.b,track:p.t,stage:p.g});}catch(e){p.pre=null;p.msg=e.message;p.kind='err';}renderPurge();};
- const c=$('#pgC');if(c){const chk=()=>{p.conf=c.value;go.disabled=c.value.trim()!==need;};c.oninput=chk;chk();}
- if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,stage:p.g,expect:p.pre.reports,confirm:need});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
+ const c=$('#pgC'),pw=$('#pgP');if(c){const chk=()=>{p.conf=c.value;go.disabled=c.value.trim()!==need||!pw.value.trim();};c.oninput=chk;pw.oninput=chk;chk();}
+ if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,stage:p.g,expect:p.pre.reports,confirm:need,pin:$('#pgP').value});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
 function openPurge(){const p=PU();p.pre=null;p.msg='';p.kind='';p.conf='';renderPurge();openDlg($('#purgeDlg'));}
 async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
  const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}
@@ -1352,7 +1353,7 @@ function openHelp(){
 }
 
 /* ═════════ سجل التدقيق لمدير النظام: تبويبات + شارة «حدث حساس» ═════════ */
-const AUD_ACT={PURGE_REPORTS:['حذف تقارير (إعادة ضبط)','a-pin'],LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],LOGOUT:['خروج','a-x'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
+const AUD_ACT={PURGE_REPORTS:['حذف تقارير (إعادة ضبط)','a-pin'],PURGE_PIN_FAIL:['رمز خاطئ لحذف التقارير','a-pin'],LOGIN:['دخول','a-in'],ADMIN_LOGIN:['دخول الإدارة','a-adm'],LANDING_LOGIN:['دخول من الهبوط','a-adm'],LOGOUT:['خروج','a-x'],LOGIN_FAIL:['دخول فاشل','a-pin'],LOGIN_LOCK:['قفل دخول','a-pin'],SET_PIN:['تعيين رمز','a-pin'],RESET_PINS:['إعادة تعيين رموز','a-pin'],RESET_ALL_PINS:['إعادة تعيين الكل','a-pin'],VIEW_PINS:['عرض الرموز','a-pin'],SET_ADMIN_PIN:['ضبط رمز الإدارة','a-pin'],SWITCH_USER:['تبديل مستخدم','a-adm'],TEST_MODE_ON:['تفعيل وضع الاختبار','a-adm'],TEST_MODE_OFF:['تعطيل وضع الاختبار','a-adm'],TRANSITION:['نقل حالة','a-tr'],BULK_APPLY:['تطبيق جماعي','a-bk'],PRINT_BULK:['طباعة جماعية','a-bk'],REMIND:['تذكير الوكيل','a-tr']};
 const AUD_ST={DRAFT:'مسودة',SUBMITTED:'أُرسل',REVIEWED:'بانتظار المدير',APPROVED:'معتمد',PUBLISHED:'صدر'};
 const AUD_ROLE={counselor:'موجه',deputy:'وكيل',principal:'مدير',admin:'مدير النظام'};
 const audS={tab:'sec',days:7,actor:'',busy:false};

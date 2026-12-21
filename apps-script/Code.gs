@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.47';
+var VERSION = 'v12.1.48';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -371,6 +371,15 @@ function api_purgeReports(token, o) {
     if (o.expect !== undefined && o.expect !== null && Number(o.expect) !== sc.reports) throw new Error('تغيّر عدد التقارير منذ المعاينة (كان ' + Number(o.expect) + '، الآن ' + sc.reports + '). اضغط «احسب ما سيُحذف» من جديد.');
     if (typed !== 'حذف ' + sc.reports) throw new Error('عبارة التأكيد غير مطابقة: المطلوب «حذف ' + sc.reports + '» (المُرسَل: «' + typed.slice(0, 20) + '»).');
     if (!sc.reports) throw new Error('لا تقارير للحذف في هذا النطاق.');
+    var cache = CacheService.getScriptCache(), pf = parseInt(cache.get('fail_purge') || '0', 10);
+    if (pf >= MAX_FAILS) throw new Error('محاولات كثيرة. حاول بعد دقيقة.');
+    var me = staffRow_(ctx.username);
+    if (!me || !pinOk_(me.pin, o.pin)) {
+      cache.put('fail_purge', String(pf + 1), LOCK_SECONDS);
+      try { audit_(ctx.username, 'PURGE_PIN_FAIL', sc.branch + '/' + sc.track + '/' + sc.stage, 'رمز مدير النظام خاطئ عند تأكيد الحذف'); } catch (e) {}
+      throw new Error('رمز مدير النظام غير صحيح. لم يُحذف شيء.');
+    }
+    cache.remove('fail_purge');
     deleteRowsBulk_('Items', sc._items.map(function (i) { return i._row; }));
     deleteRowsBulk_('Reports', sc._reps.map(function (r) { return r._row; }));
     sc._reps.forEach(function (r) { cdel_('itm_' + trim_(r.id)); }); bustAll_();
@@ -863,13 +872,14 @@ function api_audit(token) {
 /* ───────── عرض سجل التدقيق لمدير النظام بتبويبات (أمن الحسابات / الدخول / حركة التقارير) ─────────
  * لا رموز ولا أسماء طلاب: الأهداف معرّفات داخلية. «حدث حساس» = مدير/مديرة غيّر رمزاً، قفل دخول، تبديل مستخدم، وضع الاختبار. */
 var AUDIT_TABS = {
-  sec: ['PURGE_REPORTS', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
+  sec: ['PURGE_REPORTS', 'PURGE_PIN_FAIL', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
   login: ['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN', 'LOGOUT', 'LOGIN_FAIL', 'LOGIN_LOCK'],
   rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND']
 };
 function auditSens_(action, actorRole) {
   if (['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS'].indexOf(action) >= 0 && actorRole === 'principal') return 'مدير/مديرة غيّر رمز عبور';
   if (action === 'PURGE_REPORTS') return 'حذف تقارير (إعادة ضبط)';
+  if (action === 'PURGE_PIN_FAIL') return 'رمز خاطئ عند تأكيد حذف التقارير';
   if (action === 'LOGIN_LOCK') return 'قفل دخول بعد محاولات خاطئة';
   if (action === 'SWITCH_USER') return 'تبديل مستخدم (وضع الاختبار)';
   if (action === 'TEST_MODE_ON' || action === 'TEST_MODE_OFF') return 'تغيير وضع الاختبار';
