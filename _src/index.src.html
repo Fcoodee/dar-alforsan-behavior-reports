@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.53';
+const VERSION='v12.1.54';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -987,13 +987,14 @@ const noDepS=x=>!!x&&x.branch==='salihiyah-g';/* فرع بلا وكيلة: تع�
 const trackKey=d=>/diploma|دبلوما/i.test(d||'')?'diploma':/special|خاصة/i.test(d||'')?'special':'ahli';
 function signKey(branch,dept,stage,role){const tk=trackKey(dept),tr=TRK_SHORT[tk];
  if(!branch||branch==='salamah-b')return (tk==='ahli'?'الأهلي - '+(STG_LBL[stage]||'الابتدائي'):tr)+' - '+role;
- if(branch==='salamah-g'&&tk==='special')return BR_LBL[branch]+' - '+tr+' - '+(role==='الموجه'?'الموجهة':'الوكيلة'); // موحّد للقسم كله
+ if(branch==='salamah-g'&&(tk==='special'||tk==='diploma'))return BR_LBL[branch]+' - '+tr+' - '+(role==='الموجه'?'الموجهة':'الوكيلة'); // موحّد للمسار كله
+ if(branch==='salamah-g'&&tk==='ahli'&&(stage==='middle'||stage==='secondary'))return BR_LBL[branch]+' - '+tr+' - المتوسط والثانوي - '+(role==='الموجه'?'الموجهة':'الوكيلة'); // موحّد للمتوسط والثانوي
  return BR_LBL[branch]+' - '+tr+' - '+(STG_LBL[stage]||'')+' - '+(role==='الموجه'?'الموجهة':'الوكيلة');}
 function signHtml(dept,stage,en,gender,branch,status){
  const sg=(S.user&&S.user.signatures)||{},f=gender==='f',tk=trackKey(dept),ap=status==='APPROVED'||status==='PUBLISHED';
  const cn=sg[signKey(branch,dept,stage,'الموجه')]||'',dn=sg[signKey(branch,dept,stage,'الوكيل')]||'';
  const pk=PRINC_KEY[branch]||'مدير المدرسة',pn=en?(sg[pk+' (EN)']||''):(sg[pk]||'');
- const sw=stage==='kg'?'رياض الأطفال':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
+ const sw=stage==='kg'?'رياض الأطفال':branch==='salamah-g'&&tk==='ahli'&&(stage==='middle'||stage==='secondary')?'المرحلة المتوسطة والثانوية':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
  const lab=en?['Student Counselor',tk==='diploma'?'Deputy Head (Diploma Section)':'Deputy Head',f?'Girls Schools Principal':'Boys Schools Principal']
   :[f?'الموجهة الطلابية':'الموجه الطلابي',(f?'وكيلة ':'وكيل ')+(tk==='diploma'?'قسم الدبلوما':tk==='special'?'قسم التربية الخاصة':sw),f?'مديرة مدارس البنات':'مدير مدارس البنين'];
  const PNGOK=v=>/^data:image\/png;base64,/.test(v||''),gk='ختم السلامة بنات الأهلي (توقيع)', // ختم قسم البنات (السلامة) واحد لكل الأقسام والمسارات والمراحل

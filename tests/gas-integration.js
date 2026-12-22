@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.53'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.54'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -584,10 +584,19 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     const F = __apiFns, ga = F.girlsAccounts_().filter(a => a.dept === 'التربية الخاصة' && a.branch === 'السلامة بنات'), cx = F.ctxOfRow_({ username: ga[0].username, role: ga[0].role, department: ga[0].dept, stage: ga[0].stage, branch: ga[0].branch });
     ok(ga.length === 2 && ga.map(a => a.username).join('|') === 'موجهة قسم التربية الخاصة - السلامة بنات|وكيلة قسم التربية الخاصة - السلامة بنات' && ga.every(a => a.stage === 'الكل'), 'التربية الخاصة بنات: حساب واحد للموجهة وآخر للوكيلة (بدل ستة)');
     ok(cx.role === 'counselor' && cx.stages.join() === 'all' && cx.departments.join() === 'special' && cx.branches.join() === 'salamah-g', 'حساب الموجهة الموحّد: كل مراحل التربية الخاصة في السلامة بنات فقط');
-    ok(F.signKey_('salamah-g', 'التربية الخاصة', 'middle', 'الموجه') === 'السلامة بنات - التربية الخاصة - الموجهة' && F.signKey_('salamah-g', 'الأهلي', 'middle', 'الموجه') === 'السلامة بنات - الأهلي - المتوسط - الموجهة', 'مفتاح التوقيع موحّد للتربية الخاصة فقط (الأهلي بنات كما هو)');
+    ok(F.signKey_('salamah-g', 'التربية الخاصة', 'middle', 'الموجه') === 'السلامة بنات - التربية الخاصة - الموجهة' && F.signKey_('salamah-g', 'الأهلي', 'middle', 'الموجه') === 'السلامة بنات - الأهلي - المتوسط والثانوي - الموجهة' && F.signKey_('salamah-g', 'الأهلي', 'primary', 'الموجه') === 'السلامة بنات - الأهلي - الابتدائي - الموجهة', 'مفتاح التوقيع موحّد للتربية الخاصة وللمتوسط والثانوي، والابتدائي منفرد');
     const n0 = data.Config.length, png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='; data.Config.push(['السلامة بنات - التربية الخاصة - المتوسط - الموجهة (توقيع)', png, 'x']); cacheMap.delete('cfg_sign#n'); for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k);
     const sg = __api.api_me(M).signatures; data.Config.length = n0; cacheMap.delete('cfg_sign#n');
     ok(sg['السلامة بنات - التربية الخاصة - الموجهة (توقيع)'] === png && sg['السلامة بنات - التربية الخاصة - الموجهة'] === 'أ. تاله خالد الإمام' && sg['السلامة بنات - التربية الخاصة - الوكيلة'] === 'أ. نورة الحارثي', 'توقيع الموجهة الموحّد يُلتقط من مفتاح المرحلة القديم، والأسماء الافتراضية جاهزة');
+  }
+  { // السلامة بنات: الدبلوما (كل المراحل) والأهلي (المتوسط والثانوي) بحساب موحّد لكل دور
+    const F = __apiFns, G = F.girlsAccounts_().filter(a => a.branch === 'السلامة بنات'), nm = G.map(a => a.username);
+    ok(['موجهة مسار الدبلوما - السلامة بنات', 'وكيلة مسار الدبلوما - السلامة بنات', 'موجهة المرحلة المتوسطة والثانوية - السلامة بنات', 'وكيلة المرحلة المتوسطة والثانوية - السلامة بنات'].every(x => nm.includes(x)) && !nm.some(x => /الدبلوما (KG|Primary|Middle|High)|^(موجهة|وكيلة) (المتوسط|الثانوي) -/.test(x)), 'حسابات موحّدة للدبلوما وللمتوسط والثانوي، بلا حسابات المراحل المنفردة');
+    ok(['رياض الأطفال', 'الابتدائي'].every(l => ['موجهة', 'وكيلة'].every(r => nm.includes(r + ' ' + l + ' - السلامة بنات'))), 'رياض الأطفال والابتدائي (الأهلي بنات) باقيان بحسابات منفصلة');
+    const ctx = u => { const a = G.find(x => x.username === u); return F.ctxOfRow_({ username: a.username, role: a.role, department: a.dept, stage: a.stage, branch: a.branch }); };
+    const cd = ctx('موجهة مسار الدبلوما - السلامة بنات'), cm = ctx('وكيلة المرحلة المتوسطة والثانوية - السلامة بنات');
+    ok(cd.stages.join() === 'all' && cd.departments.join() === 'diploma' && cm.role === 'deputy' && cm.stages.join() === 'middle,secondary' && cm.departments.join() === 'ahli', 'نطاق الحسابات الموحّدة: الدبلوما كل المراحل؛ الأهلي المتوسط والثانوي فقط');
+    ok(F.signKey_('salamah-g', 'الدبلوما الأمريكية', 'kg', 'الموجه') === F.signKey_('salamah-g', 'الدبلوما الأمريكية', 'secondary', 'الموجه') && F.signKey_('salamah-g', 'الأهلي', 'middle', 'الوكيل') === F.signKey_('salamah-g', 'الأهلي', 'secondary', 'الوكيل') && F.signKey_('salamah-g', 'الأهلي', 'primary', 'الوكيل') !== F.signKey_('salamah-g', 'الأهلي', 'middle', 'الوكيل'), 'مفتاح توقيع موحّد للدبلوما وللمتوسط/الثانوي دون الابتدائي');
   }
   const sid = __api.api_students(C).filter(x => x.status === 'APPROVED')[0].id;
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');

@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.53';
+var VERSION = 'v12.1.54';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -26,7 +26,9 @@ var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. �
   'الأهلي - المتوسط - الوكيل': 'أ. البدر عبده الشريف', 'الأهلي - الثانوي - الوكيل': 'أ. البدر عبده الشريف',
   'الأهلي - المتوسط - الموجه': 'أ. سعد عبدالخالق القرني', 'الأهلي - الثانوي - الموجه': 'أ. سعد عبدالخالق القرني',
   'الدبلوما - الموجه': 'Mr. Tarek Bin Mansour', 'مديرة فرع السلامة بنات': 'أ. ملاك سعد المطيري',
-  'السلامة بنات - التربية الخاصة - الموجهة': 'أ. تاله خالد الإمام', 'السلامة بنات - التربية الخاصة - الوكيلة': 'أ. نورة الحارثي' };
+  'السلامة بنات - التربية الخاصة - الموجهة': 'أ. تاله خالد الإمام', 'السلامة بنات - التربية الخاصة - الوكيلة': 'أ. نورة الحارثي',
+  'السلامة بنات - الأهلي - المتوسط والثانوي - الموجهة': 'أ. فايزة الجهني', 'السلامة بنات - الأهلي - المتوسط والثانوي - الوكيلة': 'أ. مها عويض الحارثي',
+  'السلامة بنات - الدبلوما - الموجهة': 'Ms. Fawziyah Mobaraki', 'السلامة بنات - الدبلوما - الوكيلة': 'Ms. Amal' };
 var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
 var STAGES = ['kg', 'primary', 'middle', 'secondary'];
 // الفروع: بنين/بنات. خانة «الفرع» الفارغة = السلامة بنين (للتوافق مع البيانات الحالية).
@@ -65,25 +67,33 @@ var TRACK_SHORT = { 'الأهلي': 'الأهلي', 'الدبلوما الأمر
 function signKey_(branch, dept, stage, role) {
   var tr = TRACK_SHORT[dept] || dept;
   if (branch === 'salamah-b') return (tr === 'الأهلي' ? 'الأهلي - ' + STAGE_LABEL[stage] : tr) + ' - ' + role;
-  var rr = role === 'الموجه' ? 'الموجهة' : 'الوكيلة';
-  if (branch === 'salamah-g' && dept === 'التربية الخاصة') return BRANCHES[branch].label + ' - ' + tr + ' - ' + rr;  // حساب وتوقيع موحّدان للقسم كله (قرار المالك)
+  var rr = role === 'الموجه' ? 'الموجهة' : 'الوكيلة', u = branch === 'salamah-g' ? uniG_(dept, stage) : null;
+  if (u) return BRANCHES[branch].label + ' - ' + tr + ' - ' + (u.lab ? u.lab + ' - ' : '') + rr;  // حساب وتوقيع موحّدان (قرار المالك)
   return BRANCHES[branch].label + ' - ' + tr + ' - ' + STAGE_LABEL[stage] + ' - ' + rr;
 }
-/** مفاتيح التوقيع القديمة (لكل مرحلة) للتربية الخاصة بنات: يُرجَع إليها إن خلا المفتاح الموحّد (توافق مع ما سُجّل قبل التوحيد). */
-function specialGirlsLegacy_(role) { return ['primary', 'middle', 'secondary'].map(function (st) { return BRANCHES['salamah-g'].label + ' - التربية الخاصة - ' + STAGE_LABEL[st] + ' - ' + role; }); }
+/** السلامة بنات: مجموعات حساب موحّد لكل دور (موجهة/وكيلة) تشمل عدة مراحل. التربية الخاصة والدبلوما: كل المراحل؛ الأهلي: المتوسط والثانوي معاً. */
+var UNI_G = [
+  { dept: 'التربية الخاصة', lab: '', stages: ['primary', 'middle', 'secondary'], acc: 'قسم التربية الخاصة', stage: 'الكل' },
+  { dept: 'الدبلوما الأمريكية', lab: '', stages: ['kg', 'primary', 'middle', 'secondary'], acc: 'مسار الدبلوما', stage: 'الكل' },
+  { dept: 'الأهلي', lab: 'المتوسط والثانوي', stages: ['middle', 'secondary'], acc: 'المرحلة المتوسطة والثانوية', stage: 'المتوسط+الثانوي' }];
+function uniG_(dept, stage) { for (var i = 0; i < UNI_G.length; i++) if (UNI_G[i].dept === dept && (!stage || UNI_G[i].stages.indexOf(stage) >= 0)) return UNI_G[i]; return null; }
+/** مفاتيح التوقيع القديمة (لكل مرحلة) لمجموعة موحّدة: يُرجَع إليها إن خلا المفتاح الموحّد (توافق مع ما سُجّل قبل التوحيد). */
+function legacyG_(u, role) { return u.stages.map(function (st) { return BRANCHES['salamah-g'].label + ' - ' + (TRACK_SHORT[u.dept] || u.dept) + ' - ' + STAGE_LABEL[st] + ' - ' + role; }); }
 /** حسابات الأدوار للبنات (موجهة ووكيلة لكل مرحلة في كل فرع ومسار) + مديرة لكل فرع. */
 function girlsAccounts_() {
   var out = [];
   ORG.forEach(function (o) {
     if (BRANCHES[o.branch].gender !== 'f') return;
     o.tracks.forEach(function (t) {
-      if (o.branch === 'salamah-g' && t.dept === 'التربية الخاصة') {  // حساب واحد لكل دور يشمل كل مراحل القسم (قرار المالك)
+      var ug = o.branch === 'salamah-g' ? uniG_(t.dept) : null;
+      if (ug) {  // حساب واحد لكل دور يشمل مراحل المجموعة (قرار المالك)
         [['موجهة', 'موجهة'], ['وكيلة', 'وكيلة']].forEach(function (w) {
-          out.push({ username: w[0] + ' قسم التربية الخاصة - ' + BRANCHES[o.branch].label, role: w[1], dept: t.dept, stage: 'الكل', branch: BRANCHES[o.branch].label, pin: '' });
+          out.push({ username: w[0] + ' ' + ug.acc + ' - ' + BRANCHES[o.branch].label, role: w[1], dept: t.dept, stage: ug.stage, branch: BRANCHES[o.branch].label, pin: '' });
         });
-        return;
+        if (ug.stages.length === t.stages.length) return;  // المجموعة تغطي كل مراحل المسار
       }
       t.stages.forEach(function (st) {
+        if (ug && ug.stages.indexOf(st) >= 0) return;
         var lab = t.dept === 'الأهلي' ? STAGE_LABEL[st] : t.dept === 'الدبلوما الأمريكية' ? 'الدبلوما ' + STAGE_LABEL_DIP[st] : 'التربية الخاصة ' + STAGE_LABEL[st];
         [['موجهة', 'موجهة'], ['وكيلة', 'وكيلة']].filter(function (w) { return !(w[0] === 'وكيلة' && NO_DEPUTY[o.branch]); }).forEach(function (w) {
           out.push({ username: w[0] + ' ' + lab + ' - ' + BRANCHES[o.branch].label, role: w[1], dept: t.dept, stage: STAGE_LABEL[st], branch: BRANCHES[o.branch].label, pin: '' });
@@ -102,7 +112,7 @@ var SIGN_KEYS = (function () {
     else t.stages.forEach(function (st) { k.push(signKey_(o.branch, t.dept, st, 'الموجه'), signKey_(o.branch, t.dept, st, 'الوكيل')); });
   }); });
   k.push('ختم الدبلوما بنين', 'ختم السلامة بنات الأهلي', 'ختم السلامة بنات الدبلوما', 'مدير المدرسة', 'مدير المدرسة (EN)', 'مديرة فرع الصالحية', 'مديرة فرع السلامة بنات', 'مديرة فرع الصالحية (EN)', 'مديرة فرع السلامة بنات (EN)');
-  ['الموجهة', 'الوكيلة'].forEach(function (r) { specialGirlsLegacy_(r).forEach(function (x) { k.push(x); }); });
+  UNI_G.forEach(function (u) { ['الموجهة', 'الوكيلة'].forEach(function (r) { legacyG_(u, r).forEach(function (x) { k.push(x); }); }); });
   return k.filter(function (x, i) { return k.indexOf(x) === i; });
 })();
 
@@ -202,10 +212,11 @@ function signatures_() {
   try { table_('Config').forEach(function (r) { var k = trim_(r.key); if (SIGN_KEYS.indexOf(k) >= 0) { var nv = trim_(r.value); /* الخانة الفارغة لا تمحو الاسم الافتراضي؛ والتهجئة القديمة لاسم المدير تُهمَل */
       if (nv && !(k === 'مدير المدرسة (EN)' && /walid|haidar\b/i.test(nv))) out[k] = nv; }
     else if (/ \(توقيع\)$/.test(k) && SIGN_KEYS.indexOf(k.replace(/ \(توقيع\)$/, '')) >= 0) { var v = trim_(r.value); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]{20,60000}$/.test(v)) out[k] = v; } }); } catch (e) {}
-  ['الموجهة', 'الوكيلة'].forEach(function (r) {  // التربية الخاصة بنات: إن خلا المفتاح الموحّد (اسماً أو صورة) فمن أول مفتاح مرحلة مسجَّل
-    var u = BRANCHES['salamah-g'].label + ' - التربية الخاصة - ' + r, leg = specialGirlsLegacy_(r);
-    if (!/^data:image/.test(out[u + ' (توقيع)'] || '')) for (var i = 0; i < leg.length; i++) if (/^data:image/.test(out[leg[i] + ' (توقيع)'] || '')) { out[u + ' (توقيع)'] = out[leg[i] + ' (توقيع)']; break; }
-  });
+  UNI_G.forEach(function (g) { ['الموجهة', 'الوكيلة'].forEach(function (r) {  // السلامة بنات: إن خلا المفتاح الموحّد (صورة أو اسماً) فمن أول مفتاح مرحلة مسجَّل
+    var u = signKey_('salamah-g', g.dept, g.stages[0], r === 'الموجهة' ? 'الموجه' : 'الوكيل'), leg = legacyG_(g, r), i;
+    if (!/^data:image/.test(out[u + ' (توقيع)'] || '')) for (i = 0; i < leg.length; i++) if (/^data:image/.test(out[leg[i] + ' (توقيع)'] || '')) { out[u + ' (توقيع)'] = out[leg[i] + ' (توقيع)']; break; }
+    if (out[u] === (SIGN_DEFAULTS[u] || '')) for (i = 0; i < leg.length; i++) if (out[leg[i]]) { out[u] = out[leg[i]]; break; }
+  }); });
   cput_('cfg_sign', out, 60);
   return out;
 }
@@ -1380,7 +1391,7 @@ function selfTest() {
     ok(Object.keys(stats_(gk).stages).join() === 'kg', 'إحصاءات رياض الأطفال تظهر لموجهة الروضة فقط');
     ok(listStudents_(ad).some(function (x) { return x.id === 'TEST-4' && /—/.test(x.class); }), 'للمهندس: اسم الفصل يحمل اسم الفرع حين تتعدد الفروع');
     ok(genderOf_({ branch: 'الصالحية بنات', grade: 'الثاني الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الرابع الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول المتوسط', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'السلامة بنين', grade: 'الأول الابتدائي', gender: 'بنات' }, { gender: 'm' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول الابتدائي' }, { gender: 'f' }) === 'f', 'جنس الطالب: العمود يُعتمد فقط في صفوف الصالحية 1–3 المختلطة، وغير ذلك جنس الفرع');
-    ok(girlsAccounts_().length === 22, 'حسابات البنات مولّدة: 20 موجهة/وكيلة (التربية الخاصة بنات حساب واحد لكل دور؛ بلا وكيلة للصالحية) + مديرتان (' + girlsAccounts_().length + ')');
+    ok(girlsAccounts_().length === 14, 'حسابات البنات مولّدة: 10 للسلامة بنات (حساب موحّد لكل دور: التربية الخاصة، الدبلوما، المتوسط والثانوي) + موجهتا الصالحية + مديرتان (' + girlsAccounts_().length + ')');
     throws(function () { getReport_(c, 'TEST-2'); }, 'موجه الابتدائي لا يقرأ طالباً من المتوسط');
     throws(function () { getReport_(c, 'TEST-3'); }, 'موجه الأهلي لا يقرأ طالباً من الدبلوما');
     throws(function () { ctxFor_('TEST_معطّل'); }, 'الحساب المعطّل مرفوض');
