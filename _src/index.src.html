@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.50';
+const VERSION='v12.1.51';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -437,12 +437,16 @@ const Mock=(()=>{
  };
 })();
 const API_URL='';
+const SHORT_FN=/^api_(saveReport|transition|bulkTransition|markPrinted)$/,tmoMs=fn=>window.__TMO||(SHORT_FN.test(fn)?45000:120000);
+const TMO_MSG='انتهت مهلة الاتصال بالخادم (بطء الشبكة أو ازدحام الخادم). لم يتأكد الحفظ؛ أعد المحاولة.';
 const remoteCall=async(fn,...a)=>{
- let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})});}
- catch(e){throw new Error('تعذر الاتصال بالخادم. تحقق من الاتصال، وأن وصول نشر Apps Script هو «أي شخص» بلا تسجيل Google.');}
- let j;try{j=await r.json();}catch(e){throw new Error('استجابة غير صالحة من الخادم.');}
- if(!j.ok)throw new Error(j.error||'خطأ في الخادم.');return j.value;};
-const gasCall=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error((e&&e.message)||e)))[fn](...a));
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),tmoMs(fn));
+ try{let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a}),signal:ctl.signal});}
+  catch(e){if(e&&e.name==='AbortError')throw new Error(TMO_MSG);throw new Error('تعذر الاتصال بالخادم. تحقق من الاتصال، وأن وصول نشر Apps Script هو «أي شخص» بلا تسجيل Google.');}
+  let j;try{j=await r.json();}catch(e){if(e&&e.name==='AbortError')throw new Error(TMO_MSG);throw new Error('استجابة غير صالحة من الخادم.');}
+  if(!j.ok)throw new Error(j.error||'خطأ في الخادم.');return j.value;}
+ finally{clearTimeout(tm);}};
+const gasCall=(fn,...a)=>new Promise((res,rej)=>{const tm=setTimeout(()=>rej(new Error(TMO_MSG)),tmoMs(fn));google.script.run.withSuccessHandler(v=>{clearTimeout(tm);res(v);}).withFailureHandler(e=>{clearTimeout(tm);rej(new Error((e&&e.message)||e));})[fn](...a);});
 const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,lastEnd=0,fz=0,q=[],det=null;
  const mk=()=>{if(el)return el;el=document.createElement('dialog');el.className='busy';el.setAttribute('role','alertdialog');el.addEventListener('cancel',e=>e.preventDefault());el.setAttribute('aria-label','فضلا الانتظار');
   let ic='';try{ic='<div class="bic" aria-hidden="true"><span class="b1" style="color:#1d5a8a">'+ICON_SVG.b+'</span><span class="b2" style="color:#8a3b6b">'+ICON_SVG.g+'</span></div>';}catch(e){}
@@ -866,20 +870,31 @@ const heroDeptName=()=>{const cs=curStudent(),d=(cs&&cs.department)||(S.user&&S.
 const periodTxt=()=>{const p=(S.user&&S.user.period)||{semester:'الفصل الدراسي الأول',label:'الفترة الأولى'};return p.semester+' · '+p.label;};
 const has=(cat,t)=>S.items.some(i=>i.category===cat&&i.text===t);
 const editable=()=>!S.ro&&['NONE','DRAFT'].includes(S.status)&&['counselor','deputy','admin'].includes(S.user.role);
-let saveChain=Promise.resolve(),pendingSaves=0;
+let saveChain=Promise.resolve(),pendingSaves=0,slowT=null;
+const latestSv={},retryable=e=>/مهلة|تعذر الاتصال/.test((e&&e.message)||'');
 const sv=(id,items)=>B.saveReportQ?B.saveReportQ(id,items):B.saveReport(id,items);
 async function reloadCur(){try{const r=await B.getReport(S.cur);S.items=r.items||[];S.status=r.status||'NONE';}catch(e){}}
-function persist(){ // حفظ متفائل: الواجهة تتحدّث فوراً، والحفظ يجري بالتسلسل في الخلفية دون حجب النقرات
+function savedOne(){if(--pendingSaves<=0){pendingSaves=0;clearTimeout(slowT);S.saveFail=false;say('تم الحفظ كمسودة.','ok');render();}}
+function persist(){ // حفظ متفائل: الواجهة تتحدّث فوراً، والحفظ يجري بالتسلسل (آخر حالة فقط لكل طالب) دون حجب النقرات
  const id=S.cur,items=S.items.map(x=>({...x}));
  S.status='DRAFT';const cs=curStudent();if(cs)cs.status='DRAFT';
- pendingSaves++;say('جارٍ الحفظ…','');
+ S.saveFail=false;latestSv[id]=items;pendingSaves++;say('جارٍ الحفظ…','');
+ clearTimeout(slowT);slowT=setTimeout(()=>{if(pendingSaves>0)say('الحفظ يستغرق وقتاً أطول من المعتاد (الاتصال بالخادم بطيء). لا تُغلق الصفحة…','');},12000);
  saveChain=saveChain.then(async()=>{
-  try{const r=await sv(id,items);const st=S.students.find(x=>x.id===id);if(st)st.status=r.status;if(S.cur===id)S.status=r.status;S.stats=r.stats||await B.stats();
-   if(--pendingSaves===0){say('تم الحفظ كمسودة.','ok');render();}}
-  catch(e){pendingSaves=0;say(e.message,'err');if(S.cur===id)await reloadCur();render();}
+  const mine=latestSv[id];if(!mine)return savedOne(); // حُفظت حالة أحدث لهذا الطالب في خطوة سابقة
+  delete latestSv[id];
+  try{let r;
+   try{r=await sv(id,mine);}catch(e){if(!retryable(e))throw e;say('تعذّر الحفظ، جارٍ إعادة المحاولة…','');const again=latestSv[id]||mine;delete latestSv[id];r=await sv(id,again);}
+   const st=S.students.find(x=>x.id===id);if(st)st.status=r.status;if(S.cur===id)S.status=r.status;S.stats=r.stats||await B.stats();
+   savedOne();}
+  catch(e){pendingSaves=0;clearTimeout(slowT);
+   if(retryable(e)){S.saveFail=true;say('لم يُحفظ: '+e.message,'err');}
+   else{say(e.message,'err');if(S.cur===id)await reloadCur();}
+   render();}
  });
  render();return saveChain;
 }
+function retrySave(){if(S.cur&&editable()||S.cur&&S.status==='DRAFT')persist();}
 const NONE_TXT=['لا يوجد','None'];
 async function toggle(cat,t){
  if(!editable())return;
@@ -899,7 +914,9 @@ async function stepStu(d,todoOnly){const l=clsList(),k=l.findIndex(s=>s.id===S.c
  if(n)await pick(n.id);}
 function nextTodoAfter(id){const l=clsList(),k=l.findIndex(s=>s.id===id),t=todoSt(S.user);for(let i=1;i<=l.length;i++){const c=l[(k+i)%l.length];if(c.id!==id&&t.includes(c.status))return c;}return null;}
 async function go(to){
- await saveChain;
+ if(S.saveFail){say('لم يكتمل حفظ آخر تعديل. اضغط «إعادة محاولة الحفظ» أولاً ثم أرسل.','err');return render();}
+ if(pendingSaves>0){say('جارٍ إكمال الحفظ قبل الإرسال…','');await Promise.race([saveChain,new Promise(r=>setTimeout(r,60000))]);
+  if(pendingSaves>0||S.saveFail){say('الحفظ لم يكتمل بعد؛ انتظر «تم الحفظ» أو اضغط «إعادة محاولة الحفظ» ثم أرسل.','err');return render();}}
  const needReason=to==='DRAFT'||(to==='SUBMITTED'&&['APPROVED','PUBLISHED'].includes(S.status));
  try{const r=await B.transition(S.cur,to,needReason?S.reason:'');S.status=r.status;S.pdfUrl=r.pdfUrl||'';curStudent().status=r.status;if(!['APPROVED','PUBLISHED'].includes(r.status))curStudent().printed=false;S.stats=r.stats||await B.stats();S.reason='';say('تمت النقلة إلى «'+ST_AR[r.status]+'».','ok');}
  catch(e){say(e.message,'err');}
@@ -1017,6 +1034,7 @@ function actionsHtml(){
  Object.keys(t).forEach(to=>{if(!allow(to))return;const ret=to==='DRAFT'||(to==='SUBMITTED'&&back);if(ret)needR=true;out.push('<button class="btn'+(ret?'':' pri')+'" data-go="'+to+'">'+lbl[to]+'</button>');});
  let reason='';
  if(needR)reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
+ if(S.saveFail)out.unshift('<button class="btn pri" id="retrySave" type="button" style="background:#a02020">إعادة محاولة الحفظ</button>');
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
 
@@ -1290,7 +1308,7 @@ function bind(){
  app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>pick(b.dataset.stu,false));
  app.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const p=b.dataset.sl.split('|');stList(p[0],p[1]);});
  app.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>toggle(c.dataset.cat,c.dataset.t));
- app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));bindMon();
+ app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const rtb=$('#retrySave');if(rtb)rtb.onclick=retrySave;bindMon();
  const r=$('#reason');if(r)r.oninput=()=>{S.reason=r.value;};
  const q=$('#q');if(q)q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};
  const hp=$('#help');if(hp)hp.onclick=openHelp;

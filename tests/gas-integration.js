@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.50'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.51'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -272,8 +272,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const pctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   const pp = await pctx.newPage(); const perrs = []; const seen = [];
   pp.on('pageerror', e => perrs.push(e.message));
-  let slowMs = 0, blockBoot = false;
+  let slowMs = 0, blockBoot = false, hangSave = false;
   await pctx.route(/script\.google\.com\/macros\/s\/.+\/exec/, async route => {
+    if (hangSave && /api_saveReport/.test(route.request().postData() || '')) { await new Promise(r => setTimeout(r, 2500)); try { await route.abort(); } catch (e) {} return; }
     if (slowMs) await new Promise(r => setTimeout(r, slowMs));
     if (blockBoot && /api_boot/.test(route.request().postData() || '')) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: false, error: 'طلب غير مسموح.' }) });
     const req = route.request(); seen.push({ m: req.method(), ct: req.headers()['content-type'] || '' });
@@ -315,6 +316,14 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await pp.isChecked('input[data-cat=strength] >> nth=1') && !(await pp.isVisible('.busy.on')), 'حفظ متفائل: العبارة تُحدَّد فوراً دون مربع انتظار حاجب رغم بطء الخادم');
   await pp.waitForTimeout(2600);
   ok((await pp.textContent('#msg')).includes('تم الحفظ'), 'الحفظ يكتمل في الخلفية ويظهر «تم الحفظ»');
+  // v12.1.51: خادم لا يستجيب للحفظ → مهلة + رسالة واضحة + زر إعادة محاولة، والإرسال لا يبقى صامتاً
+  slowMs = 0; hangSave = true; await pp.evaluate(() => { window.__TMO = 500; });
+  await pp.click('input[data-cat=strength] >> nth=2'); await pp.waitForFunction(() => /لم يُحفظ/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 });
+  ok(await pp.isVisible('#retrySave'), 'تعذّر الحفظ (مهلة الخادم): رسالة «لم يُحفظ» وزر «إعادة محاولة الحفظ»');
+  await pp.click('[data-go=SUBMITTED]'); await pp.waitForTimeout(300);
+  ok(/لم يكتمل حفظ/.test(await pp.textContent('#msg')), 'زر الإرسال لا يصمت أثناء فشل الحفظ: يعرض سبباً واضحاً');
+  hangSave = false; await pp.click('#retrySave'); await pp.waitForFunction(() => /تم الحفظ/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 });
+  ok(!(await pp.$('#retrySave')), 'إعادة محاولة الحفظ تنجح وتزول حالة الفشل'); await pp.evaluate(() => { window.__TMO = 0; });
   // العدّاد يستمر عبر استدعاءات متتالية ولا يُعاد من الصفر
   slowMs = 700;
   await pp.waitForTimeout(1200);
