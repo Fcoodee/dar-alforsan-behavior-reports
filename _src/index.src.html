@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.49';
+const VERSION='v12.1.50';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1321,7 +1321,7 @@ function helpData(u){
   ['تعبئة فصل كامل بعبارات موحّدة','«إجراءات جماعية» ← ① تطبيق العبارات (تُنشأ مسودات فقط)'],
   ['إرسال التقارير للاعتماد','زر «إرسال» في التقرير، أو «إجراءات جماعية» ← ② إرسال المحدد'],
   ['إصدار تقرير بعد اعتماده','زر «صدر» في التقرير المعتمد'],
-  ['طباعة التقارير المعتمدة','«طباعة المحدد» (دفعات 60) ثم أكّد «طُبع» بعد الطباعة'],
+  ['طباعة التقارير المعتمدة','«طباعة المحدد» (بلا حد أقصى، نافذة واحدة) ثم أكّد «طُبع» بعد الطباعة'],
   ['معرفة حالة تقرير أو سبب إعادته','شارة الحالة وسطر الشرح (ℹ) بجانب التقرير']],
   notes:[nd?'في بعض الفروع/الأقسام لا يوجد وكيل: الإرسال يصل مباشرة للمدير/ـة ليعتمد.':'']},
  deputy:{t:'وكيل المرحلة: تراجع وتعتمد',me:'اعتماد,صدر,طباعة',rows:[
@@ -1516,7 +1516,7 @@ function renderPrintSel(keepScroll){
   '<div class="seg2" role="group" aria-label="تصفية"><button class="btn'+(p.flt==='pending'?' sel':'')+'" data-pf="pending" type="button">بانتظار الطباعة ('+nPend+')</button><button class="btn'+(p.flt==='done'?' sel':'')+'" data-pf="done" type="button">المطبوع ('+nDone+')</button><button class="btn'+(p.flt==='all'?' sel':'')+'" data-pf="all" type="button">الكل ('+el.length+')</button></div></div>'+
   '<div class="row" style="margin-bottom:6px"><button class="btn" id="prall" type="button">تحديد الكل ('+shown.length+')</button><button class="btn" id="prnone" type="button">إلغاء التحديد</button><span class="sub" id="prcount">المحدد: '+p.sel.size+'</span></div>'+
   '<div class="bl" id="prList" role="group" aria-label="التقارير المعتمدة">'+(shown.length?shown.map(s=>'<label><input type="checkbox" data-ps="'+esc(s.id)+'"'+(p.sel.has(s.id)?' checked':'')+'><span class="bn">'+esc(s.name)+'</span><span class="gc">'+L(s.class)+'</span><span class="'+(s.printed?'pr1':'pr0')+'">'+(s.status==='PUBLISHED'?'صدر · ':'معتمد · ')+(s.printed?'طُبع':'بانتظار الطباعة')+'</span></label>').join(''):'<div class="sub" style="padding:8px">لا تقارير في هذا العرض.</div>')+'</div>'+
-  (p.conf?'<div class="pcf" role="alert">انتهت نافذة الطباعة للدفعة <b>'+p.conf.i+'</b> من <b>'+p.conf.n+'</b> ('+p.conf.ids.length+' تقرير). <b>هل طُبعت فعلاً؟</b><div class="row" style="margin-top:6px"><button class="btn pri" id="pryes" type="button">نعم، سجّل كمطبوعة</button><button class="btn" id="prno" type="button">لا، لم تُطبع</button></div></div>':
+  (p.conf?'<div class="pcf" role="alert">انتهت نافذة الطباعة ('+p.conf.ids.length+' تقرير). <b>هل طُبعت فعلاً؟</b><div class="row" style="margin-top:6px"><button class="btn pri" id="pryes" type="button">نعم، سجّل كمطبوعة</button><button class="btn" id="prno" type="button">لا، لم تُطبع</button></div></div>':
   '<div class="row" style="margin-top:8px"><button class="btn pri" id="prsel" type="button"'+(p.sel.size?'':' disabled')+'>طباعة المحدد ('+p.sel.size+')</button><button class="btn" id="prallst" type="button"'+(el.length?'':' disabled')+'>طباعة كل المعتمد في مرحلتي ('+el.length+')</button></div>')+
   '<div id="pmsg" class="bmsg '+p.kind+'" role="status">'+esc(p.msg)+'</div>';
  const l=$('#prList');if(l)l.scrollTop=sc;
@@ -1532,28 +1532,28 @@ function renderPrintSel(keepScroll){
 }
 function runPrint(ids){
  const p=prState();ids=[...new Set(ids)];if(!ids.length)return pmsg('اختر تقارير معتمدة أولاً.','err');
- const batches=[];for(let i=0;i<ids.length;i+=PR_BATCH)batches.push(ids.slice(i,i+PR_BATCH));
- p.run={batches,i:0};printBatch();
+ printAll(ids);
 }
-async function printBatch(){
- const p=prState(),r=p.run,ids=r.batches[r.i];
- try{pmsg('جارٍ تجهيز الدفعة '+(r.i+1)+' من '+r.batches.length+' …');
-  Busy.set('تجهيز دفعة الطباعة '+(r.i+1)+' من '+r.batches.length,r.i,r.batches.length);
-  const reps=await Busy.run(()=>B.getReports(ids),'تجهيز دفعة الطباعة '+(r.i+1)+' من '+r.batches.length);let html='';
-  ids.forEach(id=>{const s=S.students.find(x=>x.id===id),rp=reps[id];if(!s||!rp||!['APPROVED','PUBLISHED'].includes(rp.status))return;html+=sheetHtml(s.name,rp.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,rp.status);});
-  if(!html){p.run=null;return pmsg('لا تقارير معتمدة بين المحددين.','err');}
-  $('#printArea').innerHTML=html;p.conf={ids,i:r.i+1,n:r.batches.length};
-  setTimeout(()=>{try{window.print();}catch(e){pmsg('الطباعة غير متاحة هنا.','err');p.conf=null;p.run=null;renderPrintSel(true);return;}renderPrintSel(true);},150);
- }catch(e){p.run=null;p.conf=null;pmsg(e.message,'err');}
+/* بلا حد أقصى: الجلب من الخادم على دفعات (60) داخلياً، ثم نافذة طباعة واحدة لكل المحدد */
+async function printAll(ids){
+ const p=prState(),chunks=[];for(let i=0;i<ids.length;i+=PR_BATCH)chunks.push(ids.slice(i,i+PR_BATCH));
+ try{const lbl='تجهيز '+ids.length+' تقرير للطباعة';pmsg('جارٍ '+lbl+' …');Busy.set(lbl,0,chunks.length);
+  const reps=await Busy.run(async()=>{const all={};for(let k=0;k<chunks.length;k++){Busy.set(lbl+' ('+(k+1)+' من '+chunks.length+')',k,chunks.length);Object.assign(all,await B.getReports(chunks[k]));}return all;},lbl);
+  let html='';const ok=[];
+  ids.forEach(id=>{const s=S.students.find(x=>x.id===id),rp=reps[id];if(!s||!rp||!['APPROVED','PUBLISHED'].includes(rp.status))return;ok.push(id);html+=sheetHtml(s.name,rp.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,rp.status);});
+  if(!html)return pmsg('لا تقارير معتمدة بين المحددين.','err');
+  $('#printArea').innerHTML=html;p.conf={ids:ok};
+  setTimeout(()=>{try{window.print();}catch(e){pmsg('الطباعة غير متاحة هنا.','err');p.conf=null;renderPrintSel(true);return;}renderPrintSel(true);},150);
+ }catch(e){p.conf=null;pmsg(e.message,'err');}
 }
 async function confirmPrinted(yes){
- const p=prState(),c=p.conf,r=p.run;p.conf=null;
- if(!yes){p.run=null;p.msg='لم تُسجَّل الدفعة كمطبوعة. يمكنك إعادة الطباعة.';p.kind='err';return renderPrintSel(true);}
- try{const res=await B.markPrinted(c.ids);
-  res.marked.forEach(id=>{const s=S.students.find(x=>x.id===id);if(s)s.printed=true;p.sel.delete(id);});
-  if(r&&r.i+1<r.batches.length){r.i++;p.msg='سُجّلت '+res.marked.length+' كمطبوعة. جارٍ تجهيز الدفعة التالية…';p.kind='ok';renderPrintSel(true);return printBatch();}
-  p.run=null;p.msg='سُجّلت '+res.marked.length+' تقريراً كمطبوعة'+(res.skipped.length?'، وتخطّي '+res.skipped.length+' غير معتمد':'')+'.';p.kind='ok';render();renderPrintSel(true);}
- catch(e){p.run=null;p.msg=e.message;p.kind='err';renderPrintSel(true);}
+ const p=prState(),c=p.conf;p.conf=null;
+ if(!yes){p.msg='لم تُسجَّل كمطبوعة. يمكنك إعادة الطباعة.';p.kind='err';return renderPrintSel(true);}
+ try{let marked=0,skipped=0;
+  for(let i=0;i<c.ids.length;i+=200){const res=await B.markPrinted(c.ids.slice(i,i+200));marked+=res.marked.length;skipped+=res.skipped.length;
+   res.marked.forEach(id=>{const s=S.students.find(x=>x.id===id);if(s)s.printed=true;p.sel.delete(id);});}
+  p.msg='سُجّلت '+marked+' تقريراً كمطبوعة'+(skipped?'، وتخطّي '+skipped+' غير معتمد':'')+'.';p.kind='ok';render();renderPrintSel(true);}
+ catch(e){p.msg=e.message;p.kind='err';renderPrintSel(true);}
 }
 async function doPrint(){
  const pa=$('#printArea');let html='';
