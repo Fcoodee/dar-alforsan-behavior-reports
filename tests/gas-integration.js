@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.48'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.49'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -562,6 +562,12 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
   const C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916');
   const fill = (tok, id) => { const lib = __api.api_library(tok), pk = c => lib.find(l => l.category === c).text; __api.api_saveReport(tok, id, [{ category: 'strength', text: pk('strength') }, { category: 'improve', text: pk('improve') }, { category: 'recommend', text: pk('recommend') }]); };
+  { // خيار «لا يوجد» في نقاط التحسين: يظهر في المكتبة لكل لغة/جنس، ويُحفظ، ويُرفض في غير التحسين
+    const lib = __api.api_library(C), nn = lib.filter(l => l.category === 'improve' && l.text === 'لا يوجد'), ns = __api.api_students(C).find(x => x.status === 'NONE' || x.status === 'DRAFT'), sp = c => lib.find(l => l.category === c && l.text !== 'لا يوجد').text;
+    ok(nn.length >= 1 && nn.some(l => l.gender === 'm') && __api.api_library(T('مدير المدرسة', '482916')).filter(l => l.text === 'None' && l.category === 'improve').length === 2, 'خيار «لا يوجد» في نقاط التحسين لكل الأجناس/اللغات (والإنجليزي للدبلوما)');
+    const sv = __api.api_saveReport(C, ns.id, [{ category: 'strength', text: sp('strength') }, { category: 'improve', text: 'لا يوجد' }, { category: 'recommend', text: sp('recommend') }]);
+    ok(__api.api_getReport(C, ns.id).items.some(i => i.category === 'improve' && i.text === 'لا يوجد' && i.source === 'library') && /نقاط التحسين فقط/.test(err(() => __api.api_saveReport(C, ns.id, [{ category: 'strength', text: 'لا يوجد' }]))), '«لا يوجد» يُحفظ في التحسين ويُرفض في غيره');
+  }
   const sid = __api.api_students(C).filter(x => x.status === 'APPROVED')[0].id;
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');
   ok(/للوكيل فقط/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد للمسودة في فرع فيه وكيل');

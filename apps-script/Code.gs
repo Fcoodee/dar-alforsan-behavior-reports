@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.48';
+var VERSION = 'v12.1.49';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -833,10 +833,17 @@ function stats_(ctx, studs, status) {
 }
 
 /** العبارات الإنجليزية (lang = en) تُعاد لمن يرى الدبلوما فقط (موجه/وكيل الدبلوما والمدير والمهندس). الفارغ = عربي. */
+/** خيار «لا يوجد» في «نقاط تحتاج إلى دعم وتحسين» لكل الأقسام والمراحل (بنين/بنات، عربي/إنجليزي) دون تعديل ورقة Library. */
+var NONE_IMPROVE = [['NONE-AR-M', 'لا يوجد', 'ar', 'm'], ['NONE-AR-F', 'لا يوجد', 'ar', 'f'], ['NONE-EN-M', 'None', 'en', 'm'], ['NONE-EN-F', 'None', 'en', 'f']];
+function noneTexts_() { return { 'لا يوجد': true, 'None': true }; }
 function library_(ctx) {
   var en = !ctx || ctx.role === 'principal' || ctx.role === 'admin' || ctx.departments.indexOf('diploma') >= 0 || ctx.departments.indexOf('all') >= 0;
-  return tableC_('Library', 600).filter(function (l) { return truthy_(l.active) && (en || (trim_(l.lang) || 'ar') !== 'en'); })
+  var rows = tableC_('Library', 600).filter(function (l) { return truthy_(l.active) && (en || (trim_(l.lang) || 'ar') !== 'en'); })
     .map(function (l) { return { id: l.id, category: trim_(l.category), text: trim_(l.text), stage: l.stage, lang: trim_(l.lang) || 'ar', gender: trim_(l.gender) || 'm' }; });
+  var have = {}; rows.forEach(function (r) { if (r.category === 'improve' && noneTexts_()[r.text]) have[r.lang + '|' + r.gender] = 1; });
+  var extra = NONE_IMPROVE.filter(function (n) { return (en || n[2] !== 'en') && !have[n[2] + '|' + n[3]]; })
+    .map(function (n) { return { id: n[0], category: 'improve', text: n[1], stage: '', lang: n[2], gender: n[3] }; });
+  return rows.concat(extra);
 }
 function api_library(token) { return library_(ctx_(token)); }
 
@@ -950,10 +957,12 @@ function saveReport_(ctx, studentId, items) {
     var counts = { strength: 0, improve: 0, recommend: 0 };
     var libTexts = {}, prevTexts = null;
     tableC_('Library', 600).forEach(function (l) { libTexts[trim_(l.text)] = true; });
+    Object.keys(noneTexts_()).forEach(function (k) { libTexts[k] = true; });
     var clean = items.map(function (it, i) {
       if (CATS.indexOf(it.category) < 0) throw new Error('فئة غير صالحة.');
       var t = trim_(it.text);
       if (!t) throw new Error('عبارة فارغة.');
+      if (noneTexts_()[t] && it.category !== 'improve') throw new Error('«لا يوجد» متاح في نقاط التحسين فقط.');
       var source = libTexts[t] ? 'library' : 'custom';
       // v11.0: لا عبارات إضافية؛ الاختيار من المكتبة فقط (يُبقى فقط ما حُفظ سابقاً في التقرير نفسه)
       if (source === 'custom') {
@@ -1026,11 +1035,13 @@ function bulkApply_(ctx, ids, items, overwrite) {
   if (ids.length > 60) throw new Error('الحد الأقصى 60 طالباً في المرة الواحدة.');
   var counts = { strength: 0, improve: 0, recommend: 0 }, libTexts = {};
   tableC_('Library', 600).forEach(function (l) { libTexts[trim_(l.text)] = true; });
+  Object.keys(noneTexts_()).forEach(function (k) { libTexts[k] = true; });
   var clean = (items || []).map(function (it, i) {
     if (CATS.indexOf(it.category) < 0) throw new Error('فئة غير صالحة.');
     var t = trim_(it.text);
     if (!t) throw new Error('عبارة فارغة.');
     if (!libTexts[t]) throw new Error('العبارات الإضافية غير متاحة؛ اختر من مكتبة العبارات.');
+    if (noneTexts_()[t] && it.category !== 'improve') throw new Error('«لا يوجد» متاح في نقاط التحسين فقط.');
     if (++counts[it.category] > MAX[it.category]) throw new Error('تجاوز الحد الأقصى للفئة.');
     return { category: it.category, text: t, source: 'library', order: i + 1 };
   });
