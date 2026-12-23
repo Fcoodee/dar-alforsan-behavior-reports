@@ -129,9 +129,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(/6 أرقام/.test(e1) && /مستخدم لحساب آخر/.test(e2) && /مستخدم لحساب آخر/.test(e3), 'رمز المدير: 6 أرقام فأكثر وفريد بين الحسابات');
     ok(__api.api_login('موجه الابتدائي', '1111').user.ttl === 21600 && __api.api_login('مدير المدرسة', '482916').user.ttl === 3600, 'مدة الجلسة بحسب الدور: الموجه 6 ساعات، المدير ساعة'); }
   { const AD = __api.api_login('مدير النظام', '864209').token, PR = __api.api_login('مدير المدرسة', '482916').token;
-    let off = ''; try { __api.api_switchList(PR); } catch (e) { off = e.message; }
-    ok(/غير مفعّل/.test(off), 'وضع الاختبار: معطّل افتراضياً فلا تبديل للمدير/المديرة');
-    ok(__api.api_switchList(AD).some(x => x.role === 'principal') && __api.api_boot(AD).user.test.always === true && !__api.api_boot(PR).user.test, 'مدير النظام: تبديل دائم دون وضع الاختبار، والمدير بلا تبديل خارج الوضع');
+    const LP0 = __api.api_switchList(PR), LA0 = __api.api_switchList(AD);
+    ok(LA0.some(x => x.role === 'principal') && __api.api_boot(AD).user.test.always === true && __api.api_boot(PR).user.test.always === true && LP0.length > 1 && LP0.every(x => x.self || ['counselor', 'deputy'].includes(x.role)) && !LP0.some(x => x.username === 'مدير النظام'), 'تبديل دائم دون وضع الاختبار: مدير النظام لكل الحسابات، والمدير لموجهي/وكلاء فرعه فقط');
     __api.enableTestMode(1);
     const L = __api.api_switchList(AD); ok(L.some(x => x.username === 'موجه الابتدائي') && L.some(x => x.role === 'principal'), 'وضع الاختبار: مدير النظام يرى كل الحسابات');
     const LP = __api.api_switchList(PR); ok(LP.length > 1 && LP.every(x => x.self || ['counselor', 'deputy'].includes(x.role)) && !LP.some(x => x.username === 'مدير النظام'), 'وضع الاختبار: المدير يرى موجهي/وكلاء فرعه فقط');
@@ -142,7 +141,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     let e2 = ''; try { __api.api_switchUser(__api.api_login('موجه الابتدائي', '1111').token, 'مدير المدرسة'); } catch (e) { e2 = e.message; } ok(/غير مصرّح/.test(e2), 'الموجه لا يملك التبديل');
     ok(data.Audit.some(r => r.includes('SWITCH_USER')), 'التدقيق: SWITCH_USER');
     ok(__api.checkSetup().some(l => l.startsWith('تنبيه') && l.includes('وضع الاختبار')), 'checkSetup ينبّه إلى وضع الاختبار المفعّل');
-    __api.disableTestMode(); let e3 = ''; try { __api.api_switchList(PR); } catch (e) { e3 = e.message; } ok(/غير مفعّل/.test(e3), 'التعطيل يعيد الرموز كاملة'); }
+    __api.disableTestMode(); ok(__api.api_switchList(PR).length > 1, 'تعطيل وضع الاختبار لا يلغي التبديل الدائم للمدير'); }
   __api.enableTestMode(1);
   await p.click('.sec-card[data-sec=b]'); await adminKeys('864209'); await p.waitForSelector('#tswSel', { timeout: 15000 });
   await p.selectOption('#tswSel', 'موجه الابتدائي'); await p.waitForFunction(() => S.user && S.user.role === 'counselor', null, { timeout: 15000 }); await p.waitForTimeout(500);
@@ -224,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.56'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.57'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
