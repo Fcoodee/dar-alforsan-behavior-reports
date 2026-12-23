@@ -341,7 +341,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.55';
+const VERSION='v12.1.56';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1263,7 +1263,7 @@ setInterval(async()=>{if(B.isMock||!S.exp||!S.user)return;const l=S.exp-Date.now
 const RL2={counselor:'موجه',deputy:'وكيل',principal:'مدير',admin:'مدير النظام'};
 function testSwHtml(){const t=S.user&&S.user.test;if(!t||B.isMock)return '';
  if(!S.swList||!S.swList.length)return '<span class="badge tmode" title="وضع الاختبار مفعّل">⚠ وضع الاختبار</span>';
- return '<label class="tsw"><span>⚠ وضع الاختبار — المستخدم:</span><select id="tswSel" aria-label="تبديل المستخدم بلا رمز (وضع الاختبار)">'+S.swList.map(x=>'<option value="'+esc(x.username)+'"'+(x.username===S.user.username?' selected':'')+'>'+esc(x.username)+(x.self?' (حسابي)':'')+'</option>').join('')+'</select></label>';}
+ return '<label class="tsw"><span>'+(S.user&&S.user.test&&S.user.test.always?'تبديل المستخدم:':'⚠ وضع الاختبار — المستخدم:')+'</span><select id="tswSel" aria-label="تبديل المستخدم بلا رمز (وضع الاختبار)">'+S.swList.map(x=>'<option value="'+esc(x.username)+'"'+(x.username===S.user.username?' selected':'')+'>'+esc(x.username)+(x.self?' (حسابي)':'')+'</option>').join('')+'</select></label>';}
 async function switchTo(u){await saveChain;try{await B.switchUser(u);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(x=>x.class===S.cls&&todoSt(S.user).includes(x.status))||S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);}catch(e){say(e.message,'err');}}
 function render(){
  const u=S.user,vis=S.students,done=vis.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length,pct=vis.length?Math.round(done/vis.length*100):0;

@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -129,8 +129,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(/6 أرقام/.test(e1) && /مستخدم لحساب آخر/.test(e2) && /مستخدم لحساب آخر/.test(e3), 'رمز المدير: 6 أرقام فأكثر وفريد بين الحسابات');
     ok(__api.api_login('موجه الابتدائي', '1111').user.ttl === 21600 && __api.api_login('مدير المدرسة', '482916').user.ttl === 3600, 'مدة الجلسة بحسب الدور: الموجه 6 ساعات، المدير ساعة'); }
   { const AD = __api.api_login('مدير النظام', '864209').token, PR = __api.api_login('مدير المدرسة', '482916').token;
-    let off = ''; try { __api.api_switchList(AD); } catch (e) { off = e.message; }
-    ok(/غير مفعّل/.test(off), 'وضع الاختبار: معطّل افتراضياً فلا تبديل');
+    let off = ''; try { __api.api_switchList(PR); } catch (e) { off = e.message; }
+    ok(/غير مفعّل/.test(off), 'وضع الاختبار: معطّل افتراضياً فلا تبديل للمدير/المديرة');
+    ok(__api.api_switchList(AD).some(x => x.role === 'principal') && __api.api_boot(AD).user.test.always === true && !__api.api_boot(PR).user.test, 'مدير النظام: تبديل دائم دون وضع الاختبار، والمدير بلا تبديل خارج الوضع');
     __api.enableTestMode(1);
     const L = __api.api_switchList(AD); ok(L.some(x => x.username === 'موجه الابتدائي') && L.some(x => x.role === 'principal'), 'وضع الاختبار: مدير النظام يرى كل الحسابات');
     const LP = __api.api_switchList(PR); ok(LP.length > 1 && LP.every(x => x.self || ['counselor', 'deputy'].includes(x.role)) && !LP.some(x => x.username === 'مدير النظام'), 'وضع الاختبار: المدير يرى موجهي/وكلاء فرعه فقط');
@@ -141,7 +142,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     let e2 = ''; try { __api.api_switchUser(__api.api_login('موجه الابتدائي', '1111').token, 'مدير المدرسة'); } catch (e) { e2 = e.message; } ok(/غير مصرّح/.test(e2), 'الموجه لا يملك التبديل');
     ok(data.Audit.some(r => r.includes('SWITCH_USER')), 'التدقيق: SWITCH_USER');
     ok(__api.checkSetup().some(l => l.startsWith('تنبيه') && l.includes('وضع الاختبار')), 'checkSetup ينبّه إلى وضع الاختبار المفعّل');
-    __api.disableTestMode(); let e3 = ''; try { __api.api_switchList(AD); } catch (e) { e3 = e.message; } ok(/غير مفعّل/.test(e3), 'التعطيل يعيد الرموز كاملة'); }
+    __api.disableTestMode(); let e3 = ''; try { __api.api_switchList(PR); } catch (e) { e3 = e.message; } ok(/غير مفعّل/.test(e3), 'التعطيل يعيد الرموز كاملة'); }
   __api.enableTestMode(1);
   await p.click('.sec-card[data-sec=b]'); await adminKeys('864209'); await p.waitForSelector('#tswSel', { timeout: 15000 });
   await p.selectOption('#tswSel', 'موجه الابتدائي'); await p.waitForFunction(() => S.user && S.user.role === 'counselor', null, { timeout: 15000 }); await p.waitForTimeout(500);
@@ -223,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.55'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.56'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -600,6 +601,15 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     const cd = ctx('موجهة مسار الدبلوما - السلامة بنات'), cm = ctx('وكيلة المرحلة المتوسطة والثانوية - السلامة بنات');
     ok(cd.stages.join() === 'all' && cd.departments.join() === 'diploma' && cm.role === 'deputy' && cm.stages.join() === 'middle,secondary' && cm.departments.join() === 'ahli', 'نطاق الحسابات الموحّدة: الدبلوما كل المراحل؛ الأهلي المتوسط والثانوي فقط');
     ok(F.signKey_('salamah-g', 'الدبلوما الأمريكية', 'kg', 'الموجه') === F.signKey_('salamah-g', 'الدبلوما الأمريكية', 'secondary', 'الموجه') && F.signKey_('salamah-g', 'الأهلي', 'middle', 'الوكيل') === F.signKey_('salamah-g', 'الأهلي', 'secondary', 'الوكيل') && F.signKey_('salamah-g', 'الأهلي', 'primary', 'الوكيل') !== F.signKey_('salamah-g', 'الأهلي', 'middle', 'الوكيل'), 'مفتاح توقيع موحّد للدبلوما وللمتوسط/الثانوي دون الابتدائي');
+  }
+  { // طلاب مضافون بسكربت (صف بلا شعبة، صياغة «اولى ابتدائي»): يراهم مدير النظام وموجهة التربية الخاصة بنات بالجنس الصحيح
+    const F = __apiFns, n0 = data.Students.length;
+    data.Students.push(['SG-SPE-P-9001', 'التربية الخاصة', 'الابتدائي', 'اولى ابتدائي', '', 'طالب اختبار س', '', 'نعم', 'السلامة بنات', 'بنين'], ['SG-SPE-P-9002', 'التربية الخاصة', 'الابتدائي', 'اولى ابتدائي', '', 'طالبة اختبار س', '', 'نعم', 'السلامة بنات', 'بنات'], ['SG-SPE-P-9003', 'التربية الخاصة', 'الابتدائي', 'الرابع الابتدائي', '', 'طالبة اختبار ص', '', 'نعم', 'السلامة بنات', 'بنات']);
+    for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k);
+    const ga = F.girlsAccounts_().find(a => a.username === 'موجهة قسم التربية الخاصة - السلامة بنات'), cg = F.ctxOfRow_({ username: ga.username, role: ga.role, department: ga.dept, stage: ga.stage, branch: ga.branch });
+    const la = __api.api_boot(T('مدير النظام', '864209')).students.filter(x => /^SG-SPE-P-900/.test(x.id)), lg = F.listStudents_(cg).filter(x => /^SG-SPE-P-900/.test(x.id));
+    data.Students.length = n0; for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k);
+    ok(la.length === 3 && lg.length === 3 && la.find(x => x.id.endsWith('9001')).gender === 'm' && la.find(x => x.id.endsWith('9002')).gender === 'f' && la.find(x => x.id.endsWith('9003')).gender === 'f' && la[0].stage === 'primary', 'طلاب مضافون بصف بلا شعبة: يراهم مدير النظام وموجهة التربية الخاصة بنات بالجنس الصحيح');
   }
   const sid = __api.api_students(C).filter(x => x.status === 'APPROVED')[0].id;
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');

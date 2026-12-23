@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.55';
+var VERSION = 'v12.1.56';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -724,9 +724,9 @@ function disableTestMode() { PropertiesService.getScriptProperties().setProperty
 function tokRec_(token) { var raw = token ? CacheService.getScriptCache().get('tok_' + token) : null; if (!raw) throw new Error('انتهت الجلسة، سجّل الدخول من جديد.'); return JSON.parse(raw); }
 /** سياق الأصل (من دخل برمزه) إن كان الوضع مفعّلاً وكان مدير نظام أو مدير/مديرة، وإلا خطأ. */
 function switchOrigin_(token) {
-  if (!testMode_()) throw new Error('وضع الاختبار غير مفعّل.');
   var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username);
   if (o.role !== 'admin' && o.role !== 'principal') throw new Error('غير مصرّح.');
+  if (o.role !== 'admin' && !testMode_()) throw new Error('وضع الاختبار غير مفعّل.');  // مدير النظام: تبديل دائم (قرار المالك)؛ المدير/المديرة: وضع الاختبار المؤقت فقط
   return { ctx: o, rec: rec };
 }
 function switchTargets_(o) {
@@ -882,8 +882,12 @@ function api_boot(token) {
 }
 
 function testInfo_(token) {
-  var until = testMode_(); if (!until) return null;
-  try { var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username); return { until: until, canSwitch: o.role === 'admin' || o.role === 'principal', origin: o.username }; } catch (e) { return { until: until, canSwitch: false }; }
+  var until = testMode_();
+  try { var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username);
+    if (o.role === 'admin') return { until: until, canSwitch: true, origin: o.username, always: true };  // تبديل دائم لمدير النظام
+    if (!until) return null;
+    return { until: until, canSwitch: o.role === 'principal', origin: o.username };
+  } catch (e) { return until ? { until: until, canSwitch: false } : null; }
 }
 
 function api_audit(token) {
