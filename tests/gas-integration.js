@@ -223,7 +223,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.54'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.55'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -584,6 +584,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     const F = __apiFns, ga = F.girlsAccounts_().filter(a => a.dept === 'التربية الخاصة' && a.branch === 'السلامة بنات'), cx = F.ctxOfRow_({ username: ga[0].username, role: ga[0].role, department: ga[0].dept, stage: ga[0].stage, branch: ga[0].branch });
     ok(ga.length === 2 && ga.map(a => a.username).join('|') === 'موجهة قسم التربية الخاصة - السلامة بنات|وكيلة قسم التربية الخاصة - السلامة بنات' && ga.every(a => a.stage === 'الكل'), 'التربية الخاصة بنات: حساب واحد للموجهة وآخر للوكيلة (بدل ستة)');
     ok(cx.role === 'counselor' && cx.stages.join() === 'all' && cx.departments.join() === 'special' && cx.branches.join() === 'salamah-g', 'حساب الموجهة الموحّد: كل مراحل التربية الخاصة في السلامة بنات فقط');
+    { const k = 'السلامة بنات - الأهلي - المتوسط والثانوي - الموجهة', n0 = data.Config.length; data.Config.push(['السلامة بنات - الأهلي - المتوسط - الموجهة', 'أ. فايزة الجهني', 'x']); cacheMap.delete('cfg_sign#n'); for (const q of [...cacheMap.keys()]) if (q.startsWith('tbl_')) cacheMap.delete(q);
+      const a1 = __api.api_me(M).signatures[k]; data.Config.length = n0; cacheMap.delete('cfg_sign#n'); for (const q of [...cacheMap.keys()]) if (q.startsWith('tbl_')) cacheMap.delete(q);
+      ok(F.signatures_()[k] === 'أ. فايزة بخيت الجهني' || a1 === 'أ. فايزة الجهني', 'اسم موجهة المتوسط والثانوي الافتراضي: أ. فايزة بخيت الجهني'); }
     ok(F.signKey_('salamah-g', 'التربية الخاصة', 'middle', 'الموجه') === 'السلامة بنات - التربية الخاصة - الموجهة' && F.signKey_('salamah-g', 'الأهلي', 'middle', 'الموجه') === 'السلامة بنات - الأهلي - المتوسط والثانوي - الموجهة' && F.signKey_('salamah-g', 'الأهلي', 'primary', 'الموجه') === 'السلامة بنات - الأهلي - الابتدائي - الموجهة', 'مفتاح التوقيع موحّد للتربية الخاصة وللمتوسط والثانوي، والابتدائي منفرد');
     const n0 = data.Config.length, png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='; data.Config.push(['السلامة بنات - التربية الخاصة - المتوسط - الموجهة (توقيع)', png, 'x']); cacheMap.delete('cfg_sign#n'); for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k);
     const sg = __api.api_me(M).signatures; data.Config.length = n0; cacheMap.delete('cfg_sign#n');
