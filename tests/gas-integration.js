@@ -85,6 +85,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.keyboard.press('Escape'); await p.waitForSelector('.pinp', { state: 'detached' });
   await p.click('.sec-card[data-sec=g]'); await p.waitForSelector('.pinp'); for (const d of '1449') await p.keyboard.press(d); await p.waitForSelector('#gb', { timeout: 5000 }).catch(() => {});
   ok((await p.$('#gb')) !== null || (await p.$('#gu')) !== null, 'رمز قسم البنات 1449 يفتح القسم (لوحة المفاتيح)');
+  ok((await p.$$('.ymz .tg')).length === 3 && (await p.$eval('.ymz img', e => /yamal_alez\.png$/.test(e.getAttribute('src')))) && (await p.$$eval('.ymz .tg', e => e.every(x => x.target === '_blank' && /noopener/.test(x.rel) && /^https:\/\/x\.com\/hashtag\//.test(x.href)))) && /يامال العز نردّدها/.test(await p.textContent('.ymz')), 'صفحة الدخول: شعار يامال العز والعبارة والوسوم الثلاثة (روابط خارجية آمنة)');
   await p.click('#gback'); await p.waitForSelector('.sec-card');
   // مدير النظام من لوحة الهبوط: رمز سداسي بجانب 1448/1449
   const adminKeys = async (code) => { await p.waitForSelector('.pinp'); for (const d of code) await p.click('.pinp [data-k="' + d + '"]'); await p.click('.pinp .pkc'); };
@@ -223,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.57'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.58'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');

@@ -156,6 +156,14 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .lg{box-sizing:border-box;max-width:min(860px,100%);margin:48px auto;display:flex;flex-wrap:wrap;gap:24px;border-top:6px solid #14577a;padding:22px}
 .lg-info{flex:1 1 380px;display:flex;flex-direction:column;gap:12px}
 .lg-form{flex:1 1 280px;display:flex;flex-direction:column;gap:10px;background:#f4f8fb;border:1px solid var(--line);border-radius:12px;padding:16px}
+.ymz{margin-top:6px;border-top:1px dashed #b9c9d6;padding-top:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ymz img{width:min(210px,70%);height:auto}
+.ymz p{margin:0;line-height:1.9;font-size:14px;color:#1d3b36;font-weight:500}
+.ymz .sub{font-weight:700;color:#14544f}
+.ymz .tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.ymz .tg{background:#e7f4ec;color:#0a7a3e;border:1px solid #bfe0cb;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;text-decoration:none}
+.ymz .tg:hover,.ymz .tg:focus-visible{background:#d3ecdc;text-decoration:underline}
+@media print{.ymz{display:none}}
 .lg-form{align-self:flex-start}.lg-form label{display:flex;flex-direction:column;gap:6px}
 .lg-p{margin:0;line-height:1.9;font-size:14.5px}.lg-h{font-weight:800;font-size:14px;color:#14577a;border-bottom:1px solid var(--line);padding-bottom:4px}
 .rl{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.7}.rt{align-self:flex-start;border-radius:999px;padding:2px 12px;font-weight:800;font-size:13px}
@@ -341,7 +349,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.57';
+const VERSION='v12.1.58';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -622,6 +630,8 @@ function initTicker(){
  const set=on=>{el.classList.toggle('pz',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'▶':'⏸';b.setAttribute('aria-label',on?'تشغيل شريط التحديثات':'إيقاف شريط التحديثات مؤقتاً');};
  b.onclick=()=>set(!el.classList.contains('pz'));
 }
+const YMZ_TAGS=[['يامال_العز','%D9%8A%D8%A7%D9%85%D8%A7%D9%84_%D8%A7%D9%84%D8%B9%D8%B2'],['حماة_الثغور','%D8%AD%D9%85%D8%A7%D8%A9_%D8%A7%D9%84%D8%AB%D8%BA%D9%88%D8%B1'],['اعتزاز','%D8%A7%D8%B9%D8%AA%D8%B2%D8%A7%D8%B2']];
+const ymzHtml=()=>'<div class="ymz" role="note" aria-label="يامال العز"><img src="assets/yamal_alez.png" alt="شعار يامال العز"><p>يامال العز نردّدها.. وجنودنا تجسّدها</p><p class="sub">حفظ الله جنودنا، وأدام على وطننا عزّه وأمنه واستقراره</p><div class="tags">'+YMZ_TAGS.map(t=>'<a class="tg" href="https://x.com/hashtag/'+t[1]+'?src=hashtag_click" target="_blank" rel="noopener noreferrer">#'+t[0]+'</a>').join('')+'</div></div>';
 function showLogin(msg){
  const role=(t,d,c)=>'<div class="rl"><span class="rt" style="background:'+c[0]+';color:'+c[1]+'">'+t+'</span><span>'+d+'</span></div>';
  const IN="width:100%;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400;background:#fff";
@@ -823,7 +833,7 @@ async function showGasLogin(msg){
   '<label style="font-weight:700">الفرع<select id="gb" style="'+IN+'">'+BR.map(b=>'<option value="'+b.k+'"'+(b.soon?' disabled':'')+'>'+b.n+(b.soon?' — قريباً':'')+'</option>').join('')+'</select></label>'+
   '<label style="font-weight:700">المسار<select id="gd" style="'+IN+'"></select></label>'+
   '<label style="font-weight:700">المستخدم (الدور)<select id="gu" style="'+IN+'"></select></label>'+
-  '<button class="btn pri" type="submit">تسجيل الدخول</button><button type="button" id="gback" class="btn">عودة للرئيسية</button><div id="lerr" role="alert" style="color:#a02020;font-weight:700;min-height:22px">'+esc(msg||'')+'</div></form></div>';
+  '<button class="btn pri" type="submit">تسجيل الدخول</button><button type="button" id="gback" class="btn">عودة للرئيسية</button><div id="lerr" role="alert" style="color:#a02020;font-weight:700;min-height:22px">'+esc(msg||'')+'</div>'+ymzHtml()+'</form></div>';
  const curB=()=>BR.find(x=>x.k===$('#gb').value)||BR.find(x=>!x.soon)||BR[0];
  const notReady=()=>{const u=by[$('#gu').value];return !u||(!shared0(u)&&u.ready===false);};
  const sync=()=>{$('#lerr').textContent=notReady()||!$('#gu').value?PREP_MSG:'';};
