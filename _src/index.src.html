@@ -164,6 +164,17 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .ymz .tg{background:#e7f4ec;color:#0a7a3e;border:1px solid #bfe0cb;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;text-decoration:none}
 .ymz .tg:hover,.ymz .tg:focus-visible{background:#d3ecdc;text-decoration:underline}
 @media print{.ymz{display:none}}
+.ymh{margin:16px auto 0;max-width:860px;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;background:#f4f8fb;border:1px solid #d5e0ea;border-radius:14px;padding:12px 18px}
+.ymh img{width:150px;height:auto;flex:0 0 auto}
+.ymh .tx{display:flex;flex-direction:column;gap:2px;text-align:center;flex:1 1 260px}
+.ymh .tx p{margin:0;font-size:14px;line-height:1.8;color:#1d3b36;font-weight:500}
+.ymh .tx .sub{font-weight:700;color:#14544f}
+.ymh .tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.ymh .tg{background:#e7f4ec;color:#0a7a3e;border:1px solid #bfe0cb;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;text-decoration:none}
+.ymh .tg:hover,.ymh .tg:focus-visible{background:#d3ecdc;text-decoration:underline}
+.ymh .sep{width:1px;align-self:stretch;background:#d5e0ea}
+@media(max-width:640px){.ymh{flex-direction:column}.ymh .tx{flex:0 0 auto}.ymh .sep{display:none}}
+@media print{.ymh{display:none}}
 .lg-form{align-self:flex-start}.lg-form label{display:flex;flex-direction:column;gap:6px}
 .lg-p{margin:0;line-height:1.9;font-size:14.5px}.lg-h{font-weight:800;font-size:14px;color:#14577a;border-bottom:1px solid var(--line);padding-bottom:4px}
 .rl{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.7}.rt{align-self:flex-start;border-radius:999px;padding:2px 12px;font-weight:800;font-size:13px}
@@ -349,7 +360,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.58';
+const VERSION='v12.1.59';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -713,6 +724,7 @@ const getSec=()=>{try{return sessionStorage.getItem(SEC_KEY)||'';}catch(e){retur
 const setSec=v=>{try{if(v)sessionStorage.setItem(SEC_KEY,v);else{['b','g'].forEach(k=>sessionStorage.removeItem('dfa_gate_ok_'+k));sessionStorage.removeItem(SEC_KEY);}}catch(e){}};
 const ICON_SVG={g:'<svg viewBox="0 0 275 444" height="130" fill="currentColor" aria-hidden="true"><path d="M120.0 4.0Q132.0 0.0 140.5 0.5Q149.0 1.0 159.0 5.0Q169.0 9.0 175.0 14.5Q181.0 20.0 183.0 23.5Q185.0 27.0 197.0 23.5Q209.0 20.0 216.0 20.0Q223.0 20.0 231.0 22.5Q239.0 25.0 242.5 28.5Q246.0 32.0 246.5 36.5Q247.0 41.0 242.5 51.5Q238.0 62.0 233.0 68.0Q228.0 74.0 226.5 74.0Q225.0 74.0 216.0 64.5Q207.0 55.0 200.5 53.0Q194.0 51.0 192.5 63.5Q191.0 76.0 186.5 84.0Q182.0 92.0 172.0 100.0Q162.0 108.0 153.5 110.5Q145.0 113.0 133.0 112.0Q121.0 111.0 112.0 106.5Q103.0 102.0 97.5 96.5Q92.0 91.0 89.0 86.0Q86.0 81.0 84.0 75.0Q82.0 69.0 81.5 60.0Q81.0 51.0 77.0 51.5Q73.0 52.0 69.0 54.5Q65.0 57.0 57.5 65.5Q50.0 74.0 48.5 74.0Q47.0 74.0 42.0 68.0Q37.0 62.0 33.0 53.5Q29.0 45.0 28.5 40.0Q28.0 35.0 30.5 31.0Q33.0 27.0 42.5 23.5Q52.0 20.0 62.5 20.5Q73.0 21.0 81.5 24.0Q90.0 27.0 91.5 24.0Q93.0 21.0 100.5 14.5Q108.0 8.0 120.0 4.0ZM99.0 129.5Q109.0 127.0 137.5 127.0Q166.0 127.0 176.0 129.5Q186.0 132.0 192.0 135.0Q198.0 138.0 208.5 147.0Q219.0 156.0 243.0 184.5Q267.0 213.0 271.0 220.5Q275.0 228.0 275.0 233.5Q275.0 239.0 272.0 245.5Q269.0 252.0 263.5 255.5Q258.0 259.0 251.0 259.0Q244.0 259.0 237.5 254.0Q231.0 249.0 212.5 227.0Q194.0 205.0 194.0 209.0Q194.0 213.0 218.0 255.5Q242.0 298.0 244.5 303.0Q247.0 308.0 247.5 313.0Q248.0 318.0 245.5 323.5Q243.0 329.0 239.5 331.5Q236.0 334.0 218.5 334.5Q201.0 335.0 198.0 337.0Q195.0 339.0 194.5 381.0Q194.0 423.0 191.0 429.5Q188.0 436.0 180.5 440.0Q173.0 444.0 167.0 443.5Q161.0 443.0 158.0 441.5Q155.0 440.0 150.0 433.0Q145.0 426.0 145.0 384.0Q145.0 342.0 144.0 339.5Q143.0 337.0 139.5 336.0Q136.0 335.0 133.0 338.0Q130.0 341.0 130.0 383.5Q130.0 426.0 125.0 433.0Q120.0 440.0 117.0 441.5Q114.0 443.0 108.0 443.5Q102.0 444.0 95.5 441.0Q89.0 438.0 85.0 431.0Q81.0 424.0 80.5 381.5Q80.0 339.0 77.0 337.0Q74.0 335.0 58.0 335.0Q42.0 335.0 38.0 333.0Q34.0 331.0 31.0 326.5Q28.0 322.0 27.5 316.5Q27.0 311.0 28.0 308.0Q29.0 305.0 52.5 264.0Q76.0 223.0 78.5 217.5Q81.0 212.0 81.0 208.5Q81.0 205.0 62.0 227.5Q43.0 250.0 37.0 254.5Q31.0 259.0 26.0 259.5Q21.0 260.0 16.5 258.5Q12.0 257.0 8.5 254.0Q5.0 251.0 2.5 245.0Q0.0 239.0 0.0 233.5Q0.0 228.0 2.0 223.0Q4.0 218.0 29.5 187.5Q55.0 157.0 66.0 147.5Q77.0 138.0 83.0 135.0Q89.0 132.0 99.0 129.5Z"/></svg>',b:'<svg viewBox="0 0 277 444" height="130" fill="currentColor" aria-hidden="true"><path d="M122.5 3.0Q133.0 0.0 143.5 1.0Q154.0 2.0 164.0 7.0Q174.0 12.0 180.5 19.5Q187.0 27.0 191.0 39.5Q195.0 52.0 194.0 62.0Q193.0 72.0 188.0 82.0Q183.0 92.0 175.5 98.5Q168.0 105.0 156.5 109.0Q145.0 113.0 133.5 112.0Q122.0 111.0 113.0 106.5Q104.0 102.0 97.0 94.5Q90.0 87.0 86.0 75.5Q82.0 64.0 82.5 53.5Q83.0 43.0 88.0 32.5Q93.0 22.0 102.5 14.0Q112.0 6.0 122.5 3.0ZM101.5 129.0Q110.0 127.0 138.5 127.0Q167.0 127.0 177.0 129.5Q187.0 132.0 194.0 135.5Q201.0 139.0 210.5 147.5Q220.0 156.0 246.0 187.0Q272.0 218.0 274.5 223.0Q277.0 228.0 276.5 235.5Q276.0 243.0 272.0 248.5Q268.0 254.0 262.0 256.5Q256.0 259.0 250.5 258.5Q245.0 258.0 238.5 253.5Q232.0 249.0 216.0 229.5Q200.0 210.0 197.5 210.5Q195.0 211.0 195.0 317.0Q195.0 423.0 192.0 429.5Q189.0 436.0 181.5 440.0Q174.0 444.0 170.0 444.0Q166.0 444.0 161.0 442.0Q156.0 440.0 152.5 436.5Q149.0 433.0 147.5 429.5Q146.0 426.0 145.5 364.5Q145.0 303.0 143.0 301.5Q141.0 300.0 138.5 300.0Q136.0 300.0 134.0 302.0Q132.0 304.0 131.5 365.5Q131.0 427.0 127.5 432.5Q124.0 438.0 117.0 441.0Q110.0 444.0 101.5 442.0Q93.0 440.0 88.5 434.5Q84.0 429.0 83.0 424.5Q82.0 420.0 82.0 315.5Q82.0 211.0 79.5 210.5Q77.0 210.0 61.5 229.0Q46.0 248.0 40.5 252.5Q35.0 257.0 31.0 258.0Q27.0 259.0 20.5 258.0Q14.0 257.0 10.0 254.0Q6.0 251.0 3.0 245.0Q0.0 239.0 0.0 234.0Q0.0 229.0 1.5 225.0Q3.0 221.0 30.0 188.5Q57.0 156.0 67.5 147.0Q78.0 138.0 85.5 134.5Q93.0 131.0 101.5 129.0Z"/></svg>'};
 const PREP_MSG='القسم المطلوب قيد عمليات تهيئة قواعد البيانات.';
+const ymhHtml=()=>'<div class="ymh" role="note" aria-label="يامال العز"><img src="assets/yamal_alez.png" alt="شعار يامال العز"><span class="sep"></span><div class="tx"><p>يامال العز نردّدها.. وجنودنا تجسّدها</p><p class="sub">حفظ الله جنودنا، وأدام على وطننا عزّه وأمنه واستقراره</p></div><div class="tags">'+YMZ_TAGS.map(t=>'<a class="tg" href="https://x.com/hashtag/'+t[1]+'?src=hashtag_click" target="_blank" rel="noopener noreferrer">#'+t[0]+'</a>').join('')+'</div></div>';
 function showLanding(){
  const card=(k,t,sub,icon,c)=>'<button type="button" class="sec-card" data-sec="'+k+'" style="--c:'+c+'"><span class="sec-ic" aria-hidden="true">'+icon+'</span><span class="sec-t">'+t+'</span><span class="sec-s">'+sub+'</span></button>';
  const step=(n,t,ic)=>'<li><span class="st-i" aria-hidden="true">'+ic+'</span><span class="st-t">'+t+'</span></li>';
@@ -722,7 +734,7 @@ function showLanding(){
   '<div class="lg-h" style="text-align:center">اختر القسم للمتابعة</div><div class="sec-row">'+
   card('b','قسم البنين','جدة . حي السلامة',ICON_SVG.b,'#1d5a8a')+
   card('g','قسم البنات','جدة . حي السلامة<br>جدة . حي الصالحية',ICON_SVG.g,'#8a3b6b')+
-  '</div><div class="lprivacy">🔒 بيانات الطلاب محمية، ولا يطّلع عليها إلا المصرّح لهم بحسب دورهم ومرحلتهم.</div></div></div>';
+  '</div><div class="lprivacy">🔒 بيانات الطلاب محمية، ولا يطّلع عليها إلا المصرّح لهم بحسب دورهم ومرحلتهم.</div>'+ymhHtml()+'</div></div>';
  const enterAdmin=async(sc)=>{setSec(sc||'b');Gate.mark(sc||'b',true);try{await boot();}catch(er){setSec('');showLanding();}};
  document.querySelectorAll('.sec-card').forEach(b=>b.onclick=async()=>{const sec=b.dataset.sec;if(await Gate.ask(sec)){{const ua=Gate.takeAdmin();if(ua){await enterAdmin(ua.role==='admin'?'b':sec);return;}}setSec(sec);showGasLogin();}});
  const lg=document.querySelector('.llogo');if(lg){let t=null;const stop=()=>{clearTimeout(t);t=null;};
