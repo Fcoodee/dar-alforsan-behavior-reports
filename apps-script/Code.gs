@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.59';
+var VERSION = 'v12.1.60';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -1130,8 +1130,10 @@ function transition_(ctx, studentId, to, reason) {
     var stu = studentFor_(ctx, studentId);
     var rep = table_('Reports').filter(function (r) { return r.studentId === studentId && repOf_(r, period_()); })[0];
     if (!rep) throw new Error('لا يوجد تقرير.');
+    var eff0 = (to === 'SUBMITTED' && rep.status === 'REVIEWED' && noDep_(stu)) ? 'REVIEWED' : to;  // الصالحية بنات: الإرسال يصير REVIEWED
+    if (rep.status === eff0) throw new Error('التقرير ' + ({ DRAFT: 'في المسودة', SUBMITTED: 'مُرسَل للاعتماد', REVIEWED: 'بانتظار اعتماد المدير', APPROVED: 'معتمد', PUBLISHED: 'صادر' }[eff0] || 'بهذه الحالة') + ' مسبقاً.');
     var allowed = (TRANSITIONS[rep.status] || {})[to];
-    if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك.');
+    if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك (الحالة الحالية: ' + ({ DRAFT: 'مسودة', SUBMITTED: 'بانتظار الوكيل', REVIEWED: 'بانتظار المدير', APPROVED: 'معتمد', PUBLISHED: 'صدر' }[rep.status] || rep.status) + ').');
     if (to === 'DRAFT' && !trim_(reason)) throw new Error('سبب الإعادة مطلوب.');
     var nd0 = noDep_(stu);
     if (ctx.role === 'principal') {  // مراقبة لا تداخل

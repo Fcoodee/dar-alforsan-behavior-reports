@@ -360,7 +360,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.59';
+const VERSION='v12.1.60';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -421,7 +421,8 @@ const Mock=(()=>{
    return wait({id:'R-'+id,status:'DRAFT'});}catch(e){return fail(e)}},
   transition(id,to,reason){try{
    stu(id);const r=db.reports[id];if(!r)throw new Error('لا يوجد تقرير.');
-   const ok=(TRANS[r.status]||{})[to];if(!ok||!ok.includes(ctx.role))throw new Error('هذه النقلة غير مسموحة لدورك.');
+   if(r.status===to)throw new Error('التقرير '+({DRAFT:'في المسودة',SUBMITTED:'مُرسَل للاعتماد',REVIEWED:'بانتظار اعتماد المدير',APPROVED:'معتمد',PUBLISHED:'صادر'}[to]||'بهذه الحالة')+' مسبقاً.');
+   const ok=(TRANS[r.status]||{})[to];if(!ok||!ok.includes(ctx.role))throw new Error('هذه النقلة غير مسموحة لدورك (الحالة الحالية: '+(ST_AR[r.status]||r.status)+').');
    if(to==='DRAFT'&&!String(reason||'').trim())throw new Error('سبب الإعادة مطلوب.');
    if(ctx.role==='principal'&&to==='DRAFT')throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
    if(to==='SUBMITTED'&&['APPROVED','PUBLISHED'].includes(r.status)&&!String(reason||'').trim())throw new Error('سبب الإعادة للوكيل مطلوب.');
@@ -877,6 +878,8 @@ async function loadAll(){
   catch(e){if(!/طلب غير مسموح|api_boot|not a function/.test(e.message))throw e;}
  }
  S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
+/** بعد أي فشل جماعي: تُجلب الحالات من الخادم فتختفي القوائم القديمة (تقارير اعتُمدت من جهاز/تبويب آخر أو تغيّرت حالتها). */
+async function syncAfterFail(){try{await saveChain;const keep=[S.cls,S.cur,S.items,S.status];await loadAll();[S.cls,S.cur,S.items,S.status]=keep;}catch(e){}}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
 async function pick(id,ro){
  await saveChain;
@@ -1239,8 +1242,8 @@ function renderAppr(keep){
 async function runAppr(to,reason){const a=apprState(),ids=[...a.sel];a.confirm='';amsg('جارٍ التنفيذ…');
  try{const r=await B.bulkTransition(ids,to,reason);
   r.done.forEach(d=>{const s=S.students.find(x=>x.id===d.id);if(s){s.status=d.status;if(!['APPROVED','PUBLISHED'].includes(d.status))s.printed=false;}if(S.cur===d.id)S.status=d.status;a.sel.delete(d.id);});
-  S.stats=r.stats||await B.stats();if(to==='DRAFT')a.reason='';
-  a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';a.kind=r.failed.length?'err':'ok';
+  S.stats=r.stats||await B.stats();if(to==='DRAFT')a.reason='';if(r.failed.length)await syncAfterFail();
+  a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.';a.kind=r.failed.length?'err':'ok';
   render();renderAppr();}
  catch(e){amsg(e.message,'err');}}
 function stList(sk,k,msg){
@@ -1261,8 +1264,8 @@ function stList(sk,k,msg){
    note('جارٍ التنفيذ…');
    try{const r=await B.bulkTransition(ids,to,reason.trim());
     r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x){x.status=d.status;if(!['APPROVED','PUBLISHED'].includes(d.status))x.printed=false;}if(S.cur===d.id)S.status=d.status;});
-    S.stats=r.stats||await B.stats();render();
-    stList(sk,k,(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.');
+    S.stats=r.stats||await B.stats();if(r.failed.length)await syncAfterFail();render();
+    stList(sk,k,(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.');
     const m=$('#slMsg');if(m&&m.textContent)m.className='bmsg '+(r.failed.length?'err':'ok');}
    catch(e){note(e.message,'err');}};
   $('#stBody').querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>run([b.dataset.sa],'APPROVED',''));
@@ -1530,8 +1533,8 @@ function renderBulk(keepScroll){
  const bs=$('#bsend');if(bs)bs.onclick=async()=>{
   const ids=[...b.sel].filter(id=>{const x=S.students.find(y=>y.id===id);return x&&x.status==='DRAFT';});if(!ids.length)return bmsg('لا مسودات بين المحددين.','err');
   bmsg('جارٍ الإرسال…');try{await saveChain;const r=await B.bulkTransition(ids,'SUBMITTED','');
-   r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();
-   b.msg='أُرسل '+r.done.length+' تقريراً للاعتماد'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+')':'')+'.';b.kind=r.failed.length?'err':'ok';render();renderBulk(true);}
+   r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();if(r.failed.length)await syncAfterFail();
+   b.msg='أُرسل '+r.done.length+' تقريراً للاعتماد'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.';b.kind=r.failed.length?'err':'ok';render();renderBulk(true);}
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
  drvBind('bdrv');
   $('#bexp').onclick=async()=>{
