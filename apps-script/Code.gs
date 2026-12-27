@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.64';
+var VERSION = 'v12.1.65';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -49,8 +49,8 @@ var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) ا�
 function genderOf_(stu, bi) {
   var key = branchOf_(stu && stu.branch), re = MIXED_GRADES[key], g = trim_(stu && stu.gender).toLowerCase();
   if (re && re.test(trim_(stu.grade))) {
-    if (['بنين', 'ذكر', 'ولد', 'طالب', 'm', 'male', 'boy', 'boys'].indexOf(g) >= 0) return 'm';
-    if (['بنات', 'أنثى', 'انثى', 'بنت', 'طالبة', 'f', 'female', 'girl', 'girls'].indexOf(g) >= 0) return 'f';
+    if (['مذكر', 'بنين', 'ذكر', 'ولد', 'طالب', 'm', 'male', 'boy', 'boys'].indexOf(g) >= 0) return 'm';
+    if (['مؤنث', 'بنات', 'أنثى', 'انثى', 'بنت', 'طالبة', 'f', 'female', 'girl', 'girls'].indexOf(g) >= 0) return 'f';
   }
   return (bi && bi.gender) || 'm';
 }
@@ -1417,6 +1417,7 @@ function selfTest() {
     ok(Object.keys(stats_(gk).stages).join() === 'kg', 'إحصاءات رياض الأطفال تظهر لموجهة الروضة فقط');
     ok(listStudents_(ad).some(function (x) { return x.id === 'TEST-4' && /—/.test(x.class); }), 'للمهندس: اسم الفصل يحمل اسم الفرع حين تتعدد الفروع');
     ok(genderOf_({ branch: 'الصالحية بنات', grade: 'الثاني الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الرابع الابتدائي', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول المتوسط', gender: 'بنين' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'السلامة بنين', grade: 'الأول الابتدائي', gender: 'بنات' }, { gender: 'm' }) === 'm' && genderOf_({ branch: 'الصالحية بنات', grade: 'الأول الابتدائي' }, { gender: 'f' }) === 'f', 'جنس الطالب: العمود يُعتمد فقط في صفوف الصالحية 1–3 المختلطة، وغير ذلك جنس الفرع');
+    ok(genderOf_({ branch: 'السلامة بنات', grade: 'اولى ابتدائي', gender: 'مذكر' }, { gender: 'f' }) === 'm' && genderOf_({ branch: 'السلامة بنات', grade: 'اولى ابتدائي', gender: 'مؤنث' }, { gender: 'f' }) === 'f' && genderOf_({ branch: 'السلامة بنات', grade: 'الرابع الابتدائي', gender: 'مذكر' }, { gender: 'f' }) === 'f', 'عمود الجنس يقبل «مذكر/مؤنث» في الصفوف المختلطة فقط');
     ok(girlsAccounts_().length === 14, 'حسابات البنات مولّدة: 10 للسلامة بنات (حساب موحّد لكل دور: التربية الخاصة، الدبلوما، المتوسط والثانوي) + موجهتا الصالحية + مديرتان (' + girlsAccounts_().length + ')');
     throws(function () { getReport_(c, 'TEST-2'); }, 'موجه الابتدائي لا يقرأ طالباً من المتوسط');
     throws(function () { getReport_(c, 'TEST-3'); }, 'موجه الأهلي لا يقرأ طالباً من الدبلوما');
