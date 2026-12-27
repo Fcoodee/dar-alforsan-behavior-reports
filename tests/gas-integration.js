@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.66'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.67'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -475,7 +475,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(/الإجمالي العام/.test(ov.tx) && /مجموع/.test(ov.tx) && ov.rows > 3 && !/Student|طالب \d/.test(ov.tx), 'تقرير الحالة الشامل: يظهر بمجاميع الفروع والإجمالي العام ولا يكشف أسماء طلاب');
     const nAct = data.Students.slice(1).filter(r => r[7] === 'نعم').length; const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } }, M = T('مدير المدرسة', '482916'); const R = __api.api_overview(T('مدير النظام', '864209'));
     ok(R.rows.reduce((n, x) => n + x.total, 0) === nAct && R.rows.every(x => ['total', 'NONE', 'DRAFT', 'SUBMITTED', 'REVIEWED', 'APPROVED', 'PUBLISHED'].reduce((n, k) => n + (k === 'total' ? 0 : x[k]), 0) === x.total), 'تقرير الحالة الشامل: مجموع الأعداد = عدد الطلاب الفعّالين وكل صف متّسق');
-    ok(/غير مصرّح/.test(err(() => __api.api_overview(M))), 'تقرير الحالة الشامل: مدير المدرسة لا يصل إليه');
+    { const RM = __api.api_overview(M); ok(RM.rows.length > 0 && RM.rows.every(x => x.branch === 'salamah-b') && RM.rows.length <= R.rows.length, 'تقرير الحالة الشامل: مدير المدرسة يرى فرعه فقط');
+      ok(/غير مصرّح/.test(err(() => __api.api_overview(T('وكيل الابتدائي', '2222')))) && /غير مصرّح/.test(err(() => __api.api_overview(T('موجه الابتدائي', '1111')))), 'تقرير الحالة الشامل: الموجه والوكيل لا يصلان إليه'); }
     await pp.evaluate(() => document.querySelector('#ovDlg').close()); }
   // واجهة إعادة ضبط التقارير (مدير النظام): معاينة ثم زر الحذف لا يعمل إلا بعبارة التأكيد الصحيحة
   await pp.click('#t-purge'); await pp.waitForSelector('#purgeDlg #pgPre'); await pp.click('#pgPre'); await pp.waitForSelector('#purgeBody .tile');

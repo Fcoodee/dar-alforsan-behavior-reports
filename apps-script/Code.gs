@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.66';
+var VERSION = 'v12.1.67';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -781,9 +781,9 @@ function api_adminLogin(pin, section) {
   audit_(trim_(hit.username), roleInfo_(hit.role).role === 'admin' ? 'ADMIN_LOGIN' : 'LANDING_LOGIN', 'landing', 'دخول من صفحة الهبوط');
   return r;
 }
-/** تقرير الحالة الشامل (مدير النظام فقط): أعداد التقارير حسب الحالة لكل مدرسة (فرع) ← مرحلة ← قسم (مسار) للفترة الحالية. أعداد فقط، بلا أسماء طلاب. */
+/** تقرير الحالة الشامل (مدير النظام: كل المدارس، ومدير/مديرة المدرسة: فرعه فقط): أعداد التقارير حسب الحالة لكل مدرسة (فرع) ← مرحلة ← قسم (مسار) للفترة الحالية. أعداد فقط، بلا أسماء طلاب. */
 function api_overview(token) {
-  adminCtx_(token);
+  var ctx = pinCtx_(token);  // مدير النظام: كل المدارس. مدير/مديرة المدرسة: فرعه فقط.
   var st = statusMap_(), by = {};
   tableC_('Students', 300).filter(function (s) { return truthy_(s.active); }).forEach(function (s) {
     var b = branchOf_(s.branch), sg = stageOf_(s) || 'other', d = norm_(DEPT_MAP, s.department) || 'other', k = b + '|' + sg + '|' + d;
@@ -795,6 +795,7 @@ function api_overview(token) {
   var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
     return (bo.indexOf(a.branch) - bo.indexOf(b.branch)) || (so.indexOf(a.stage) - so.indexOf(b.stage)) || (dord.indexOf(a.dept) - dord.indexOf(b.dept));
   });
+  if (ctx.role !== 'admin') rows = rows.filter(function (x) { return ctx.branches.indexOf('all') >= 0 || ctx.branches.indexOf(x.branch) >= 0; });
   return { period: periodInfo_(), rows: rows };
 }
 /** تنبيهات الإعداد للوحة مدير النظام (لا أسماء ولا رموز). */
