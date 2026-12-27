@@ -45,7 +45,7 @@ const SIZES=[['حاسوب 1440',{width:1440,height:900}],['حاسوب محمول
  {const ctx=await b.newContext({viewport:{width:390,height:780},isMobile:true,hasTouch:true});const p=await ctx.newPage();await p.goto(url.replace('?demo=1',''));await p.waitForSelector('.sec-card');
   await p.evaluate(()=>{PinPad.pad({label:'t',title:'ر',max:12,dots:6,confirm:true,async verify(){await Busy.run(()=>new Promise(r=>setTimeout(r,1800)));return{ok:false,msg:'x'};}});});
   await p.waitForSelector('.pinp');for(const d of '123456')await p.click('.pinp [data-k="'+d+'"]');await p.click('.pinp .pkc');await p.waitForTimeout(700);
-  ok(await p.$('.pinw')!==null&&!(await p.evaluate(()=>{const e=document.querySelector('.busy');return !!e&&getComputedStyle(e).display!=='none';})),'لوحة PIN: حالة «جارٍ التحقق» داخلها ولا مربع انتظار خلفها');
+  ok(await p.$('.pinw')!==null&&!(await p.evaluate(()=>{const e=document.querySelector('.busy');return !!e&&getComputedStyle(e).display!=='none';})),'لوحة PIN: حالة «جاري التحقق» داخلها ولا مربع انتظار خلفها');
   await ctx.close();}
  console.log(out.join('\n'));await b.close();process.exit(out.some(x=>x.startsWith('فشل'))?1:0);
 })();

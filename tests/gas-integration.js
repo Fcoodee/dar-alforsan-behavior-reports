@@ -98,7 +98,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => S.students.length > 0 && S.students.every(x => ['salihiyah-g', 'salamah-g'].includes(x.branch))), 'تبديل القسم من الداخل: البنات فقط');
   await p.click('[data-asec=all]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => S.students.length === S.allStudents.length), 'تبديل القسم: الكل');
-  await p.click('#t-health'); await p.waitForFunction(() => document.querySelector('#hres').textContent.length > 3 && !/جارٍ/.test(document.querySelector('#hres').textContent), null, { timeout: 15000 });
+  await p.click('#t-health'); await p.waitForFunction(() => document.querySelector('#hres').textContent.length > 3 && !/جاري/.test(document.querySelector('#hres').textContent), null, { timeout: 15000 });
   ok(!/\d{6}/.test(await p.textContent('#hres')), 'صحة النظام: تُعرض ولا تكشف رموزاً');
   ok(data.Audit.some(r => r.includes('ADMIN_LOGIN')), 'التدقيق: ADMIN_LOGIN');
   await p.click('#logout'); await p.waitForSelector('.sec-card');
@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.61'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.62'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -304,7 +304,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   if (nxt.length > 1) {
     await pp.click('[data-stu] >> nth=1').catch(() => {});
     await pp.waitForTimeout(500);
-    ok(await pp.isVisible('.busy.on') && (await pp.textContent('.busy')).includes('جارٍ التنفيذ') && (await pp.textContent('.busy .bk')).includes('فتح تقرير الطالب'), 'Pages: مربع الانتظار يظهر عند جلب بيانات طالب باسم المهمة');
+    ok(await pp.isVisible('.busy.on') && (await pp.textContent('.busy')).includes('جاري التنفيذ') && (await pp.textContent('.busy .bk')).includes('فتح تقرير الطالب'), 'Pages: مربع الانتظار يظهر عند جلب بيانات طالب باسم المهمة');
   await pp.waitForTimeout(0);
   const tm1 = parseFloat(await pp.textContent('.busy .tm')); await pp.waitForTimeout(400); const tm2 = parseFloat(await pp.textContent('.busy .tm'));
   ok(tm1 > 0.3 && tm2 - tm1 > 0.25 && /^\d+\.\d\d ث$/.test((await pp.textContent('.busy .tm')).trim()), 'عدّاد الانتظار: ثوانٍ وجزء من الثانية يتزايد (' + tm1 + ' → ' + tm2 + ')');
@@ -384,7 +384,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   { await pp.evaluate(() => { window.__bp = Busy.run(() => new Promise(r => setTimeout(r, 1500)), 'اختبار مهمة طويلة'); });
     await pp.waitForSelector('.busy.on', { timeout: 3000 });
     const b1 = await pp.evaluate(() => { const e = document.querySelector('.busy'); return { open: e.open, modal: e.matches(':modal'), task: e.querySelector('.bk').textContent, head: e.querySelector('.bj').textContent, det: e.querySelector('.ind').classList.contains('det'), stOpen: document.querySelector('#stDlg').open }; });
-    ok(b1.open && b1.modal && b1.stOpen && b1.task === 'اختبار مهمة طويلة' && /جارٍ التنفيذ/.test(b1.head) && !b1.det, 'مربع الانتظار: فوق نافذة مفتوحة، «جارٍ التنفيذ» + اسم المهمة + شريط تقدّم');
+    ok(b1.open && b1.modal && b1.stOpen && b1.task === 'اختبار مهمة طويلة' && /جاري التنفيذ/.test(b1.head) && !b1.det, 'مربع الانتظار: فوق نافذة مفتوحة، «جاري التنفيذ» + اسم المهمة + شريط تقدّم');
     await pp.evaluate(() => Busy.set('تجهيز دفعة', 2, 4)); const b2 = await pp.evaluate(() => { const e = document.querySelector('.busy'); return { det: e.querySelector('.ind').classList.contains('det'), w: e.querySelector('.ind i').style.width, n: e.querySelector('.bn').textContent }; });
     ok(b2.det && b2.w === '50%' && b2.n === '2 من 4', 'مربع الانتظار: شريط تقدّم محدّد (2 من 4) عند توفّر العدّ');
     await pp.evaluate(() => window.__bp); await pp.waitForFunction(() => !document.querySelector('.busy.on'), null, { timeout: 4000 });
