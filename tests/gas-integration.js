@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.63'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.64'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -637,6 +637,24 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     ok(__api.api_transition(DC, 'DIPB-1', 'PUBLISHED').status === 'PUBLISHED', 'الدبلوما بنين: الموجه يصدّر');
     ok(__api.api_transition(M, 'DIPB-1', 'SUBMITTED', 'مراجعة').status === 'SUBMITTED', 'الدبلوما بنين: المدير يعيد للموجه بسبب مكتوب');
     ok(__api.api_transition(DC, 'DIPB-1', 'DRAFT', 'تعديل').status === 'DRAFT', 'الدبلوما بنين: الموجه يعيد للمسودة');
+    // رائد فصل (v12.1.64): يكتب ويرسل للموجه فقط، رمز ثابت، بلا اعتماد/تصدير/طباعة
+    data.Students.push(['DIPB-2', 'الدبلوما الأمريكية', 'متوسط', 'Grade 7', 'A', 'Student D2', '', 'نعم']);
+    data.Staff.push(['رائد فصل - قسم الدبلوما', 'رائد فصل', 'الدبلوما الأمريكية', 'الكل', '2027', 'نعم', 'رائد فصل', '', 'السلامة بنين']); bustTbl();
+    const CL = T('رائد فصل - قسم الدبلوما', '2027');
+    ok(__api.api_me(CL).role === 'classlead', 'رائد فصل: الدور المعروف classlead (لا يُرفع لوكيل)');
+    ok(__api.api_boot(CL).students.some(x => x.id === 'DIPB-2'), 'رائد فصل: يرى طلاب الدبلوما بنين');
+    ok(!__api.api_boot(CL).students.some(x => x.id === 'TEST-1'), 'رائد فصل: لا يرى طلاب الأهلي');
+    ok(/لا يوجد تقرير|أكمل/.test(err(() => __api.api_transition(CL, 'DIPB-2', 'SUBMITTED'))) , 'رائد فصل: لا يرسل تقريراً فارغاً');
+    fill(CL, 'DIPB-2');
+    ok(__api.api_transition(CL, 'DIPB-2', 'SUBMITTED').status === 'SUBMITTED', 'رائد فصل: يرسل للموجه');
+    ok(/غير مسموحة/.test(err(() => __api.api_transition(CL, 'DIPB-2', 'APPROVED'))), 'رائد فصل: لا يعتمد');
+    ok(/لا صلاحية|مقفل/.test(err(() => fill(CL, 'DIPB-2'))), 'رائد فصل: لا يعدّل بعد الإرسال');
+    ok(/غير مصرّح/.test(err(() => __api.api_markPrinted(CL, ['DIPB-2']))), 'رائد فصل: لا يطبع');
+    ok(__api.api_transition(DC, 'DIPB-2', 'APPROVED').status === 'APPROVED', 'الموجه يعتمد تقرير رائد الفصل');
+    ok(/غير مسموحة/.test(err(() => __api.api_transition(CL, 'DIPB-2', 'PUBLISHED'))), 'رائد فصل: لا يصدّر');
+    ok(__api.api_transition(DC, 'DIPB-2', 'DRAFT', 'تعديل').status === 'DRAFT', 'الموجه يعيد تقرير رائد الفصل للمسودة');
+    ok(__api.api_transition(CL, 'DIPB-2', 'SUBMITTED').status === 'SUBMITTED', 'رائد فصل: يعيد الإرسال بعد التعديل');
+    { const del = (arr, f) => { for (let k = arr.length - 1; k > 0; k--) if (f(arr[k])) arr.splice(k, 1); }; const ids = data.Reports.filter((r, k) => k && r.includes('DIPB-2')).map(r => r[0]); del(data.Reports, r => r.includes('DIPB-2')); del(data.Items, r => ids.includes(r[0])); del(data.Students, r => r[0] === 'DIPB-2'); del(data.Staff, r => r[0] === 'رائد فصل - قسم الدبلوما'); bustTbl(); }  // تنظيف حتى لا تتأثر أعداد إعادة الضبط
     // إعادة ضبط التقارير (v12.1.45): مدير النظام فقط، معاينة ثم حذف بعبارة تأكيد، ضمن الفرع والمسار فقط
     { const AD = T('مدير النظام', '864209'), nRep = () => data.Reports.length - 1, nIt = () => data.Items.length - 1, nAhli = data.Reports.length - 1;
       ok(/غير مصرّح/.test(err(() => __api.api_purgeReports(M, { branch: 'salamah-b', track: 'diploma' }))) && /غير مصرّح/.test(err(() => __api.api_purgeReports(DC, { branch: 'salamah-b', track: 'diploma' }))), 'إعادة الضبط: مدير النظام فقط');

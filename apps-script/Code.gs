@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.63';
+var VERSION = 'v12.1.64';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -29,7 +29,7 @@ var SIGN_DEFAULTS = { 'الأهلي - الابتدائي - الموجه': 'أ. �
   'السلامة بنات - التربية الخاصة - الموجهة': 'أ. تاله خالد الإمام', 'السلامة بنات - التربية الخاصة - الوكيلة': 'أ. نورة الحارثي',
   'السلامة بنات - الأهلي - المتوسط والثانوي - الموجهة': 'أ. فايزة بخيت الجهني', 'السلامة بنات - الأهلي - المتوسط والثانوي - الوكيلة': 'أ. مها عويض الحارثي',
   'السلامة بنات - الدبلوما - الموجهة': 'Ms. Fawziyah Mobaraki', 'السلامة بنات - الدبلوما - الوكيلة': 'Ms. Amal' };
-var ROLES = ['counselor', 'deputy', 'principal', 'admin'];
+var ROLES = ['counselor', 'deputy', 'principal', 'admin', 'classlead'];  // classlead = رائد فصل (الدبلوما بنين): يكتب المسودة ويرسلها للموجه فقط
 var STAGES = ['kg', 'primary', 'middle', 'secondary'];
 // الفروع: بنين/بنات. خانة «الفرع» الفارغة = السلامة بنين (للتوافق مع البيانات الحالية).
 var BRANCHES = { 'salamah-b': { label: 'السلامة بنين', gender: 'm' }, 'salihiyah-g': { label: 'الصالحية بنات', gender: 'f' }, 'salamah-g': { label: 'السلامة بنات', gender: 'f' } };
@@ -121,7 +121,7 @@ var MAX = { strength: 4, improve: 4, recommend: 3 };
 var MAX_CUSTOM_LEN = 120;
 var SESSION_SECONDS = 6 * 3600;
 var ADMIN_SESSION_SECONDS = 3600; // مدير النظام: ساعة واحدة فقط
-var SESSION_BY_ROLE = { admin: 3600, principal: 3600, deputy: 6 * 3600, counselor: 6 * 3600 }; // مدة الجلسة لكل دور (ثوانٍ)
+var SESSION_BY_ROLE = { admin: 3600, principal: 3600, deputy: 6 * 3600, counselor: 6 * 3600, classlead: 6 * 3600 }; // مدة الجلسة لكل دور (ثوانٍ)
 function sessionSecs_(role) { return SESSION_BY_ROLE[role] || SESSION_SECONDS; }
 /** الثواني المتبقية من جلسة token (للعدّاد في الواجهة). */
 function tokLeft_(token) {
@@ -159,17 +159,17 @@ var DEPT_MAP = { 'الأهلي': 'ahli', 'الاهلي': 'ahli', 'ahli': 'ahli',
                  'التربية الخاصة': 'special', 'special': 'special', 'الكل': 'all', 'all': 'all' };
 var STAGE_MAP = { 'الابتدائي': 'primary', 'الابتدائية': 'primary', 'المتوسط': 'middle', 'المتوسطة': 'middle', 'الثانوي': 'secondary', 'الثانوية': 'secondary', 'رياض الأطفال': 'kg', 'رياض اطفال': 'kg', 'روضة': 'kg', 'kg': 'kg', 'kg school': 'kg', 'ابتدائي': 'primary', 'primary': 'primary', 'متوسط': 'middle', 'middle': 'middle', 'ثانوي': 'secondary', 'secondary': 'secondary', 'الكل': 'all', 'all': 'all' };
 var ROLE_MAP = { 'موجهة': 'counselor', 'موجهة طلابية': 'counselor', 'وكيلة': 'deputy', 'وكيلة شؤون الطالبات': 'deputy', 'مديرة المدرسة': 'principal', 'مديرة': 'principal', 'موجه طلابي': 'counselor', 'counselor': 'counselor', 'وكيل شؤون الطلاب': 'deputy', 'deputy': 'deputy',
-                 'مدير المدرسة': 'principal', 'principal': 'principal', 'مدير النظام': 'admin', 'admin': 'admin' };
+                 'مدير المدرسة': 'principal', 'principal': 'principal', 'مدير النظام': 'admin', 'admin': 'admin', 'رائد فصل': 'classlead', 'classlead': 'classlead' };
 // أدوار بمسمى الوظيفة والمرحلة معاً (اسم الدور = اسم المستخدم): تُستنتج المرحلة منها إن تُركت خانة المرحلة فارغة
 var POS_MAP = { 'موجه الابتدائي': ['counselor', 'primary'], 'موجه المتوسط': ['counselor', 'middle'], 'موجه الثانوي': ['counselor', 'secondary'],
                 'وكيل الابتدائي': ['deputy', 'primary'], 'وكيل المتوسط': ['deputy', 'middle'], 'وكيل الثانوي': ['deputy', 'secondary'],
                 'موجه المتوسط والثانوي': ['counselor', ['middle', 'secondary']], 'وكيل المتوسط والثانوي': ['deputy', ['middle', 'secondary']],
-                'موجه قسم الدبلوما': ['counselor', ['primary', 'middle', 'secondary'], 'diploma'], 'وكيل قسم الدبلوما': ['deputy', ['primary', 'middle', 'secondary'], 'diploma'],
+                'موجه قسم الدبلوما': ['counselor', ['primary', 'middle', 'secondary'], 'diploma'], 'وكيل قسم الدبلوما': ['deputy', ['primary', 'middle', 'secondary'], 'diploma'], 'رائد فصل - قسم الدبلوما': ['classlead', ['primary', 'middle', 'secondary'], 'diploma'],
                 'موجه قسم التربية الخاصة': ['counselor', ['primary', 'middle', 'secondary'], 'special'], 'وكيل قسم التربية الخاصة': ['deputy', ['primary', 'middle', 'secondary'], 'special'] };
 
 // الحالة الحالية -> { الحالة التالية: الأدوار المسموح لها بالنقلة }
 var TRANSITIONS = {
-  DRAFT:     { SUBMITTED: ['counselor', 'deputy', 'admin'] },
+  DRAFT:     { SUBMITTED: ['counselor', 'deputy', 'admin', 'classlead'] },
   SUBMITTED: { APPROVED: ['deputy', 'admin'], DRAFT: ['deputy', 'admin'] },  // الوكيل يعتمد مباشرة (REVIEWED للفروع بلا وكيلة فقط: تعتمدها مديرة المدرسة)
   REVIEWED:  { APPROVED: ['principal', 'admin'], DRAFT: ['deputy', 'principal', 'admin'] },
   // «صدر» = PUBLISHED: يصدّره الموجه أو الوكيل. المدير/المديرة مراقب: يعيد للوكيل (SUBMITTED) بسبب مكتوب فقط (وفي فرع بلا وكيلة: للمسودة، يضبطها transition_)
@@ -981,7 +981,7 @@ function saveReport_(ctx, studentId, items) {
     studentFor_(ctx, studentId);
     var rep = table_('Reports').filter(function (r) { return r.studentId === studentId && repOf_(r, period_()); })[0];
     if (rep && !EDITABLE[rep.status]) throw new Error('التقرير مقفل بحالته الحالية.');
-    if (['counselor', 'deputy', 'admin'].indexOf(ctx.role) < 0) throw new Error('لا صلاحية للتعديل.');
+    if (['counselor', 'deputy', 'admin', 'classlead'].indexOf(ctx.role) < 0) throw new Error('لا صلاحية للتعديل.');
 
     var counts = { strength: 0, improve: 0, recommend: 0 };
     var libTexts = {}, prevTexts = null;
@@ -1059,7 +1059,7 @@ function getReports_(ctx, ids) {
 /** تطبيق العبارات نفسها (من المكتبة فقط) على مجموعة طلاب كمسودات. لا يمس المُرسَل/المعتمد، ولا يستبدل مسودة إلا بتأكيد overwrite. */
 function api_bulkApply(token, studentIds, items, overwrite) { return bulkApply_(ctx_(token), studentIds, items, overwrite === true); }
 function bulkApply_(ctx, ids, items, overwrite) {
-  if (['counselor', 'deputy', 'admin'].indexOf(ctx.role) < 0) throw new Error('لا صلاحية للتعديل.');
+  if (['counselor', 'deputy', 'admin', 'classlead'].indexOf(ctx.role) < 0) throw new Error('لا صلاحية للتعديل.');
   if (!ids || !ids.length) throw new Error('اختر طلاباً أولاً.');
   if (ids.length > 60) throw new Error('الحد الأقصى 60 طالباً في المرة الواحدة.');
   var counts = { strength: 0, improve: 0, recommend: 0 }, libTexts = {};
