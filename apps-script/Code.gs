@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.65';
+var VERSION = 'v12.1.66';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -781,6 +781,22 @@ function api_adminLogin(pin, section) {
   audit_(trim_(hit.username), roleInfo_(hit.role).role === 'admin' ? 'ADMIN_LOGIN' : 'LANDING_LOGIN', 'landing', 'دخول من صفحة الهبوط');
   return r;
 }
+/** تقرير الحالة الشامل (مدير النظام فقط): أعداد التقارير حسب الحالة لكل مدرسة (فرع) ← مرحلة ← قسم (مسار) للفترة الحالية. أعداد فقط، بلا أسماء طلاب. */
+function api_overview(token) {
+  adminCtx_(token);
+  var st = statusMap_(), by = {};
+  tableC_('Students', 300).filter(function (s) { return truthy_(s.active); }).forEach(function (s) {
+    var b = branchOf_(s.branch), sg = stageOf_(s) || 'other', d = norm_(DEPT_MAP, s.department) || 'other', k = b + '|' + sg + '|' + d;
+    var o = by[k] || (by[k] = { branch: b, branchLabel: (BRANCHES[b] || { label: b }).label, stage: sg, dept: d, total: 0, NONE: 0, DRAFT: 0, SUBMITTED: 0, REVIEWED: 0, APPROVED: 0, PUBLISHED: 0 });
+    var x = st[trim_(s.id)] || 'NONE'; if (o[x] === undefined) x = 'NONE';
+    o.total++; o[x]++;
+  });
+  var bo = ['salamah-b', 'salamah-g', 'salihiyah-g'], so = STAGES.concat(['other']), dord = ['ahli', 'diploma', 'special', 'other'];
+  var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
+    return (bo.indexOf(a.branch) - bo.indexOf(b.branch)) || (so.indexOf(a.stage) - so.indexOf(b.stage)) || (dord.indexOf(a.dept) - dord.indexOf(b.dept));
+  });
+  return { period: periodInfo_(), rows: rows };
+}
 /** تنبيهات الإعداد للوحة مدير النظام (لا أسماء ولا رموز). */
 function api_health(token) { adminCtx_(token); return checkSetup(); }
 
@@ -1489,7 +1505,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

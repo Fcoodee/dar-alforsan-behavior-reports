@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_overview,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.65'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.66'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -470,6 +470,13 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     { const before = await pp.textContent('#audAt'); await pp.waitForTimeout(1100); await pp.click('#audRef'); await pp.waitForFunction(b => document.querySelector('#audAt') && document.querySelector('#audAt').textContent !== b, before, { timeout: 15000 }); ok(await pp.isVisible('#auditBody .atabs'), 'سجل التدقيق: زر «تحديث» يجلب الأحداث دون إغلاق النافذة'); }
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
+  // تقرير الحالة الشامل (v12.1.66): مدير النظام فقط، أعداد بلا أسماء، مجموعه = كل الطلاب الفعّالين
+  { const ov = await pp.evaluate(async () => { document.querySelector('#t-overview').click(); await new Promise(r => setTimeout(r, 1500)); const tx = document.querySelector('#ovBody').textContent; return { tx, rows: document.querySelectorAll('#ovBody tbody tr').length, tot: document.querySelector('#ovBody tbody tr:last-child').textContent }; });
+    ok(/الإجمالي العام/.test(ov.tx) && /مجموع/.test(ov.tx) && ov.rows > 3 && !/Student|طالب \d/.test(ov.tx), 'تقرير الحالة الشامل: يظهر بمجاميع الفروع والإجمالي العام ولا يكشف أسماء طلاب');
+    const nAct = data.Students.slice(1).filter(r => r[7] === 'نعم').length; const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } }, M = T('مدير المدرسة', '482916'); const R = __api.api_overview(T('مدير النظام', '864209'));
+    ok(R.rows.reduce((n, x) => n + x.total, 0) === nAct && R.rows.every(x => ['total', 'NONE', 'DRAFT', 'SUBMITTED', 'REVIEWED', 'APPROVED', 'PUBLISHED'].reduce((n, k) => n + (k === 'total' ? 0 : x[k]), 0) === x.total), 'تقرير الحالة الشامل: مجموع الأعداد = عدد الطلاب الفعّالين وكل صف متّسق');
+    ok(/غير مصرّح/.test(err(() => __api.api_overview(M))), 'تقرير الحالة الشامل: مدير المدرسة لا يصل إليه');
+    await pp.evaluate(() => document.querySelector('#ovDlg').close()); }
   // واجهة إعادة ضبط التقارير (مدير النظام): معاينة ثم زر الحذف لا يعمل إلا بعبارة التأكيد الصحيحة
   await pp.click('#t-purge'); await pp.waitForSelector('#purgeDlg #pgPre'); await pp.click('#pgPre'); await pp.waitForSelector('#purgeBody .tile');
   const pgTxt = await pp.textContent('#purgeBody'), pgNeed = (pgTxt.match(/حذف \d+/) || [''])[0];

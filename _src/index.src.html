@@ -349,6 +349,7 @@ body{padding-bottom:52px}
 <dialog id="helpDlg" aria-label="دليل الدور"><div id="helpBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="zoomDlg"><div id="zoomBody" style="overflow:auto;max-height:82vh;max-width:100%;-webkit-overflow-scrolling:touch"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="pinsDlg" aria-label="رموز العبور"><div id="pinsBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="ovDlg" aria-label="تقرير الحالة الشامل" style="max-width:1100px"><div id="ovBody"></div><div class="row" style="margin-top:12px"><button class="btn pri" id="ovPrint" type="button">طباعة / PDF</button><button class="btn" id="ovCsv" type="button">تصدير CSV</button><form method="dialog"><button class="btn">إغلاق</button></form></div></dialog>
 <dialog id="purgeDlg" aria-label="إعادة ضبط التقارير"><div id="purgeBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -360,7 +361,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.65';
+const VERSION='v12.1.66';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -480,7 +481,7 @@ const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,la
  const start=l=>{q.push(l||'');lab();clearTimeout(ht);ht=null;fz=0;if(++n===1&&!on){const now=performance.now();if(!(now-lastEnd<700))t0=now;clearTimeout(t);t=setTimeout(show,Math.max(0,150-(now-t0)));}};
  const end=l=>{const ix=q.lastIndexOf(l||'');if(ix>=0)q.splice(ix,1);lab();if(--n>0)return;n=0;det=null;q.length=0;lastEnd=performance.now();fz=lastEnd;if(on){tick();ht=setTimeout(()=>{if(n===0)hide();},Math.max(600,400-(Date.now()-since)));}else{clearTimeout(t);t=null;}};
  return{run:async(f,l)=>{start(l);try{return await f();}finally{end(l);}},set:(l,d,t)=>{det={l,d,t};lab();},active:()=>n>0};})();
-const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_purgeReports:'إعادة ضبط التقارير',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
+const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_overview:'إعداد تقرير الحالة الشامل',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_purgeReports:'إعادة ضبط التقارير',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
 const TO_AR={SUBMITTED:'إرسال للاعتماد',REVIEWED:'مراجعة التقرير',APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',PUBLISHED:'تصدير (صدر)'};
 const taskLabel=(fn,a)=>{const n=Array.isArray(a[1])?a[1].length:0;
  if(fn==='api_transition')return (TO_AR[a[2]]||'تنفيذ إجراء')+' — تقرير واحد';
@@ -494,7 +495,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a),taskLa
  return{isMock:false,hasToken:()=>!!token,users:()=>call('api_users'),
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
-  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),purge:o=>au('api_purgeReports',o),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
+  as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),overview:()=>au('api_overview'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),purge:o=>au('api_purgeReports',o),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
   getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
@@ -538,7 +539,7 @@ function adminPanelHtml(){
  return '<section class="card admp" aria-label="لوحة مدير النظام"><h2 style="margin:0 0 8px;font-size:18px">لوحة مدير النظام</h2><div class="tiles">'+
   '<div class="tile"><b>تبديل القسم</b><div class="row">'+seg+'</div><small>يصفّي قوائم الطلاب والفصول أدناه (الإحصاءات تشمل كل الأقسام).</small></div>'+
   '<div class="tile"><b>لمحة النظام</b><table class="dt"><thead><tr><th>الفرع</th><th>الطلاب</th><th>بانتظار</th><th>معتمد</th></tr></thead><tbody>'+Object.keys(by).map(k=>'<tr><th scope="row">'+esc(k)+'</th><td>'+by[k].n+'</td><td>'+by[k].wait+'</td><td>'+by[k].ok+'</td></tr>').join('')+'</tbody></table></div>'+
-  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-health">صحة النظام</button><button type="button" class="btn" id="t-purge" style="border-color:#a02020;color:#a02020">إعادة ضبط التقارير</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
+  (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-overview">تقرير الحالة الشامل</button><button type="button" class="btn" id="t-health">صحة النظام</button><button type="button" class="btn" id="t-purge" style="border-color:#a02020;color:#a02020">إعادة ضبط التقارير</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
   '</div></section>';}
 function maintHtml(){
  if(S.user.role!=='admin')return '';
@@ -1226,6 +1227,33 @@ function renderPurge(){const p=PU(),pre=p.pre;
  $('#pgPre').onclick=async()=>{p.msg='';p.conf='';try{p.pre=await B.purge({branch:p.b,track:p.t,stage:p.g});}catch(e){p.pre=null;p.msg=e.message;p.kind='err';}renderPurge();};
  const c=$('#pgC'),pw=$('#pgP');if(c){const chk=()=>{p.conf=c.value;go.disabled=c.value.trim()!==need||!pw.value.trim();};c.oninput=chk;pw.oninput=chk;chk();}
  if(go)go.onclick=async()=>{go.disabled=true;try{const r=await B.purge({branch:p.b,track:p.t,stage:p.g,expect:p.pre.reports,confirm:need,pin:$('#pgP').value});p.msg='تم حذف '+r.reports+' تقريراً و'+r.items+' بنداً.';p.kind='';p.pre=null;p.conf='';await loadAll();S.cur=null;S.items=[];S.status='NONE';render();}catch(e){p.msg=e.message;p.kind='err';}renderPurge();};}
+/* ───── تقرير الحالة الشامل (مدير النظام): مدرسة ← مرحلة ← قسم، أعداد فقط بلا أسماء ───── */
+const OV_DEPT={ahli:'الأهلي',diploma:'الدبلوما الأمريكية',special:'التربية الخاصة',other:'غير محدد'},OV_STG={...STAGE_AR,other:'غير محدد'};
+const OV_COLS=[['total','الطلاب'],['NONE','لم يبدأ'],['DRAFT','مسودة'],['SUBMITTED','بانتظار الوكيل'],['REVIEWED','بانتظار المدير'],['APPROVED','معتمد'],['PUBLISHED','صدر']];
+function ovMatrix(r){
+ const rows=(r&&r.rows)||[],pc=(n,t)=>t?Math.round(n/t*100)+'%':'0%';
+ const tail=o=>{const sent=o.SUBMITTED+o.REVIEWED+o.APPROVED+o.PUBLISHED;return[sent,pc(sent,o.total),pc(o.APPROVED+o.PUBLISHED,o.total)];};
+ const sum=a=>{const o={};OV_COLS.forEach(c=>{o[c[0]]=a.reduce((n,x)=>n+x[c[0]],0);});return o;};
+ const head=['المدرسة','المرحلة','القسم'].concat(OV_COLS.map(c=>c[1]),['أُرسلت (إجمالي)','نسبة الإرسال','نسبة الاعتماد']);
+ const out=[],brs=[];rows.forEach(x=>{if(!brs.includes(x.branch))brs.push(x.branch);});
+ brs.forEach(b=>{const g=rows.filter(x=>x.branch===b);
+  g.forEach(x=>out.push({k:'r',c:[x.branchLabel,OV_STG[x.stage]||x.stage,OV_DEPT[x.dept]||x.dept].concat(OV_COLS.map(c=>x[c[0]]),tail(x))}));
+  const t=sum(g);out.push({k:'s',c:['مجموع '+g[0].branchLabel,'','' ].concat(OV_COLS.map(c=>t[c[0]]),tail(t))});});
+ const T=sum(rows);out.push({k:'t',c:['الإجمالي العام','',''].concat(OV_COLS.map(c=>T[c[0]]),tail(T))});
+ return{head,rows:out};}
+function ovHtml(r,forPrint){
+ const m=ovMatrix(r),pi=r&&r.period?(r.period.label||r.period.name||''):'';
+ return '<h3 style="margin:0 0 4px">تقرير الحالة الشامل — المدرسة / المرحلة / القسم</h3><div class="sub" style="margin-bottom:8px">'+(pi?'الفترة: '+esc(pi)+' · ':'')+'أعداد التقارير فقط (لا أسماء طلاب). «أُرسلت (إجمالي)» = بانتظار الوكيل + بانتظار المدير + معتمد + صدر.</div>'+
+  '<div class="wrap" style="justify-content:flex-start"><table class="dt'+(forPrint?' ovp':'')+'"><thead><tr>'+m.head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+  m.rows.map(x=>'<tr'+(x.k==='r'?'':' class="tot"')+'>'+x.c.map((v,i)=>i<3?'<th scope="row">'+esc(v)+'</th>':'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+async function openOverview(){const b=$('#ovBody');b.innerHTML='<div class="sub">جاري إعداد التقرير…</div>';openDlg($('#ovDlg'));
+ try{S.ov=await B.overview();b.innerHTML=ovHtml(S.ov);}catch(e){S.ov=null;b.innerHTML='<div class="err">'+esc(e.message||'تعذّر إعداد التقرير.')+'</div>';}
+ $('#ovCsv').onclick=()=>{if(!S.ov)return;const m=ovMatrix(S.ov),q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const csv='\ufeff'+[m.head].concat(m.rows.map(x=>x.c)).map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='status-overview.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);};
+ $('#ovPrint').onclick=()=>{if(!S.ov)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:1100px;height:800px;border:0';document.body.appendChild(f);
+  const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الحالة الشامل</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tajawal,Arial,sans-serif;margin:0;color:#101c27}h3{margin:0 0 4px;font-size:18px}.sub{font-size:12px;color:#4a5b69;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #9fb0bd;padding:4px 6px;text-align:center}thead th{background:#14577a;color:#fff}tbody th{text-align:right;background:#f3f6f9}tr.tot td,tr.tot th{background:#e3eaf0;font-weight:800}</style></head><body>'+ovHtml(S.ov,true)+'</body></html>');d.close();
+  const go=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}setTimeout(()=>f.remove(),5000);};setTimeout(go,600);};}
 function openPurge(){const p=PU();p.pre=null;p.msg='';p.kind='';p.conf='';renderPurge();openDlg($('#purgeDlg'));}
 async function openPins(){const a=pinsState();a.show.clear();a.fresh={};a.edit='';a.msg='';a.q='';a.f='all';a.prog=null;a.confirmAll=false;try{a.rows=await B.pinList();}catch(e){a.rows=[];a.msg=e.message;a.kind='err';}renderPins();openDlg($('#pinsDlg'));
  const d=$('#pinsDlg');if(!d._cl){d._cl=1;d.addEventListener('close',()=>{const x=pinsState();x.fresh={};x.show.clear();x.rows.forEach(r=>{if(S.user&&S.user.role!=='admin')delete r.pin;});});}}
@@ -1373,7 +1401,7 @@ function bind(){
  const pr=$('#print');if(pr)pr.onclick=doPrint;drvBind('drv');
  const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
- const tp=$('#t-pins');if(tp)tp.onclick=openPins;const tg=$('#t-purge');if(tg)tg.onclick=openPurge;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
+ const tov=$('#t-overview');if(tov)tov.onclick=openOverview;const tp=$('#t-pins');if(tp)tp.onclick=openPins;const tg=$('#t-purge');if(tg)tg.onclick=openPurge;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
  const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جاري الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;refreshSensBadge();
  const zm=$('#zoom');if(zm)zm.onclick=()=>{const st=curStudent();if(!st)return;$('#zoomBody').innerHTML=sheetHtml(st.name,S.items,st.classLabel||st.class,st.department,st.stage,st.gender,st.branch,S.status);openDlg($('#zoomDlg'));};
  const au=$('#audit');if(au)au.onclick=async()=>{if(S.user.role==='admin'&&!B.isMock)return openAuditAdmin();const rows=await B.audit();
