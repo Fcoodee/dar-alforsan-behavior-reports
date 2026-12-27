@@ -360,7 +360,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.60';
+const VERSION='v12.1.61';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -880,6 +880,31 @@ async function loadAll(){
  S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
 /** بعد أي فشل جماعي: تُجلب الحالات من الخادم فتختفي القوائم القديمة (تقارير اعتُمدت من جهاز/تبويب آخر أو تغيّرت حالتها). */
 async function syncAfterFail(){try{await saveChain;const keep=[S.cls,S.cur,S.items,S.status];await loadAll();[S.cls,S.cur,S.items,S.status]=keep;}catch(e){}}
+/** نقلة جماعية بدفعات (5) مع عدّاد حقيقي «k من N» داخل مربع الانتظار الحاجب. تقف عند أول فشل فعلي؛ «مسبقاً» ليس فشلاً. وبعد أي توقف أو «مسبقاً» تُجلب الحالات من الخادم. */
+const BULK_CHUNK=5,BULK_VERB={APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',SUBMITTED:'إرسال للاعتماد',PUBLISHED:'تصدير'},BULK_DONE={APPROVED:'اعتُمد',DRAFT:'أُعيد',SUBMITTED:'أُرسل',PUBLISHED:'صدر'};
+async function bulkRun(ids,to,reason){
+ const all=[...new Set(ids)],out={done:[],same:[],left:[],err:'',stats:null,total:all.length,verbTo:to},isSame=f=>/مسبقاً\.?$/.test(f.reason||'');
+ const lbl='الرجاء الانتظار… جارٍ '+(BULK_VERB[to]||'تنفيذ')+' التقارير — لا تغلق الصفحة';
+ await Busy.run(async()=>{
+  let i=0;Busy.set(lbl,0,all.length);
+  while(i<all.length){
+   const part=all.slice(i,i+BULK_CHUNK);let r;
+   try{r=await B.bulkTransition(part,to,reason);}
+   catch(e){out.err=e.message;out.left=all.slice(i);break;}
+   out.done.push(...r.done);out.stats=r.stats||out.stats;
+   const fl=(r.failed||[]).concat(r.same||[]),real=fl.filter(f=>!isSame(f));out.same.push(...fl.filter(isSame));
+   i+=part.length;Busy.set(lbl,i,all.length);
+   if(real.length){out.err=real[0].reason;out.left=all.slice(i);break;}
+  }
+  if(out.err||out.same.length)await syncAfterFail();
+ },lbl);
+ return out;}
+function bulkMsg(r){
+ const v=BULK_DONE[r.verbTo]||'نُفّذ',n=r.done.length;let m='';
+ if(r.err){m='⚠ '+v+' '+n+' من '+r.total+(r.left.length?' — توقّف عند التقرير '+(n+r.same.length+1):'')+'. السبب: '+r.err+'. المتبقي: '+r.left.length+' — حُدّثت القائمة من الخادم، ويمكنك المتابعة بالضغط على الزر نفسه.';}
+ else m='✅ '+v+' '+n+' تقريراً.';
+ if(r.same.length)m+=' ('+r.same.length+' '+[...new Set(r.same.map(f=>(f.reason||'').replace(/^التقرير /,'').replace(/\.$/,'')))].join('، ')+' — لم يتغيّر).';
+ return m;}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
 async function pick(id,ro){
  await saveChain;
@@ -1240,10 +1265,10 @@ function renderAppr(keep){
  g('#aback',()=>{if(!a.reason.trim())return amsg('اكتب سبب الإعادة أولاً.','err');runAppr('DRAFT',a.reason.trim());});
 }
 async function runAppr(to,reason){const a=apprState(),ids=[...a.sel];a.confirm='';amsg('جارٍ التنفيذ…');
- try{const r=await B.bulkTransition(ids,to,reason);
+ try{const r=await bulkRun(ids,to,reason);
   r.done.forEach(d=>{const s=S.students.find(x=>x.id===d.id);if(s){s.status=d.status;if(!['APPROVED','PUBLISHED'].includes(d.status))s.printed=false;}if(S.cur===d.id)S.status=d.status;a.sel.delete(d.id);});
-  S.stats=r.stats||await B.stats();if(to==='DRAFT')a.reason='';if(r.failed.length)await syncAfterFail();
-  a.msg=(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.';a.kind=r.failed.length?'err':'ok';
+  S.stats=r.stats||await B.stats();if(to==='DRAFT'&&!r.err)a.reason='';
+  a.msg=bulkMsg(r);a.kind=r.err?'err':'ok';
   render();renderAppr();}
  catch(e){amsg(e.message,'err');}}
 function stList(sk,k,msg){
@@ -1262,11 +1287,11 @@ function stList(sk,k,msg){
   const run=async(ids,to,reason)=>{reason=reason||'';
    if(to==='DRAFT'&&!reason.trim())return note('اكتب سبب الإعادة أولاً.','err');
    note('جارٍ التنفيذ…');
-   try{const r=await B.bulkTransition(ids,to,reason.trim());
+   try{const r=await bulkRun(ids,to,reason.trim());
     r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x){x.status=d.status;if(!['APPROVED','PUBLISHED'].includes(d.status))x.printed=false;}if(S.cur===d.id)S.status=d.status;});
-    S.stats=r.stats||await B.stats();if(r.failed.length)await syncAfterFail();render();
-    stList(sk,k,(to==='DRAFT'?'أُعيد ':'اعتُمد ')+r.done.length+' تقريراً'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.');
-    const m=$('#slMsg');if(m&&m.textContent)m.className='bmsg '+(r.failed.length?'err':'ok');}
+    S.stats=r.stats||await B.stats();render();
+    stList(sk,k,bulkMsg(r));
+    const m=$('#slMsg');if(m&&m.textContent)m.className='bmsg '+(r.err?'err':'ok');}
    catch(e){note(e.message,'err');}};
   $('#stBody').querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>run([b.dataset.sa],'APPROVED',''));
   $('#stBody').querySelectorAll('[data-sb]').forEach(b=>b.onclick=()=>{const it=b.closest('.slc'),old=it.querySelector('.rrow');if(old){old.querySelector('input').focus();return;}
@@ -1532,9 +1557,9 @@ function renderBulk(keepScroll){
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
  const bs=$('#bsend');if(bs)bs.onclick=async()=>{
   const ids=[...b.sel].filter(id=>{const x=S.students.find(y=>y.id===id);return x&&x.status==='DRAFT';});if(!ids.length)return bmsg('لا مسودات بين المحددين.','err');
-  bmsg('جارٍ الإرسال…');try{await saveChain;const r=await B.bulkTransition(ids,'SUBMITTED','');
-   r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();if(r.failed.length)await syncAfterFail();
-   b.msg='أُرسل '+r.done.length+' تقريراً للاعتماد'+(r.failed.length?'، وتعذّر '+r.failed.length+' ('+[...new Set(r.failed.map(f=>f.reason))].join('، ')+') — حُدّثت القائمة من الخادم':'')+'.';b.kind=r.failed.length?'err':'ok';render();renderBulk(true);}
+  bmsg('جارٍ الإرسال…');try{await saveChain;const r=await bulkRun(ids,'SUBMITTED','');
+   r.done.forEach(d=>{const x=S.students.find(y=>y.id===d.id);if(x)x.status=d.status;if(S.cur===d.id)S.status=d.status;});S.stats=r.stats||await B.stats();
+   b.msg=bulkMsg(r);b.kind=r.err?'err':'ok';render();renderBulk(true);}
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
  drvBind('bdrv');
   $('#bexp').onclick=async()=>{

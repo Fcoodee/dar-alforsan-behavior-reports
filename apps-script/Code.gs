@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.60';
+var VERSION = 'v12.1.61';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -1113,53 +1113,75 @@ function api_bulkTransition(token, ids, to, reason) {
   var ctx = ctx_(token);
   if (!ids || !ids.length) throw new Error('اختر تقارير أولاً.');
   if (ids.length > 60) throw new Error('الحد الأقصى 60 تقريراً في المرة الواحدة.');
-  var done = [], failed = [], seen = {};
-  ids.forEach(function (id) {
-    if (seen[id]) return; seen[id] = true;
-    try { var r = transition_(ctx, id, to, reason); done.push({ id: id, status: r.status }); }
-    catch (e) { failed.push({ id: id, reason: String(e.message || e) }); }
-  });
-  return { done: done, failed: failed, stats: stats_(ctx) };
+  var done = [], failed = [], same = [], seen = {}, audits = [];
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var reps = {}, P = period_();
+    table_('Reports').forEach(function (r) { if (repOf_(r, P) && !reps[r.studentId]) reps[r.studentId] = r; });  // قراءة واحدة للورقة بدل قراءة لكل تقرير
+    ids.forEach(function (id) {
+      if (seen[id]) return; seen[id] = true;
+      try {
+        var stu = studentFor_(ctx, id), rep = reps[id];
+        var w = transitionCore_(ctx, stu, rep, to, reason);
+        setCells_('Reports', rep._row, w.upd);
+        audits.push({ ts: new Date(), email: ctx.username, action: 'TRANSITION', target: rep.id, detail: w.detail });
+        rep.status = w.upd.status;  // يبقى المخزَّن متسقاً داخل الدفعة
+        done.push({ id: id, status: w.upd.status });
+      } catch (e) { (e.same ? same : failed).push({ id: id, reason: String(e.message || e) }); }
+    });
+    if (done.length) { appendObjs_('Audit', audits); bust_('Reports'); }
+  } finally { lock.releaseLock(); }
+  return { done: done, failed: failed, same: same, stats: stats_(ctx) };
 }
 
 function api_transition(token, studentId, to, reason) { return transition_(ctx_(token), studentId, to, reason); }
+
+/** يتحقق من نقلة واحدة ويحسب ما سيُكتب دون كتابته (يشترك فيه التنفيذ الفردي والجماعي). يرمي خطأً (e.same=true إن كان التقرير في الحالة المطلوبة أصلاً). */
+function transitionCore_(ctx, stu, rep, to, reason) {
+  if (!rep) throw new Error('لا يوجد تقرير.');
+  var eff0 = (to === 'SUBMITTED' && rep.status === 'REVIEWED' && noDep_(stu)) ? 'REVIEWED' : to;  // الصالحية بنات: الإرسال يصير REVIEWED
+  if (rep.status === eff0) {
+    var se = new Error('التقرير ' + ({ DRAFT: 'في المسودة', SUBMITTED: 'مُرسَل للاعتماد', REVIEWED: 'بانتظار اعتماد المدير', APPROVED: 'معتمد', PUBLISHED: 'صادر' }[eff0] || 'بهذه الحالة') + ' مسبقاً.');
+    se.same = true; throw se;
+  }
+  var allowed = (TRANSITIONS[rep.status] || {})[to];
+  if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك (الحالة الحالية: ' + ({ DRAFT: 'مسودة', SUBMITTED: 'بانتظار الوكيل', REVIEWED: 'بانتظار المدير', APPROVED: 'معتمد', PUBLISHED: 'صدر' }[rep.status] || rep.status) + ').');
+  if (to === 'DRAFT' && !trim_(reason)) throw new Error('سبب الإعادة مطلوب.');
+  var nd0 = noDep_(stu);
+  if (ctx.role === 'principal') {  // مراقبة لا تداخل
+    if (!nd0 && to === 'DRAFT') throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
+    if (nd0 && to === 'SUBMITTED') throw new Error('هذا الفرع بلا وكيلة: الإعادة للمسودة.');
+  }
+  if (to === 'SUBMITTED' && (rep.status === 'APPROVED' || rep.status === 'PUBLISHED') && !trim_(reason)) throw new Error('سبب الإعادة للوكيل مطلوب.');
+  if (to === 'SUBMITTED') {
+    var got = { strength: 0, improve: 0, recommend: 0 };
+    (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
+    if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
+  }
+  if (to === 'APPROVED' && rep.status === 'SUBMITTED' && nd0) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
+  var from = rep.status, auto = false;
+  // فروع بلا وكيلة (الصالحية بنات): الإرسال يُحال مباشرة لمديرة المدرسة للاعتماد (REVIEWED) دون مرحلة الوكيل
+  if (to === 'SUBMITTED' && nd0) { to = 'REVIEWED'; auto = true; }
+  var upd = { status: to, updatedAt: new Date() };
+  if (auto) upd.reviewedBy = 'بدون وكيلة';
+  else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
+  if (to === 'APPROVED') { upd.approvedBy = ctx.username; if (from === 'SUBMITTED') upd.reviewedBy = ctx.username; }
+  var back = (from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED';
+  if (back) upd.approvedBy = '';
+  if (back && colOf_('Reports', 'printedAt')) upd.printedAt = '';
+  return { upd: upd, detail: from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : '') };
+}
 
 function transition_(ctx, studentId, to, reason) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var stu = studentFor_(ctx, studentId);
     var rep = table_('Reports').filter(function (r) { return r.studentId === studentId && repOf_(r, period_()); })[0];
-    if (!rep) throw new Error('لا يوجد تقرير.');
-    var eff0 = (to === 'SUBMITTED' && rep.status === 'REVIEWED' && noDep_(stu)) ? 'REVIEWED' : to;  // الصالحية بنات: الإرسال يصير REVIEWED
-    if (rep.status === eff0) throw new Error('التقرير ' + ({ DRAFT: 'في المسودة', SUBMITTED: 'مُرسَل للاعتماد', REVIEWED: 'بانتظار اعتماد المدير', APPROVED: 'معتمد', PUBLISHED: 'صادر' }[eff0] || 'بهذه الحالة') + ' مسبقاً.');
-    var allowed = (TRANSITIONS[rep.status] || {})[to];
-    if (!allowed || allowed.indexOf(ctx.role) < 0) throw new Error('هذه النقلة غير مسموحة لدورك (الحالة الحالية: ' + ({ DRAFT: 'مسودة', SUBMITTED: 'بانتظار الوكيل', REVIEWED: 'بانتظار المدير', APPROVED: 'معتمد', PUBLISHED: 'صدر' }[rep.status] || rep.status) + ').');
-    if (to === 'DRAFT' && !trim_(reason)) throw new Error('سبب الإعادة مطلوب.');
-    var nd0 = noDep_(stu);
-    if (ctx.role === 'principal') {  // مراقبة لا تداخل
-      if (!nd0 && to === 'DRAFT') throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
-      if (nd0 && to === 'SUBMITTED') throw new Error('هذا الفرع بلا وكيلة: الإعادة للمسودة.');
-    }
-    if (to === 'SUBMITTED' && (rep.status === 'APPROVED' || rep.status === 'PUBLISHED') && !trim_(reason)) throw new Error('سبب الإعادة للوكيل مطلوب.');
-    if (to === 'SUBMITTED') {
-      var got = { strength: 0, improve: 0, recommend: 0 };
-      (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
-      if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
-    }
-    if (to === 'APPROVED' && rep.status === 'SUBMITTED' && noDep_(stu)) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
-    var from = rep.status, auto = false;
-    // فروع بلا وكيلة (الصالحية بنات): الإرسال يُحال مباشرة لمديرة المدرسة للاعتماد (REVIEWED) دون مرحلة الوكيل
-    if (to === 'SUBMITTED' && noDep_(stu)) { to = 'REVIEWED'; auto = true; }
-    var upd = { status: to, updatedAt: new Date() };
-    if (auto) upd.reviewedBy = 'بدون وكيلة';
-    else if (to === 'REVIEWED') upd.reviewedBy = ctx.username;
-    if (to === 'APPROVED') { upd.approvedBy = ctx.username; if (from === 'SUBMITTED') upd.reviewedBy = ctx.username; }
-    if ((from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED') upd.approvedBy = '';
-    if ((from === 'APPROVED' || from === 'PUBLISHED') && to !== 'APPROVED' && to !== 'PUBLISHED' && colOf_('Reports', 'printedAt')) upd.printedAt = '';
-    setCells_('Reports', rep._row, upd);
+    var w = transitionCore_(ctx, stu, rep, to, reason);
+    setCells_('Reports', rep._row, w.upd);
     bust_('Reports');
-    audit_(ctx.username, 'TRANSITION', rep.id, from + ' -> ' + (auto ? 'SUBMITTED->REVIEWED (لا وكيلة)' : to) + (reason ? ' | ' + reason : ''));
-    return { status: to, pdfUrl: '', stats: stats_(ctx) };
+    audit_(ctx.username, 'TRANSITION', rep.id, w.detail);
+    return { status: w.upd.status, pdfUrl: '', stats: stats_(ctx) };
   } finally { lock.releaseLock(); }
 }
 

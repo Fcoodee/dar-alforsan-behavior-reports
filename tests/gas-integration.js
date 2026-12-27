@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.60'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.61'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -399,6 +399,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok((await pp.$$('[data-as]')).length === nSub, 'صندوق الاعتماد يعرض ما ينتظر الوكيل فقط (' + nSub + ')');
   await pp.click('#aall'); ok(await pp.$$eval('[data-as]:checked', e => e.length) === nSub, 'تحديد الكل في صندوق الاعتماد');
   await pp.click('#aok'); await pp.click('#ayes'); await pp.waitForFunction(() => /اعتُمد \d+ تقريراً/.test(document.querySelector('#amsg').textContent), null, { timeout: 25000 });
+  ok(/✅ اعتُمد \d+ تقريراً/.test(await pp.textContent('#amsg')) && /^⚠ اعتُمد 15 من 32 — توقّف عند التقرير 16\. السبب: س\. المتبقي: 17/.test(await pp.evaluate(() => bulkMsg({ verbTo: 'APPROVED', done: new Array(15), same: [], left: new Array(17), err: 'س', total: 32 }))), 'نقلة جماعية: رسالة النجاح ورسالة التوقف بالعدّ (15 من 32)');
   ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === 0 && await pp.evaluate(() => S.students.filter(x => x.status === 'APPROVED').length) >= nSub && await pp.evaluate(() => S.students.filter(x => x.status === 'REVIEWED').length) === 0, 'اعتماد جماعي من الوكيل ← معتمد مباشرة');
   // طباعة المحدد (وكيل): نافذة واحدة، تأكيد، ثم «طُبع»
   await pp.evaluate(() => { const d = document.querySelector('#apprDlg'); if (d && d.open) d.close(); });
@@ -615,6 +616,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(/غير مسموحة/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'المدير لا يصدّر');
   ok(/معتمد مسبقاً/.test(err(() => __api.api_transition(M, sid, 'APPROVED'))), 'اعتماد تقرير معتمد: «معتمد مسبقاً» بدل «غير مسموحة»');
   ok(/الحالة الحالية: معتمد/.test(err(() => __api.api_transition(M, sid, 'PUBLISHED'))), 'رفض النقلة يذكر الحالة الحالية');
+  { const br = __api.api_bulkTransition(M, [sid], 'APPROVED', ''); ok(br.same.length === 1 && br.failed.length === 0 && br.done.length === 0 && /معتمد مسبقاً/.test(br.same[0].reason), 'نقلة جماعية: «معتمد مسبقاً» في same لا في failed');
+    const bf = __api.api_bulkTransition(M, [sid], 'PUBLISHED', ''); ok(bf.failed.length === 1 && bf.same.length === 0 && Array.isArray(bf.done), 'نقلة جماعية: الرفض الفعلي في failed'); }
   ok(/للوكيل فقط/.test(err(() => __api.api_transition(M, sid, 'DRAFT', 'سبب'))), 'المدير لا يعيد للمسودة في فرع فيه وكيل');
   ok(/سبب/.test(err(() => __api.api_transition(M, sid, 'SUBMITTED', ''))), 'الإعادة للوكيل تتطلب سبباً مكتوباً');
   { const bustTbl = () => { for (const k of [...cacheMap.keys()]) if (k.startsWith('tbl_')) cacheMap.delete(k); };
