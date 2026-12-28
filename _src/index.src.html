@@ -897,16 +897,18 @@ async function bulkRun(ids,to,reason){
    out.done.push(...r.done);out.stats=r.stats||out.stats;
    const fl=(r.failed||[]).concat(r.same||[]),real=fl.filter(f=>!isSame(f));out.same.push(...fl.filter(isSame));
    i+=part.length;Busy.set(lbl,i,all.length);
-   if(real.length){out.fails=real;out.err=real[0].reason;const dn=new Set(out.done.map(d=>d.id)),sm=new Set(out.same.map(d=>d.id));out.left=all.filter(id=>!dn.has(id)&&!sm.has(id));break;}
+   if(real.length){out.fails.push(...real);out.err=out.err||real[0].reason;}
   }
+  if(out.fails.length){const dn=new Set(out.done.map(d=>d.id)),sm=new Set(out.same.map(d=>d.id));out.left=all.filter(id=>!dn.has(id)&&!sm.has(id));}
   if(out.err||out.same.length)await syncAfterFail();
  },lbl);
  return out;}
 function bulkMsg(r){
  const v=BULK_DONE[r.verbTo]||'نُفّذ',n=r.done.length;let m='';
- if(r.err){m='⚠ '+v+' '+n+' من '+r.total+(r.left.length?' — توقّف عند التقرير '+(n+r.same.length+1):'')+'. السبب: '+r.err+'. المتبقي: '+r.left.length+' — حُدّثت القائمة من الخادم، ويمكنك المتابعة بالضغط على الزر نفسه.';}
+ if(r.err&&r.fails&&r.fails.length){m='⚠ '+v+' '+n+' من '+r.total+' — تعذّر '+r.fails.length+' تقرير (لم تتوقف العملية: أُكملت بقية الدفعات). المتبقي: '+r.left.length+' — أصلحها ثم اضغط الزر نفسه.';}
+ else if(r.err){m='⚠ '+v+' '+n+' من '+r.total+(r.left.length?' — توقّف عند التقرير '+(n+r.same.length+1):'')+'. السبب: '+r.err+'. المتبقي: '+r.left.length+' — حُدّثت القائمة من الخادم، ويمكنك المتابعة بالضغط على الزر نفسه.';}
  else m='✅ '+v+' '+n+' تقريراً.';
- if(r.fails&&r.fails.length){const row=f=>{const s=S.students.find(x=>x.id===f.id);return '• '+(s?s.name+' — '+(s.class||''):f.id)+' : '+f.reason;};m+='\n'+r.fails.slice(0,10).map(row).join('\n')+(r.fails.length>10?'\n… و'+(r.fails.length-10)+' آخرين':'');}
+ if(r.fails&&r.fails.length){const row=f=>{const s=S.students.find(x=>x.id===f.id);return '• '+(s?s.name+' — '+(s.class||''):f.id)+' : '+f.reason;};m+='\n'+r.fails.slice(0,20).map(row).join('\n')+(r.fails.length>20?'\n… و'+(r.fails.length-20)+' آخرين':'');}
  if(r.same.length)m+=' ('+r.same.length+' '+[...new Set(r.same.map(f=>(f.reason||'').replace(/^التقرير /,'').replace(/\.$/,'')))].join('، ')+' — لم يتغيّر).';
  return m;}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}
