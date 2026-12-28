@@ -363,7 +363,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.74';
+const VERSION='v12.1.75';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -705,7 +705,7 @@ const Guard=(()=>{
 (function(){const d=document.createElement('div');d.id='clk';d.className='clkbar';d.setAttribute('aria-label','التاريخ والوقت');d.innerHTML=clockHtml();document.body.appendChild(d);})();
 const norm=s=>s.replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
 /* ترتيب الفصول: المرحلة ثم رقم الصف المستخرج من مسمى المصدر (دون تغيير المسمى): «1 Grade» قبل «10 Grade»، و«تمهيدي» قبل «روضة اول» */
-const gradeRank=g=>{g=String(g||'');const W=[[/تمهيدي/,0],[/روضة\s*(اول|أول)/,1],[/روضة\s*ثاني/,2],[/(\d+)/,null],[/(الأول|اولى|اول|الاول)/,1],[/(الثاني|ثاني)/,2],[/(الثالث|ثالث)/,3],[/(الرابع|رابع)/,4],[/(الخامس|خامس)/,5],[/(السادس|سادس)/,6]];
+const gradeRank=g=>{g=String(g||'');const W=[[/تدخل/,-1],[/تمهيدي/,0],[/روضة\s*(اول|أول)/,1],[/روضة\s*ثاني/,2],[/(\d+)/,null],[/(الأول|اولى|اول|الاول)/,1],[/(الثاني|ثاني)/,2],[/(الثالث|ثالث)/,3],[/(الرابع|رابع)/,4],[/(الخامس|خامس)/,5],[/(السادس|سادس)/,6]];
  for(const [re,v] of W){const m=g.match(re);if(m)return v===null?+m[1]:v;}return 99;};
 const STG_RANK={kg:0,primary:1,middle:2,secondary:3};
 const classes=()=>{const f={};S.students.forEach(s=>{if(!(s.class in f))f[s.class]=s;});
