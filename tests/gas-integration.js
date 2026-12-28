@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.71'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.72'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -437,6 +437,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   { const bS = await pp.evaluate(() => { const U = S.user, old = U.signatures; const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='; U.signatures = Object.assign({}, old, { 'ختم السلامة بنين (توقيع)': png });
     const f = (d, st, br) => /class="stamp3 up"/.test(sheetHtml('ط', [], 'c', d, 'primary', 'm', br, st)), r = { ahli: f('الأهلي', 'APPROVED', 'salamah-b'), pub: f('الأهلي', 'PUBLISHED', 'salamah-b'), noBr: f('الأهلي', 'APPROVED', ''), sp: f('التربية الخاصة', 'APPROVED', 'salamah-b'), draft: f('الأهلي', 'DRAFT', 'salamah-b'), sub: f('الأهلي', 'SUBMITTED', 'salamah-b'), dip: f('الدبلوما الأمريكية', 'APPROVED', 'salamah-b'), gir: f('الأهلي', 'APPROVED', 'salamah-g') }; U.signatures = old; return r; });
     ok(bS.ahli && bS.pub && bS.noBr && bS.sp && !bS.draft && !bS.sub && !bS.dip && !bS.gir, 'ختم السلامة بنين: لكل الأقسام والمراحل بعد الاعتماد/الصدور فقط، والدبلوما بنين لها ختمها، ولا يظهر في فروع البنات'); }
+  { const sS = await pp.evaluate(() => { const U = S.user, old = U.signatures; const P1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', P2 = P1.replace('iVBOR', 'iVBOR') + 'AAAAAAAAAAAAAAAAAAAA';
+      const f = (d, br, sg) => { U.signatures = Object.assign({}, old, sg); const h = sheetHtml('ط', [], 'c', d, 'primary', 'm', br, 'APPROVED'), m = h.match(/class="stamp3 up" src="([^"]+)"/); return m ? (m[1] === P2 ? 'special' : m[1] === P1 ? 'general' : 'other') : 'none'; };
+      const r = { both: f('التربية الخاصة', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': P2 }), fallback: f('التربية الخاصة', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': '' }), ahli: f('الأهلي', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': P2 }) }; U.signatures = old; return r; });
+    ok(sS.both === 'special' && sS.fallback === 'general' && sS.ahli === 'general', 'ختم التربية الخاصة بنين: يظهر لقسمه بدل العام، ويرجع للعام إن خلا، ولا يظهر في الأهلي'); }
   ok(dipStamp.ok && !dipStamp.draft && !dipStamp.ahli && !dipStamp.sigDraft, 'ختم الدبلوما بنين: بعد الاعتماد وللدبلوما فقط، وصور التوقيع لا تظهر في المسودة');
   const exp = await pp.evaluate(async () => {
     const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));
