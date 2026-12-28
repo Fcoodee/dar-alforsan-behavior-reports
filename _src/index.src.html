@@ -72,7 +72,8 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 @media (prefers-reduced-motion:reduce){#pinsDlg .pspin{animation-duration:2s}#pinsDlg .pbar i{transition:none}}
 #apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #apprDlg .rw{display:flex;flex-direction:column;gap:4px}#apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
-#apprDlg .bmsg{min-height:24px;font-weight:700}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
+.bmsg{white-space:pre-line}
+#apprDlg .bmsg{min-height:24px;font-weight:700;white-space:pre-line}#apprDlg .bmsg.ok{color:var(--ok)}#apprDlg .bmsg.err{color:#a02020}
 .mon .feed{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}.mon .feed li{font-size:13px;border-bottom:1px dashed #d5dde3;padding:3px 0}.mon .fh{color:#5a6b78;font-variant-numeric:tabular-nums}.remb{background:#fff3cd;border:1.5px solid #d99a1e;color:#5c3a00;border-radius:10px;padding:10px 12px;margin:10px 0}
 .pl.alert{background:#fff3cd;color:#7a4b00;border:1.5px solid #d99a1e;cursor:pointer;font-weight:800;animation:alp 1.4s ease-in-out infinite}
 @keyframes alp{0%,100%{box-shadow:0 0 0 0 rgba(217,154,30,.65);background:#fff3cd}50%{box-shadow:0 0 0 8px rgba(217,154,30,0);background:#ffe08a}}
@@ -85,7 +86,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 #bulkDlg fieldset.fs-s{border-color:#1d4a2c}#bulkDlg fieldset.fs-s legend{color:#1d4a2c;font-weight:800}#bulkDlg fieldset.fs-i{border-color:#b8690b}#bulkDlg fieldset.fs-i legend{color:#8a4f08;font-weight:800}#bulkDlg fieldset.fs-r{border-color:#1b6a96}#bulkDlg fieldset.fs-r legend{color:#1b6a96;font-weight:800}
 #bulkDlg .bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:760px){#bulkDlg .bgrid{grid-template-columns:1fr}}
-#bulkDlg .bmsg{min-height:24px;font-weight:700}#bulkDlg .bmsg.ok{color:var(--ok)}#bulkDlg .bmsg.err{color:#a02020}
+#bulkDlg .bmsg{min-height:24px;font-weight:700;white-space:pre-line}#bulkDlg .bmsg.ok{color:var(--ok)}#bulkDlg .bmsg.err{color:#a02020}
 .opts{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 label.o{min-height:36px;display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:4px 2px}
 label.o input{width:18px;height:18px;margin-top:2px;flex:none}
@@ -362,7 +363,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.73';
+const VERSION='v12.1.74';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -428,7 +429,7 @@ const Mock=(()=>{
    if(to==='DRAFT'&&!String(reason||'').trim())throw new Error('سبب الإعادة مطلوب.');
    if(ctx.role==='principal'&&to==='DRAFT')throw new Error('الإعادة من المدير/المديرة تكون للوكيل فقط.');
    if(to==='SUBMITTED'&&['APPROVED','PUBLISHED'].includes(r.status)&&!String(reason||'').trim())throw new Error('سبب الإعادة للوكيل مطلوب.');
-   if(to==='SUBMITTED'){const g={strength:0,improve:0,recommend:0};r.items.forEach(i=>g[i.category]++);if(!g.strength||!g.improve||!g.recommend)throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');}
+   if(to==='SUBMITTED'){const g={strength:0,improve:0,recommend:0};r.items.forEach(i=>g[i.category]++);if(!g.strength||!g.improve||!g.recommend)throw new Error(!g.strength&&!g.improve&&!g.recommend?'التقرير بلا أي عبارة: اختر نقطة قوة وتحسين وتوصية على الأقل.':'أكمل نقطة قوة وتحسين وتوصية على الأقل (ينقص: '+[!g.strength?'قوة':'',!g.improve?'تحسين':'',!g.recommend?'توصية':''].filter(Boolean).join(' و')+').');}
    const from=r.status;r.status=to;if(from==='APPROVED'||from==='PUBLISHED')if(to!=='APPROVED'&&to!=='PUBLISHED'){r.approvedBy='';r.pdfUrl='';r.printedAt='';}if(to==='REVIEWED')r.reviewedBy=ctx.email;if(to==='APPROVED'){r.approvedBy=ctx.email;if(from==='SUBMITTED')r.reviewedBy=ctx.email;}
    if(to==='PUBLISHED')r.pdfUrl='https://drive.example.test/demo/'+id+'.pdf (رابط تجريبي، محاكاة)';
    r.updated=new Date().toISOString();log('TRANSITION','R-'+id,from+' -> '+to+(reason?' | '+reason:''));
@@ -885,7 +886,7 @@ async function syncAfterFail(){try{await saveChain;const keep=[S.cls,S.cur,S.ite
 /** نقلة جماعية بدفعات (5) مع عدّاد حقيقي «k من N» داخل مربع الانتظار الحاجب. تقف عند أول فشل فعلي؛ «مسبقاً» ليس فشلاً. وبعد أي توقف أو «مسبقاً» تُجلب الحالات من الخادم. */
 const BULK_CHUNK=5,BULK_VERB={APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',SUBMITTED:'إرسال للاعتماد',PUBLISHED:'تصدير'},BULK_DONE={APPROVED:'اعتُمد',DRAFT:'أُعيد',SUBMITTED:'أُرسل',PUBLISHED:'صدر'};
 async function bulkRun(ids,to,reason){
- const all=[...new Set(ids)],out={done:[],same:[],left:[],err:'',stats:null,total:all.length,verbTo:to},isSame=f=>/مسبقاً\.?$/.test(f.reason||'');
+ const all=[...new Set(ids)],out={done:[],same:[],left:[],fails:[],err:'',stats:null,total:all.length,verbTo:to},isSame=f=>/مسبقاً\.?$/.test(f.reason||'');
  const lbl='الرجاء الانتظار… جاري '+(BULK_VERB[to]||'تنفيذ')+' التقارير — لا تغلق الصفحة';
  await Busy.run(async()=>{
   let i=0;Busy.set(lbl,0,all.length);
@@ -896,7 +897,7 @@ async function bulkRun(ids,to,reason){
    out.done.push(...r.done);out.stats=r.stats||out.stats;
    const fl=(r.failed||[]).concat(r.same||[]),real=fl.filter(f=>!isSame(f));out.same.push(...fl.filter(isSame));
    i+=part.length;Busy.set(lbl,i,all.length);
-   if(real.length){out.err=real[0].reason;const dn=new Set(out.done.map(d=>d.id)),sm=new Set(out.same.map(d=>d.id));out.left=all.filter(id=>!dn.has(id)&&!sm.has(id));break;}
+   if(real.length){out.fails=real;out.err=real[0].reason;const dn=new Set(out.done.map(d=>d.id)),sm=new Set(out.same.map(d=>d.id));out.left=all.filter(id=>!dn.has(id)&&!sm.has(id));break;}
   }
   if(out.err||out.same.length)await syncAfterFail();
  },lbl);
@@ -905,6 +906,7 @@ function bulkMsg(r){
  const v=BULK_DONE[r.verbTo]||'نُفّذ',n=r.done.length;let m='';
  if(r.err){m='⚠ '+v+' '+n+' من '+r.total+(r.left.length?' — توقّف عند التقرير '+(n+r.same.length+1):'')+'. السبب: '+r.err+'. المتبقي: '+r.left.length+' — حُدّثت القائمة من الخادم، ويمكنك المتابعة بالضغط على الزر نفسه.';}
  else m='✅ '+v+' '+n+' تقريراً.';
+ if(r.fails&&r.fails.length){const row=f=>{const s=S.students.find(x=>x.id===f.id);return '• '+(s?s.name+' — '+(s.class||''):f.id)+' : '+f.reason;};m+='\n'+r.fails.slice(0,10).map(row).join('\n')+(r.fails.length>10?'\n… و'+(r.fails.length-10)+' آخرين':'');}
  if(r.same.length)m+=' ('+r.same.length+' '+[...new Set(r.same.map(f=>(f.reason||'').replace(/^التقرير /,'').replace(/\.$/,'')))].join('، ')+' — لم يتغيّر).';
  return m;}
 async function switchUser(email){await saveChain;await B.as(email);await loadAll();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';S.msg='';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);}

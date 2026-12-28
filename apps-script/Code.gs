@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.73';
+var VERSION = 'v12.1.74';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -1180,7 +1180,7 @@ function transitionCore_(ctx, stu, rep, to, reason) {
   if (to === 'SUBMITTED') {
     var got = { strength: 0, improve: 0, recommend: 0 };
     (cget_('itm_' + rep.id) || table_('Items').filter(function (i) { return i.reportId === rep.id; })).forEach(function (i) { got[i.category]++; });
-    if (!got.strength || !got.improve || !got.recommend) throw new Error('أكمل نقطة قوة وتحسين وتوصية على الأقل.');
+    if (!got.strength || !got.improve || !got.recommend) throw new Error(!got.strength && !got.improve && !got.recommend ? 'التقرير بلا أي عبارة: اختر نقطة قوة وتحسين وتوصية على الأقل.' : 'أكمل نقطة قوة وتحسين وتوصية على الأقل (ينقص: ' + [!got.strength ? 'قوة' : '', !got.improve ? 'تحسين' : '', !got.recommend ? 'توصية' : ''].filter(Boolean).join(' و') + ').');
   }
   if (to === 'APPROVED' && rep.status === 'SUBMITTED' && nd0) throw new Error('هذا الفرع بلا وكيلة: يعتمد التقرير مدير/مديرة المدرسة.');
   var from = rep.status, auto = false;

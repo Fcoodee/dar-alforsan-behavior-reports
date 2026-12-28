@@ -224,7 +224,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.73'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.74'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -400,6 +400,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await pp.click('#aall'); ok(await pp.$$eval('[data-as]:checked', e => e.length) === nSub, 'تحديد الكل في صندوق الاعتماد');
   await pp.click('#aok'); await pp.click('#ayes'); await pp.waitForFunction(() => /اعتُمد \d+ تقريراً/.test(document.querySelector('#amsg').textContent), null, { timeout: 25000 });
   ok(/✅ اعتُمد \d+ تقريراً/.test(await pp.textContent('#amsg')) && /^⚠ اعتُمد 15 من 32 — توقّف عند التقرير 16\. السبب: س\. المتبقي: 17/.test(await pp.evaluate(() => bulkMsg({ verbTo: 'APPROVED', done: new Array(15), same: [], left: new Array(17), err: 'س', total: 32 }))), 'نقلة جماعية: رسالة النجاح ورسالة التوقف بالعدّ (15 من 32)');
+  ok(await pp.evaluate(() => { const st = S.students[0], m = bulkMsg({ verbTo: 'SUBMITTED', done: [], same: [], left: [st.id], fails: [{ id: st.id, reason: 'التقرير بلا أي عبارة: اختر نقطة قوة وتحسين وتوصية على الأقل.' }], err: 'التقرير بلا أي عبارة: اختر نقطة قوة وتحسين وتوصية على الأقل.', total: 1 }); return m.includes(st.name) && m.includes('بلا أي عبارة') && m.includes('المتبقي: 1'); }), 'رسالة فشل الإرسال تذكر اسم الطالب وصفه وسبب النقص');
   ok(await pp.evaluate(() => S.students.filter(x => x.status === 'SUBMITTED').length) === 0 && await pp.evaluate(() => S.students.filter(x => x.status === 'APPROVED').length) >= nSub && await pp.evaluate(() => S.students.filter(x => x.status === 'REVIEWED').length) === 0, 'اعتماد جماعي من الوكيل ← معتمد مباشرة');
   // طباعة المحدد (وكيل): نافذة واحدة، تأكيد، ثم «طُبع»
   await pp.evaluate(() => { const d = document.querySelector('#apprDlg'); if (d && d.open) d.close(); });
