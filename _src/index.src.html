@@ -896,7 +896,7 @@ async function bulkRun(ids,to,reason){
    out.done.push(...r.done);out.stats=r.stats||out.stats;
    const fl=(r.failed||[]).concat(r.same||[]),real=fl.filter(f=>!isSame(f));out.same.push(...fl.filter(isSame));
    i+=part.length;Busy.set(lbl,i,all.length);
-   if(real.length){out.err=real[0].reason;out.left=all.slice(i);break;}
+   if(real.length){out.err=real[0].reason;const dn=new Set(out.done.map(d=>d.id)),sm=new Set(out.same.map(d=>d.id));out.left=all.filter(id=>!dn.has(id)&&!sm.has(id));break;}
   }
   if(out.err||out.same.length)await syncAfterFail();
  },lbl);
