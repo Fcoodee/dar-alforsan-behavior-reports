@@ -441,6 +441,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
       const f = (d, br, sg) => { U.signatures = Object.assign({}, old, sg); const h = sheetHtml('ط', [], 'c', d, 'primary', 'm', br, 'APPROVED'), m = h.match(/class="stamp3 up" src="([^"]+)"/); return m ? (m[1] === P2 ? 'special' : m[1] === P1 ? 'general' : 'other') : 'none'; };
       const r = { both: f('التربية الخاصة', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': P2 }), fallback: f('التربية الخاصة', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': '' }), ahli: f('الأهلي', 'salamah-b', { 'ختم السلامة بنين (توقيع)': P1, 'ختم التربية الخاصة بنين (توقيع)': P2 }) }; U.signatures = old; return r; });
     ok(sS.both === 'special' && sS.fallback === 'general' && sS.ahli === 'general', 'ختم التربية الخاصة بنين: يظهر لقسمه بدل العام، ويرجع للعام إن خلا، ولا يظهر في الأهلي'); }
+  { const kg = await pp.evaluate(() => { const U0 = S.user, S0 = S.stats, mk = n => ({ total: n, NONE: n, DRAFT: 0, SUBMITTED: 0, REVIEWED: 0, APPROVED: 0, PUBLISHED: 0 });
+      S.user = { name: 'م', role: 'counselor', department: 'diploma', stage: 'all', branches: [{ key: 'salamah-g' }], departments: ['diploma'] }; S.stats = { stages: { kg: mk(13), primary: mk(97), middle: mk(38), secondary: mk(11) } };
+      const h = dashHtml(); S.user = U0; S.stats = S0; return { undef: /undefined/.test(h), kg: /Kindergarten Level \( KG \)/.test(h) }; });
+    ok(!kg.undef && kg.kg, 'لوحة متابعة الدبلوما: رياض الأطفال «Kindergarten Level ( KG )» ولا «undefined»'); }
   ok(dipStamp.ok && !dipStamp.draft && !dipStamp.ahli && !dipStamp.sigDraft, 'ختم الدبلوما بنين: بعد الاعتماد وللدبلوما فقط، وصور التوقيع لا تظهر في المسودة');
   const exp = await pp.evaluate(async () => {
     const j = await Exp.toJpeg(sheetHtml('طالب', [{ category: 'strength', text: 'يشارك بفاعلية أثناء الحصة الدراسية.' }], 'الثالث الابتدائي أ', 'الأهلي', 'primary'));

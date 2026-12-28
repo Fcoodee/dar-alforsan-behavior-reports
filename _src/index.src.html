@@ -553,7 +553,7 @@ function maintHtml(){
 function dashHtml(){
  const u=S.user,st=stagesFor(u),tot=agg(S.stats,st);
  const fem=!!(u.branches&&u.branches.length&&u.branches.every(b=>b.gender==='f')),rl=(fem?{counselor:'الموجهة الطلابية',deputy:'وكيلة شؤون الطلاب',principal:'مديرة المدرسة'}:{})[u.role]||ROLE_AR[u.role];
- const SC={primary:'#2e7d4f',middle:'#1b6a96',secondary:'#7a4fa3'},enD=(u.department||'')==='diploma'&&!['principal','admin'].includes(u.role),STL=enD?{primary:'Primary Level',middle:'Middle Level',secondary:'High Level'}:STAGE_AR; // لوحة قسم الدبلوما: أسماء المراحل بالإنجليزية
+ const SC={kg:'#c0762b',primary:'#2e7d4f',middle:'#1b6a96',secondary:'#7a4fa3'},enD=(u.department||'')==='diploma'&&!['principal','admin'].includes(u.role),STL=enD?{kg:'Kindergarten Level ( KG )',primary:'Primary Level',middle:'Middle Level',secondary:'High Level'}:STAGE_AR; // لوحة قسم الدبلوما: أسماء المراحل بالإنجليزية
  const rowsSt=(r=>r.length?r:st)(st.filter(x=>S.stats&&S.stats.stages&&S.stats.stages[x]));
  const bk=(u.branches||[]).map(b=>b.key),noDep=!bk.length||bk.includes('all')||bk.includes('salihiyah-g'),onlyNoDep=bk.length>0&&bk.every(k=>k==='salihiyah-g'),showSub=!onlyNoDep||tot.SUBMITTED>0,showRev=noDep||tot.REVIEWED>0;
  const lSub=fem?'بانتظار الوكيلة':'بانتظار الوكيل',lRev=u.role==='principal'?'بانتظار اعتمادك':fem?'بانتظار المديرة':'بانتظار المدير',lDraft='مسودة (لم تُرسل)';
