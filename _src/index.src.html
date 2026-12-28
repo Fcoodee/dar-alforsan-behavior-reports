@@ -362,7 +362,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.72';
+const VERSION='v12.1.73';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -442,7 +442,7 @@ const Mock=(()=>{
    const lib=new Set(DEMO.library.map(l=>l.text));items.forEach(i=>{if(!lib.has(i.text))throw new Error('العبارات الإضافية غير متاحة؛ اختر من مكتبة العبارات.');});
    const applied=[],skipped=[];
    [...new Set(ids)].forEach(id=>{try{stu(id);}catch(e){skipped.push({id,reason:'غير متاح'});return;}
-    const r=db.reports[id];if(r&&r.status!=='DRAFT'){skipped.push({id,reason:'مقفل'});return;}if(r&&!ow){skipped.push({id,reason:'لديه مسودة'});return;}
+    const r=db.reports[id];if(r&&r.status!=='DRAFT'){skipped.push({id,reason:'مقفل'});return;}if(r&&!ow&&(r.items||[]).length){skipped.push({id,reason:'لديه مسودة'});return;}
     db.reports[id]={status:'DRAFT',items:items.map(x=>({category:x.category,text:x.text,source:'library'})),by:ctx.email,updated:new Date().toISOString()};log('BULK_APPLY','R-'+id,items.length+' بنود (تطبيق جماعي)');applied.push(id);});
    save();return wait({applied,skipped});}catch(e){return fail(e)}},
   audit:()=>wait(db.audit.slice(-60).reverse()),
@@ -1616,7 +1616,11 @@ function renderBulk(keepScroll){
   try{await saveChain;const r=await B.bulkApply([...b.sel],items,b.over);
    r.applied.forEach(id=>{const st=S.students.find(x=>x.id===id);if(st)st.status='DRAFT';});S.stats=r.stats||await B.stats();
    if(S.cur&&r.applied.includes(S.cur)){const rr=await B.getReport(S.cur);S.items=rr.items||[];S.status=rr.status||'DRAFT';}
-   b.msg='طُبّقت العبارات على '+r.applied.length+' طالباً'+(r.skipped.length?'، وتخطّى '+r.skipped.length+' (لديه مسودة/مقفل/خارج الصلاحية)':'')+'.';b.kind='ok';render();renderBulk(true);}
+   const SK={};r.skipped.forEach(f=>{SK[f.reason]=(SK[f.reason]||0)+1;});const skTxt=Object.keys(SK).map(k=>SK[k]+' '+k).join('، ');
+   const hint=SK['لديه مسودة']?' — فعّل «استبدال المسودات الموجودة (بتأكيد)» ثم أعد التطبيق لتُكتب العبارات عليهم.':'';
+   if(r.skipped.length){b.msg=(r.applied.length?'طُبّقت العبارات على '+r.applied.length+' طالباً، لكن ':'⚠ لم تُطبَّق العبارات على أحد: ')+'تخطّى '+r.skipped.length+' ('+skTxt+')'+hint;b.kind=r.applied.length?'ok':'err';}
+   else{b.msg='طُبّقت العبارات على '+r.applied.length+' طالباً.';b.kind='ok';}
+   render();renderBulk(true);}
   catch(e){b.msg=e.message;b.kind='err';renderBulk(true);}};
  const bs=$('#bsend');if(bs)bs.onclick=async()=>{
   const ids=[...b.sel].filter(id=>{const x=S.students.find(y=>y.id===id);return x&&x.status==='DRAFT';});if(!ids.length)return bmsg('لا مسودات بين المحددين.','err');

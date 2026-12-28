@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.72';
+var VERSION = 'v12.1.73';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -1097,13 +1097,19 @@ function bulkApply_(ctx, ids, items, overwrite) {
   try {
     var P = period_(), byStu = {}, now = new Date();
     table_('Reports').filter(function (r) { return repOf_(r, P); }).forEach(function (r) { byStu[r.studentId] = r; });
-    var newReps = [], newItems = [], audits = [], applied = [], skipped = [], seen = {};
+    var newReps = [], newItems = [], audits = [], applied = [], skipped = [], seen = {}, haveItems = null;
+    // مسودة بلا أي عبارة ليست «مسودة عمل»: لا تمنع التطبيق الجماعي (v12.1.73)
+    var hasItems = function (rp) {
+      var c = cget_('itm_' + rp.id); if (c) return c.length > 0;
+      if (!haveItems) { haveItems = {}; table_('Items').forEach(function (i) { haveItems[i.reportId] = true; }); }
+      return !!haveItems[rp.id];
+    };
     ids.forEach(function (id) {
       if (seen[id]) return; seen[id] = true;
       try { studentFor_(ctx, id); } catch (e) { skipped.push({ id: id, reason: 'غير متاح' }); return; }
       var rep = byStu[id];
       if (rep && !EDITABLE[rep.status]) { skipped.push({ id: id, reason: 'مقفل' }); return; }
-      if (rep && !overwrite) { skipped.push({ id: id, reason: 'لديه مسودة' }); return; }
+      if (rep && !overwrite && hasItems(rep)) { skipped.push({ id: id, reason: 'لديه مسودة' }); return; }
       var rid;
       if (rep) {
         rid = rep.id;
@@ -1476,6 +1482,9 @@ function selfTest() {
     ok(bk.applied.length === 0 && bk.skipped.length === 2, 'التطبيق الجماعي: يتخطى من لديه مسودة ومن خارج صلاحيته');
     bk = bulkApply_(c, ['TEST-1'], items.slice(0, 2), true);
     ok(bk.applied.join() === 'TEST-1' && getReport_(c, 'TEST-1').items.length === 2, 'التطبيق الجماعي مع التأكيد يستبدل المسودة');
+    saveReport_(c, 'TEST-1', []);
+    bk = bulkApply_(c, ['TEST-1'], items.slice(0, 2), false);
+    ok(bk.applied.join() === 'TEST-1' && getReport_(c, 'TEST-1').items.length === 2, 'مسودة بلا أي عبارة لا تمنع التطبيق الجماعي (بلا حاجة للاستبدال)');
     saveReport_(c, 'TEST-1', items);
     throws(function () { bulkApply_(c, ['TEST-1'], [{ category: 'strength', text: 'خارج المكتبة' }], true); }, 'التطبيق الجماعي يرفض عبارة خارج المكتبة');
     ok(getReports_(c, ['TEST-1']).hasOwnProperty('TEST-1') && getReports_(c, ['TEST-1'])['TEST-1'].items.length === 3, 'getReports يعيد بنود التقارير دفعة واحدة');
