@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.77';
+var VERSION = 'v12.1.78';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -145,6 +145,7 @@ var HDR = {
               updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'], printedAt: ['printedAt'] },
   Items:    { reportId: ['reportId'], category: ['category'], text: ['text'], source: ['source'], order: ['order'] },
   Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] },
+  Parents: { idHash: ['idHash'], studentId: ['studentId'], factor: ['factor'], note: ['note'] },
   EditRequests: { id: ['id'], ts: ['ts'], studentId: ['studentId'], branch: ['branch'], fromStatus: ['fromStatus'], wasPrinted: ['wasPrinted'], note: ['note'], by: ['by'], byName: ['byName'], seen: ['seen'], seenBy: ['seenBy'], seenAt: ['seenAt'] }
 };
 var HDR_ORDER = {
@@ -155,6 +156,7 @@ var HDR_ORDER = {
   Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl', 'printedAt'],
   Items: ['reportId', 'category', 'text', 'source', 'order'],
   Audit: ['ts', 'email', 'action', 'target', 'detail'],
+  Parents: ['idHash', 'studentId', 'factor', 'note'],
   EditRequests: ['id', 'ts', 'studentId', 'branch', 'fromStatus', 'wasPrinted', 'note', 'by', 'byName', 'seen', 'seenBy', 'seenAt']
 };
 
@@ -1582,12 +1584,72 @@ function selfTest() {
 }
 
 
+
+/* ───────────── بوابة ولي الأمر (قراءة فقط): ورقة Parents في الشيت نفسه ─────────────
+   Parents: idHash (HMAC لرقم الهوية) | studentId | factor (HMAC للعامل الثاني) | note.
+   لا هوية ولا عامل ثانٍ صريحان في الشيت. المفتاح PARENT_KEY في Script Properties (لا في الشيت ولا المستودع). */
+function parentKey_() {
+  var sp = PropertiesService.getScriptProperties(), k = sp.getProperty('PARENT_KEY');
+  if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); sp.setProperty('PARENT_KEY', k); }
+  return k;
+}
+function digits_(v) { return String(v === null || v === undefined ? '' : v).replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; }).replace(/[\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) - 0x6F0; }).replace(/\D/g, ''); }
+function parentHmac_(tag, v) {
+  return Utilities.computeHmacSha256Signature(tag + ':' + v, parentKey_()).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+/** للسكربتات المؤقتة فقط (تجزئة الهوية والعامل الثاني قبل الكتابة في الشيت). */
+function parentHashId_(nid) { return parentHmac_('nid', digits_(nid)); }
+function parentHashFactor_(idHash, f) { return parentHmac_('f:' + idHash, digits_(f)); }
+function parentsSheet_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Parents');
+  if (!sh) {
+    sh = ss.insertSheet('Parents');
+    var heads = HDR_ORDER.Parents.map(function (k) { return HDR.Parents[k][0]; });
+    sh.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold'); sh.setFrozenRows(1);
+  }
+  return sh;
+}
+/** استعلام ولي الأمر: (رقم الهوية، العامل الثاني) ← تقارير أبنائه المعتمدة/الصادرة للفترة الحالية. بلا جلسة، بقفل محاولات. */
+function api_parentView(nid, factor) {
+  var cache = CacheService.getScriptCache(), n = digits_(nid), f = digits_(factor);
+  var failsAll = parseInt(cache.get('fail_par') || '0', 10);
+  if (failsAll >= MAX_FAILS_ALL) throw new Error('محاولات كثيرة. حاول بعد دقيقة.');
+  if (!/^\d{10}$/.test(n) || !f) throw new Error('البيانات غير صحيحة.');
+  var ih = parentHashId_(n), fk = 'fp_' + ih.slice(0, 16), fails = parseInt(cache.get(fk) || '0', 10);
+  if (fails >= MAX_FAILS) throw new Error('محاولات كثيرة. حاول بعد دقيقة.');
+  parentsSheet_();
+  var fh = parentHashFactor_(ih, f);
+  var rows = table_('Parents').filter(function (r) { return trim_(r.idHash) === ih && trim_(r.factor) === fh; });
+  if (!rows.length) {
+    cache.put(fk, String(fails + 1), LOCK_SECONDS); cache.put('fail_par', String(failsAll + 1), LOCK_SECONDS);
+    try { audit_('(ولي أمر)', 'PARENT_FAIL', '-', 'استعلام غير مطابق'); } catch (e) {}
+    throw new Error('البيانات غير صحيحة.');
+  }
+  cache.remove(fk);
+  var P = period_(), studs = tableC_('Students', 300), reps = tableC_('Reports', 90), out = [];
+  rows.forEach(function (r) {
+    var sid = trim_(r.studentId), s = studs.filter(function (x) { return trim_(x.id) === sid && truthy_(x.active); })[0];
+    if (!s) return;
+    var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b, gender: 'm' };
+    var rep = reps.filter(function (x) { return x.studentId === sid && repOf_(x, P); })[0];
+    var ok = rep && (rep.status === 'APPROVED' || rep.status === 'PUBLISHED');
+    var o = { name: trim_(s.name), name_en: trim_(s.name_en), department: trim_(s.department), stage: stageOf_(s), classLabel: (trim_(s.grade) + ' ' + trim_(s.section)).trim(),
+              branch: b, gender: genderOf_(s, bi), lang: trim_(s.lang).toLowerCase() === 'en' ? 'en' : '', period: P, year: YEAR, ready: !!ok, items: [] };
+    if (ok) o.items = table_('Items').filter(function (i) { return i.reportId === rep.id; }).sort(function (a, c) { return a.order - c.order; })
+      .map(function (i) { return { category: i.category, text: i.text }; });
+    out.push(o);
+    try { audit_('(ولي أمر)', 'PARENT_VIEW', sid, ok ? 'عرض تقرير' : 'لا تقرير معتمد'); } catch (e) {}
+  });
+  if (!out.length) throw new Error('البيانات غير صحيحة.');
+  return { children: out };
+}
+
 /* ───────────── واجهة JSON للصفحة المستضافة على GitHub Pages ───────────── */
 
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_requestEdit: api_requestEdit, api_editRequests: api_editRequests, api_ackEditRequests: api_ackEditRequests, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_requestEdit: api_requestEdit, api_parentView: api_parentView, api_editRequests: api_editRequests, api_ackEditRequests: api_ackEditRequests, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)

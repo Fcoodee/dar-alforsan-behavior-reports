@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_requestEdit,api_editRequests,api_ackEditRequests,api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_overview,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_parentView,parentHashId_,parentHashFactor_,parentsSheet_,api_requestEdit,api_editRequests,api_ackEditRequests,api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_overview,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -239,7 +239,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.77'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.78'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -780,6 +780,25 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(a1.open === 1, 'تم الاطلاع: ينقص العدّاد بمقدار الطلب المحدد');
   ok(__api.api_ackEditRequests(D, []).open === 0 && __api.api_boot(D).editOpen === 0, 'تم الاطلاع على الكل: العدّاد صفر');
   ok(/EDIT_REQUEST/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'EDIT_REQUEST'))), 'التدقيق يسجّل EDIT_REQUEST');
+}
+// بوابة ولي الأمر (v12.1.78): ورقة Parents بتجزئة HMAC؛ المعتمد فقط؛ قفل المحاولات
+{ const T = (u, p) => __api.api_login(u, p).token, C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), err = f => { try { f(); return ''; } catch (e) { return e.message; } };
+  const sids = __api.api_students(C).map(x => x.id), sid = sids.find(i => __api.api_students(C).find(x => x.id === i).status === 'NONE' || true);
+  const NID = '1000000008', NID2 = '1000000016', F = '0501', ih = __api.parentHashId_(NID);
+  __api.parentsSheet_(); data.Parents.push([ih, sid, __api.parentHashFactor_(ih, F), '']);
+  const clr = () => { for (const k of Array.from(cacheMap.keys())) if (/^(tbl_|fp_|fail_par)/.test(k)) cacheMap.delete(k); }; clr();
+  ok(JSON.stringify(data.Parents).indexOf(NID) < 0 && JSON.stringify(data.Parents).indexOf(F + '"') < 0, 'الشيت لا يحوي الهوية ولا العامل الثاني صريحَين');
+  const st0 = __api.api_students(C).find(x => x.id === sid).status;
+  if (st0 === 'NONE' || st0 === 'DRAFT') { const it = [{ category: 'strength', text: 'ق' }, { category: 'improve', text: 'ت' }, { category: 'recommend', text: 'ر' }]; __api.api_saveReport(C, sid, it); }
+  const v0 = __api.api_parentView(NID, F); ok(v0.children.length === 1 && v0.children[0].ready === false && v0.children[0].items.length === 0, 'غير المعتمد: لا عبارات تُعرض');
+  __api.api_transition(C, sid, 'SUBMITTED'); __api.api_transition(D, sid, 'APPROVED'); clr();
+  const v1 = __api.api_parentView(NID, F).children[0]; ok(v1.ready === true && v1.items.length >= 3 && !('id' in v1) && !('studentId' in v1), 'المعتمد: تُعرض العبارات ولا يُكشف الرقم الداخلي');
+  ok(/غير صحيحة/.test(err(() => __api.api_parentView(NID, '9999'))) && /غير صحيحة/.test(err(() => __api.api_parentView(NID2, F))) && /غير صحيحة/.test(err(() => __api.api_parentView('123', F))), 'عامل ثانٍ/هوية خاطئة/صيغة خاطئة: رسالة عامة موحّدة');
+  clr(); for (let i = 0; i < 5; i++) err(() => __api.api_parentView(NID, '1111'));
+  ok(/محاولات كثيرة/.test(err(() => __api.api_parentView(NID, F))), 'قفل بعد 5 محاولات خاطئة حتى بالبيانات الصحيحة'); clr();
+  __api.api_requestEdit(C, sid, ''); ok(__api.api_parentView(NID, F).children[0].ready === false, 'إرجاع التقرير للمسودة يسحبه من عرض ولي الأمر فوراً');
+  ok(/PARENT_VIEW/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')))) && !/1000000008/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')))), 'التدقيق يسجّل PARENT_VIEW بلا رقم هوية');
+  data.Parents.pop();
 }
 ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
