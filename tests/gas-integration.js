@@ -225,6 +225,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(mob.t && mob.w && mob.wrote.includes('width=794') && mob.wrote.includes('class="sheet"') && mob.wrote.includes('window.print()') && !mob.desk && mob.deskWin === null, 'الطباعة على الجوال/اللوحي: نافذة مستقلة بعرض A4 ثابت (794) وزر طباعة، وسطح المكتب على الطباعة المباشرة');
   const kgH = await p.evaluate(() => { const strip = h => h.replace(/<[^>]+>/g, ''), it = [{ category: 'strength', text: 'x' }]; return [strip(sheetHtml('A', it, 'KG 3', 'الأهلي', 'kg', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'KG 3', 'الدبلوما الأمريكية', 'kg', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'Grade 3', 'الدبلوما الأمريكية', 'primary', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'ثالث', 'الأهلي', 'primary', 'f', 'salamah-g', 'DRAFT'))]; });
   ok(kgH[0].includes('السلامة - بنات - قسم رياض الأطفال والتمهيدي') && kgH[1].includes('Salamah - Girls - American Diploma Preschool Section') && !kgH[2].includes('Preschool') && kgH[3].includes('السلامة - مسار التعليم الأهلي - بنات'), 'ترويسة السلامة بنات: الروضة والتمهيدي (الأهلي) وقسم التمهيدي الدبلوما الأمريكية، وبقية المراحل بلا تغيير');
+  { const r = await p.evaluate(() => { const strip = h => h.replace(/<[^>]+>/g, ''), it = [{ category: 'strength', text: 'x' }], st = { name: 'سهم', name_en: 'Sahm A', department: 'الأهلي', lang: 'en' }, st2 = { name: 'سهم', name_en: 'Sahm A', department: 'الأهلي' };
+      const h = sheetHtml(rn(st), it, 'KG3', rd(st), 'kg', 'f', 'salamah-g', 'DRAFT'), h2 = sheetHtml(rn(st2), it, 'KG3', rd(st2), 'kg', 'f', 'salamah-g', 'DRAFT');
+      return { en: h.includes('dir="ltr"') && strip(h).includes('Salamah - Girls - Kindergarten and Preschool Section') && strip(h).includes('Sahm A') && !h.includes('dlogo'), ar: h2.includes('dir="rtl"') && strip(h2).includes('قسم رياض الأطفال والتمهيدي'), isEn: isEnDept(rd(st)) && !isEnDept(rd(st2)) }; });
+    ok(r.en && r.ar && r.isEn, 'عمود «اللغة» = en: تقرير الأهلي/الروضة بالإنجليزية (LTR، ترويسة إنجليزية، الاسم الإنجليزي، بلا شعار الدبلوما)، وبدونه عربي كما كان'); }
   ok(/تاريخ الطباعة: \S+ \d+ [\u0621-\u064A ]+ \d{4} هـ الموافق \d+ \S+ \d{4}م · \d+:\d\d/.test(shAr.replace(/<[^>]*>/g, '')) && /Printed: \w+,? \d+ \w+ \d{4} · \d+ [A-Za-z -]+ \d{4} AH · \d+:\d\d/.test(shEn.replace(/<[^>]*>/g, '')), 'تاريخ الطباعة المرن: اليوم + هجري + ميلادي + الوقت (عربي وإنجليزي)');
   ok(shAr.includes('الموجه الطلابي') && shAr.includes('وكيل المرحلة الابتدائية') && shAr.includes('مدير مدارس البنين') && shAr.includes('أ. أحمد كمال خلاف') && shAr.includes('أ. محمد بن ناصر آل عامر') && shAr.includes('أ. وليد بن عيسى حيدر'), 'التوقيعات (الأهلي/الابتدائي): الموجه والوكيل والمدير بأسمائهم من Config');
   ok(shEn.includes('Student Counselor') && !shEn.includes('Deputy Head') && shEn.includes('Boys Schools Principal') && shEn.includes('Mr. Waleed Bin Essa Haider') && !shEn.includes('أحمد كمال') && !shEn.includes('Printed: Printed'), 'توقيعات الدبلوما بنين: موجه ومدير فقط (بلا وكيل) بمسمّيات إنجليزية');
@@ -235,7 +239,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.76'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.77'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -741,6 +745,19 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_audit(T('مدير النظام', '864209')).some(a => a.email === 'مدير النظام'), 'سجل مدير النظام يبقى كاملاً');
   ok(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes('n=1') && !JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes(sid), 'تدقيق PRINT_BULK بالعدد فقط بلا معرّفات');
   ok(__api.api_transition(M, sid, 'SUBMITTED', 'مراجعة').status === 'SUBMITTED' && me(sid).printed === false && __api.api_markPrinted(C, [sid]).skipped[0].reason === 'غير معتمد', 'الإعادة تمسح علامة طُبع، وغير المعتمد لا يُسجَّل'); }
+// عمود «اللغة» (v12.1.77): طلاب الروضة في الأهلي بتقرير إنجليزي يرون المكتبة الإنجليزية
+{ const T = (u, p) => __api.api_login(u, p).token, C = T('موجه الابتدائي', '1111'), clr = () => { for (const k of Array.from(cacheMap.keys())) if (/^tbl_/.test(k)) cacheMap.delete(k); };
+  const enN = () => __api.api_library(C).filter(l => l.lang === 'en' && l.text !== 'None').length, lib0 = enN();
+  const hd = data.Students[0]; let col = hd.indexOf('اللغة'); if (col < 0) { hd.push('اللغة'); col = hd.length - 1; }
+  const vis = new Set(__api.api_students(C).map(x => x.id)), row = data.Students.slice(1).find(r => vis.has(r[0])); const bak = row[col];
+  const enRow = ['TST-EN-1', 'strength', 'Follows instructions (test).', 'all', 'TRUE', 'en', 'm']; data.Library.push(enRow);
+  const lib1 = (clr(), enN()); row[col] = 'en'; clr();
+  const st = __api.api_students(C).find(x => x.id === row[0]);
+  ok(st && st.lang === 'en' && lib0 === 0 && lib1 === 0 && enN() > 0 && __api.api_boot(C).library.some(l => l.lang === 'en' && l.text !== 'None'), 'عمود «اللغة»=en: يظهر lang للطالب/ة وتُعاد المكتبة الإنجليزية لموجه الأهلي (ولا تُعاد بدونه)');
+  row[col] = bak === undefined ? '' : bak; clr();
+  const left = enN(); data.Library.splice(data.Library.indexOf(enRow), 1); clr();
+  ok(left === 0, 'إزالة العمود تعيد المكتبة العربية فقط');
+}
 // طلب تعديل بعد الاعتماد (v12.1.76): الموجه وحده، فوري للمسودة، إشعار للوكيل بعدّاد، ملاحظة اختيارية
 { const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
   const C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916'), me = id => __api.api_students(C).find(x => x.id === id);

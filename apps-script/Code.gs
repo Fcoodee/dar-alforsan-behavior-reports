@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.76';
+var VERSION = 'v12.1.77';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -45,7 +45,7 @@ function noDep_(stu) { return !!NO_DEPUTY[branchOf_(stu.branch)]; }
 // الدبلوما بنين (السلامة): لا وكيل. موجه القسم هو من يعتمد ويصدر ويقوم بدور الوكيل (قرار المالك)، فيُعامَل سياقه كوكيل في ctxOfRow_؛ والمدير مراقب كبقية الفروع.
 // السلامة بنات: الروضة (تمهيدي/روضة/KG) والصفوف 1–3 بمسميات المصدر كما هي (الأهلي «الأول الابتدائية»، الخاصة «اولى ابتدائي»، الدبلوما «1 Grade»/«Grade 2»)
 var MIXED_GRADES = { 'salihiyah-g': /^(الأول|الثاني|الثالث) الابتدائي/,
-  'salamah-g': /^(KG\b|تمهيدي|تدخل|روضة|(الأول|الثاني|الثالث) الابتدائي|(اول[ىي]?|ثاني|ثالث) ابتدائي|[123] Grade\b|Grade [123]\b)/i };
+  'salamah-g': /^(KG\s*\d*\b|تمهيدي|تدخل|روضة|(الأول|الثاني|الثالث) الابتدائي|(اول[ىي]?|ثاني|ثالث) ابتدائي|[123] Grade\b|Grade [123]\b)/i };
 /** جنس الطالب/ة يحدد صياغة التقرير. افتراضياً جنس الفرع؛ وعمود «الجنس» (بنين/بنات) يُعتمد **فقط** في الصفوف المختلطة المعرّفة أعلاه. التوقيعات بحسب الفرع دائماً. */
 function genderOf_(stu, bi) {
   var key = branchOf_(stu && stu.branch), re = MIXED_GRADES[key], g = trim_(stu && stu.gender).toLowerCase();
@@ -136,7 +136,7 @@ var MAX_FAILS_ALL = 40;   // حدّ عام للمحاولات الخاطئة ف�
 // أسماء الأعمدة المقبولة لكل مفتاح داخلي (الأولى هي الاسم المعتمد عند الإنشاء)
 var HDR = {
   Students: { id: ['رقم الطالب (داخلي)', 'id'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'], grade: ['الصف', 'grade'],
-              section: ['الشعبة', 'section'], branch: ['الفرع', 'branch'], gender: ['الجنس', 'gender'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
+              section: ['الشعبة', 'section'], branch: ['الفرع', 'branch'], gender: ['الجنس', 'gender'], lang: ['اللغة', 'lang'], name: ['الاسم بالعربية', 'name'], name_en: ['الاسم بالإنجليزية', 'name_en'], active: ['فعّال', 'active'] },
   Staff:    { username: ['اسم المستخدم', 'username'], role: ['الدور', 'role'], department: ['القسم', 'department'], stage: ['المرحلة', 'stage'],
               pin: ['رمز الدخول', 'pin'], active: ['فعّال', 'active'], name: ['الاسم', 'name'], branch: ['الفرع', 'branch'], email: ['البريد (اختياري)', 'البريد (دومين المدرسة)', 'email'] },
   Library:  { id: ['id'], category: ['category'], text: ['text'], stage: ['stage'], active: ['active'], lang: ['lang', 'اللغة'], gender: ['gender', 'الجنس'] },
@@ -859,7 +859,7 @@ function listStudents_(ctx, studs, reports) {
       var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b, gender: 'm' }, base = (trim_(s.grade) + ' ' + trim_(s.section)).trim();
       return { id: trim_(s.id), name: trim_(s.name), name_en: trim_(s.name_en), department: trim_(s.department), stage: stageOf_(s),
                grade: trim_(s.grade), section: trim_(s.section), classLabel: base, class: base + (multi ? ' — ' + bi.label : ''), status: reports[trim_(s.id)] || 'NONE', printed: !!pm[trim_(s.id)],
-               branch: b, branchLabel: bi.label, gender: genderOf_(s, bi), branchGender: bi.gender };
+               branch: b, branchLabel: bi.label, gender: genderOf_(s, bi), branchGender: bi.gender, lang: trim_(s.lang).toLowerCase() === 'en' ? 'en' : '' };
     });
 }
 
@@ -884,7 +884,8 @@ function stats_(ctx, studs, status) {
 var NONE_IMPROVE = [['NONE-AR-M', 'لا يوجد', 'ar', 'm'], ['NONE-AR-F', 'لا يوجد', 'ar', 'f'], ['NONE-EN-M', 'None', 'en', 'm'], ['NONE-EN-F', 'None', 'en', 'f']];
 function noneTexts_() { return { 'لا يوجد': true, 'None': true }; }
 function library_(ctx) {
-  var en = !ctx || ctx.role === 'principal' || ctx.role === 'admin' || ctx.departments.indexOf('diploma') >= 0 || ctx.departments.indexOf('all') >= 0;
+  var en = !ctx || ctx.role === 'principal' || ctx.role === 'admin' || ctx.departments.indexOf('diploma') >= 0 || ctx.departments.indexOf('all') >= 0
+    || visibleStudents_(ctx).some(function (s) { return trim_(s.lang).toLowerCase() === 'en'; });  // طلاب بتقرير إنجليزي خارج الدبلوما (عمود «اللغة» = en)
   var rows = tableC_('Library', 600).filter(function (l) { return truthy_(l.active) && (en || (trim_(l.lang) || 'ar') !== 'en'); })
     .map(function (l) { return { id: l.id, category: trim_(l.category), text: trim_(l.text), stage: l.stage, lang: trim_(l.lang) || 'ar', gender: trim_(l.gender) || 'm' }; });
   var have = {}; rows.forEach(function (r) { if (r.category === 'improve' && noneTexts_()[r.text]) have[r.lang + '|' + r.gender] = 1; });
