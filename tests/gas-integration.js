@@ -223,6 +223,12 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     const t = isTouchDev(), w = prepWin(); printSheets('<div class="sheet">X</div>', w); const out = { t, w: w === fake, wrote };
     delete navigator.userAgent; window.open = old; out.desk = isTouchDev(); out.deskWin = prepWin(); return out; });
   ok(mob.t && mob.w && mob.wrote.includes('width=794') && mob.wrote.includes('class="sheet"') && mob.wrote.includes('window.print()') && !mob.desk && mob.deskWin === null, 'الطباعة على الجوال/اللوحي: نافذة مستقلة بعرض A4 ثابت (794) وزر طباعة، وسطح المكتب على الطباعة المباشرة');
+  // اسما موجهة/وكيلة الروضة بالإنجليزية (v12.1.78): للتقرير الإنجليزي فقط، والعربي يبقى بالعربي
+  const sgEn = await p.evaluate(() => { const strip = h => h.replace(/<[^>]+>/g, ' '), it = [{ category: 'strength', text: 'x' }], u = S.user, old = u.signatures; const kc = signKey('salamah-g', 'الأهلي', 'kg', 'الموجه'), kd = signKey('salamah-g', 'الأهلي', 'kg', 'الوكيل');
+    u.signatures = Object.assign({}, old, { [kc]: 'أ. موجهة', [kd]: 'أ. وكيلة', [kc + ' (EN)']: 'Ms. C', [kd + ' (EN)']: 'Ms. D' });
+    const en = strip(sheetHtml('A', it, 'KG3', 'الأهلي|EN', 'kg', 'f', 'salamah-g', 'APPROVED')), ar = strip(sheetHtml('A', it, 'تمهيدي', 'الأهلي', 'kg', 'f', 'salamah-g', 'APPROVED'));
+    u.signatures = Object.assign({}, old, { [kc]: 'أ. موجهة', [kd]: 'أ. وكيلة', [kc + ' (EN)']: '', [kd + ' (EN)']: '' }); const fb = strip(sheetHtml('A', it, 'KG3', 'الأهلي|EN', 'kg', 'f', 'salamah-g', 'APPROVED')); u.signatures = old; return [en, ar, fb]; });
+  ok(/Ms\. C/.test(sgEn[0]) && /Ms\. D/.test(sgEn[0]) && !/أ\. موجهة/.test(sgEn[0]) && /أ\. موجهة/.test(sgEn[1]) && !/Ms\. C/.test(sgEn[1]) && /أ\. موجهة/.test(sgEn[2]), 'روضة بنات: التقرير الإنجليزي يأخذ اسم (EN) للموجهة والوكيلة، والعربي بالعربي، والرجوع للعربي إن خلا (EN)');
   const kgH = await p.evaluate(() => { const strip = h => h.replace(/<[^>]+>/g, ''), it = [{ category: 'strength', text: 'x' }]; return [strip(sheetHtml('A', it, 'KG 3', 'الأهلي', 'kg', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'KG 3', 'الدبلوما الأمريكية', 'kg', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'Grade 3', 'الدبلوما الأمريكية', 'primary', 'f', 'salamah-g', 'DRAFT')), strip(sheetHtml('A', it, 'ثالث', 'الأهلي', 'primary', 'f', 'salamah-g', 'DRAFT'))]; });
   ok(kgH[0].includes('السلامة - بنات - قسم رياض الأطفال والتمهيدي') && kgH[1].includes('Salamah - Girls - American Diploma Preschool Section') && !kgH[2].includes('Preschool') && kgH[3].includes('السلامة - مسار التعليم الأهلي - بنات'), 'ترويسة السلامة بنات: الروضة والتمهيدي (الأهلي) وقسم التمهيدي الدبلوما الأمريكية، وبقية المراحل بلا تغيير');
   { const r = await p.evaluate(() => { const strip = h => h.replace(/<[^>]+>/g, ''), it = [{ category: 'strength', text: 'x' }], st = { name: 'سهم', name_en: 'Sahm A', department: 'الأهلي', lang: 'en' }, st2 = { name: 'سهم', name_en: 'Sahm A', department: 'الأهلي' };
@@ -239,7 +245,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.77'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.78'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -781,6 +787,9 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_ackEditRequests(D, []).open === 0 && __api.api_boot(D).editOpen === 0, 'تم الاطلاع على الكل: العدّاد صفر');
   ok(/EDIT_REQUEST/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'EDIT_REQUEST'))), 'التدقيق يسجّل EDIT_REQUEST');
 }
+// أسماء موجهة/وكيلة الروضة بالإنجليزية (v12.1.78): مفاتيح (EN) ضمن التوقيعات بأسماء افتراضية معتمدة
+{ const sg = __api.api_me(__api.api_login('موجه الابتدائي', '1111').token).signatures, kc = 'السلامة بنات - الأهلي - رياض الأطفال - الموجهة (EN)', kd = 'السلامة بنات - الأهلي - رياض الأطفال - الوكيلة (EN)';
+  ok(sg[kc] === "Ms. Albaida'a Adnan Hafez" && sg[kd] === 'Ms. Hind Hindi Alghanmi', 'الخادم يعيد اسمي موجهة/وكيلة الروضة بالإنجليزية (افتراضياً)'); }
 ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

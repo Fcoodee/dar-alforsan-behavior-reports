@@ -367,7 +367,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.77';
+const VERSION='v12.1.78';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -1097,7 +1097,7 @@ function signKey(branch,dept,stage,role){const tk=trackKey(dept),tr=TRK_SHORT[tk
  return BR_LBL[branch]+' - '+tr+' - '+(STG_LBL[stage]||'')+' - '+(role==='الموجه'?'الموجهة':'الوكيلة');}
 function signHtml(dept,stage,en,gender,branch,status){
  const sg=(S.user&&S.user.signatures)||{},f=gender==='f',tk=trackKey(dept),ap=status==='APPROVED'||status==='PUBLISHED';
- const cn=sg[signKey(branch,dept,stage,'الموجه')]||'',dn=sg[signKey(branch,dept,stage,'الوكيل')]||'';
+ const kc=signKey(branch,dept,stage,'الموجه'),kd=signKey(branch,dept,stage,'الوكيل'),cn=(en&&sg[kc+' (EN)'])||sg[kc]||'',dn=(en&&sg[kd+' (EN)'])||sg[kd]||''; // التقرير الإنجليزي يأخذ اسم (EN) إن وُجد وإلا العربي
  const pk=PRINC_KEY[branch]||'مدير المدرسة',pn=en?(sg[pk+' (EN)']||''):(sg[pk]||'');
  const sw=stage==='kg'?'رياض الأطفال':branch==='salamah-g'&&tk==='ahli'&&(stage==='middle'||stage==='secondary')?'المرحلة المتوسطة والثانوية':'المرحلة '+(HSTAGE[stage]||'الابتدائية');
  const lab=en?['Student Counselor',tk==='diploma'?'Deputy Head (Diploma Section)':'Deputy Head',f?"Principal of Girls' Schools":'Boys Schools Principal']
