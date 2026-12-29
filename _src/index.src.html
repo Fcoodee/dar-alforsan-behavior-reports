@@ -90,7 +90,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 .opts{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 label.o{min-height:36px;display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:4px 2px}
 label.o input{width:18px;height:18px;margin-top:2px;flex:none}
-.opts.bi{max-height:min(480px,60vh);gap:4px}.opts.bi label.o{padding:7px 8px;border:1px solid #d3dde5;border-radius:8px;background:#fbfdff}.opts.bi label.o:has(input:checked){background:#eaf4fb;border-color:#8fb6d3}.ob{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.oe{text-align:left;font-weight:700;color:#101c27;font-size:13.5px;line-height:1.45}.oa{text-align:right;color:#3d5063;font-size:13px;line-height:1.55;border-top:1px dashed #c9d6df;padding-top:3px}
+.opts.bi{max-height:min(640px,72vh);gap:6px}.opts label.o{flex:none}.opts.bi label.o{align-items:center}.c2.gl{flex:1 1 580px;max-width:660px;min-width:420px}#bulkDlg:has(.opts.bi){max-width:min(1180px,96vw)}.opts.bi label.o{padding:7px 8px;border:1px solid #d3dde5;border-radius:8px;background:#fbfdff}.opts.bi label.o:has(input:checked){background:#eaf4fb;border-color:#8fb6d3}.ob{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.oe{text-align:left;font-weight:700;color:#101c27;font-size:13.5px;line-height:1.45}.oa{text-align:right;color:#3d5063;font-size:13px;line-height:1.55;border-top:1px dashed #c9d6df;padding-top:3px}
 .add{display:flex;gap:8px}.add input{flex:1;min-width:0;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:#e3eaf0}
 .b-DRAFT{background:#e3eaf0}.b-SUBMITTED{background:#fbecc8;color:var(--warn)}.b-REVIEWED{background:#d6e6f4;color:var(--info)}.b-APPROVED{background:#dcecdc;color:var(--ok)}.b-PUBLISHED{background:#1d4a2c;color:#fff}
@@ -198,7 +198,7 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
  .hero .emb{width:360px;left:-60px}
  .hero .ctl .btn,.hero .ctl .badge{flex:0 0 auto}
  .list{max-height:260px}
- .opts{max-height:200px}.opts.bi{max-height:min(420px,55vh)}
+ .opts{max-height:200px}.opts.bi{max-height:min(460px,60vh)}.c2.gl{min-width:0}
  input,select,textarea{font-size:16px!important}
  .ub{grid-template-columns:1fr 1fr}
  .dt{font-size:12px}.dt th,.dt td{padding:5px 6px}
@@ -1415,7 +1415,7 @@ function render(){
  '<section class="card c1"><div class="clsbox"><label for="clsSel" style="font-weight:700">الفصل</label><div class="clsrow"><button class="btn" id="clsPrev" type="button" aria-label="الفصل السابق" title="الفصل السابق">›</button><select id="clsSel">'+classes().map(c=>{const n=vis.filter(s=>s.class===c);const d=n.filter(s=>['APPROVED','PUBLISHED'].includes(s.status)).length;return '<option value="'+esc(c)+'" data-cls="'+esc(c)+'"'+(c===S.cls&&!q?' selected':'')+'>'+L(c)+' ('+d+'/'+n.length+')</option>';}).join('')+'</select><button class="btn" id="clsNext" type="button" aria-label="الفصل التالي" title="الفصل التالي">‹</button></div>'+clsProgHtml(vis)+'</div>'+
   '<label style="font-weight:700;display:flex;flex-direction:column;gap:4px">بحث عن طالب<input id="q" type="search" value="'+esc(S.q)+'" placeholder="اكتب جزءاً من الاسم" style="min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px;font-weight:400"></label>'+
  '<div class="seg2" role="group" aria-label="تصفية القائمة"><button class="btn'+(S.filter==='all'?' sel':'')+'" data-flt="all">كل الفصل ('+vis.filter(s=>s.class===S.cls).length+')</button><button class="btn'+(S.filter==='todo'?' sel':'')+'" data-flt="todo">بانتظار إجرائي ('+todo.length+')</button></div><div class="list">'+list.map(s=>'<button class="st st2 k-'+s.status+(s.id===S.cur?' sel':'')+'" data-stu="'+s.id+'" title="'+esc(stWhy(s.status,s.printed,s))+'"><b>'+esc(s.name)+(s.branchGender&&s.gender!==s.branchGender?' <span class="gx">'+(s.gender==='m'?'بنين':'بنات')+'</span>':'')+'</b>'+((q||S.filter==='todo')?'<span class="gc">'+L(s.class)+'</span>':'')+'<span class="badge b-'+(s.status==='NONE'?'DRAFT':s.status)+'">'+stLbl(s)+'</span></button>').join('')+(list.length?'':'<div class="sub" style="line-height:1.8">'+(vis.length?'لا نتائج.':'لا يوجد طلاب ضمن صلاحيتك حالياً. إن كان هذا غير متوقع فراجع القسم والمرحلة وحالة «فعّال» في ورقتي Staff وStudents (يمكن لمدير النظام تشغيل diagnose()).')+'</div>')+'</div></section>'+
- '<section class="card c2">'+(stu?
+ '<section class="card c2'+(glossOn()?' gl':'')+'">'+(stu?
   '<div class="row" style="justify-content:space-between"><div><div class="sub">'+L(stu.class)+' · '+STAGE_AR[stu.stage]+'</div><h2 style="margin:0;font-size:18px">'+esc(stu.name)+'</h2></div><span class="badge b-'+(S.status==='NONE'?'DRAFT':S.status)+'">'+stLbl({status:S.status,printed:!!stu.printed})+'</span></div>'+
   '<div class="why">ℹ '+esc(stWhy(S.status,!!stu.printed,stu))+'</div>'+navHtml()+(editable()?'':'<div class="sub">'+(['counselor','deputy','admin','classlead'].includes(u.role)?'التقرير مقفل بحالته الحالية.':'دورك لا يحرّر المحتوى؛ يمكنك الاعتماد أو الإعادة بحسب الحالة.')+'</div>')+
   [['strength','fs-s','النقاط الإيجابية ونقاط القوة'],['improve','fs-i','نقاط تحتاج إلى دعم وتحسين'],['recommend','fs-r','التوصيات']].map(([c,k,t])=>
