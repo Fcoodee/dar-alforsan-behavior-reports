@@ -1695,15 +1695,16 @@ function runPrint(ids){
 }
 /* بلا حد أقصى: الجلب من الخادم على دفعات (60) داخلياً، ثم نافذة طباعة واحدة لكل المحدد */
 async function printAll(ids){
- const p=prState(),chunks=[];for(let i=0;i<ids.length;i+=PR_BATCH)chunks.push(ids.slice(i,i+PR_BATCH));
+ const w=prepWin(),p=prState(),chunks=[];for(let i=0;i<ids.length;i+=PR_BATCH)chunks.push(ids.slice(i,i+PR_BATCH));
  try{const lbl='تجهيز '+ids.length+' تقرير للطباعة';pmsg('جاري '+lbl+' …');Busy.set(lbl,0,chunks.length);
   const reps=await Busy.run(async()=>{const all={};for(let k=0;k<chunks.length;k++){Busy.set(lbl+' ('+(k+1)+' من '+chunks.length+')',k,chunks.length);Object.assign(all,await B.getReports(chunks[k]));}return all;},lbl);
   let html='';const ok=[];
   ids.forEach(id=>{const s=S.students.find(x=>x.id===id),rp=reps[id];if(!s||!rp||!['APPROVED','PUBLISHED'].includes(rp.status))return;ok.push(id);html+=sheetHtml(s.name,rp.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,rp.status);});
-  if(!html)return pmsg('لا تقارير معتمدة بين المحددين.','err');
-  $('#printArea').innerHTML=html;p.conf={ids:ok};
-  setTimeout(()=>{try{window.print();}catch(e){pmsg('الطباعة غير متاحة هنا.','err');p.conf=null;renderPrintSel(true);return;}renderPrintSel(true);},150);
- }catch(e){p.conf=null;pmsg(e.message,'err');}
+  if(!html){if(w)w.close();return pmsg('لا تقارير معتمدة بين المحددين.','err');}
+  p.conf={ids:ok};
+  printSheets(html,w,()=>{pmsg('الطباعة غير متاحة هنا.','err');p.conf=null;renderPrintSel(true);});
+  setTimeout(()=>{if(p.conf)renderPrintSel(true);},w?300:400);
+ }catch(e){if(w)try{w.close();}catch(_){}p.conf=null;pmsg(e.message,'err');}
 }
 async function confirmPrinted(yes){
  const p=prState(),c=p.conf;p.conf=null;
@@ -1714,15 +1715,36 @@ async function confirmPrinted(yes){
   p.msg='سُجّلت '+marked+' تقريراً كمطبوعة'+(skipped?'، وتخطّي '+skipped+' غير معتمد':'')+'.';p.kind='ok';render();renderPrintSel(true);}
  catch(e){p.msg=e.message;p.kind='err';renderPrintSel(true);}
 }
+/* طباعة التقارير على الأجهزة اللمسية (جوال/لوحي iOS وأندرويد وiPadOS): نافذة مستقلة بعرض ثابت 794px (A4) فلا يُصغَّر التقرير لعرض الشاشة الضيق. سطح المكتب يبقى على الطباعة المباشرة. */
+const isTouchDev=()=>{try{return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform||navigator.userAgent));}catch(e){return false;}};
+function prepWin(){ // يُستدعى داخل نقرة المستخدم مباشرة (قبل أي await) كي لا تحجبه النوافذ المنبثقة
+ if(!isTouchDev())return null;let w=null;try{w=window.open('','_blank');}catch(e){}
+ if(w){try{w.document.open();w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:600 18px Tahoma,sans-serif;text-align:center;padding:40px;direction:rtl">جاري تجهيز التقرير للطباعة …</body>');w.document.close();}catch(e){}}
+ return w;}
+function fillWin(w,html){
+ const css=[...document.querySelectorAll('style,link[rel=stylesheet]')].map(e=>e.outerHTML).join('');
+ const d=w.document;d.open();
+ d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=794"><title>تقرير الأداء السلوكي</title>'+css+
+  '<style>html,body{margin:0!important;padding:0!important;background:#dfe6ec;height:auto!important;overflow-x:hidden}#printArea{display:block!important;width:794px;margin:0 auto}.sheet{margin:0 0 14px!important;box-shadow:0 2px 10px rgba(0,0,0,.25)}'+
+  '.pbar{position:sticky;top:0;z-index:9;background:#14577a;color:#fff;display:flex;gap:18px;align-items:center;justify-content:center;padding:22px 16px;font:700 34px Tajawal,Tahoma,sans-serif}.pbar button{font:800 34px Tajawal,Tahoma,sans-serif;padding:16px 40px;border-radius:16px;border:0;background:#fff;color:#14577a}'+
+  '@media print{.pbar{display:none!important}html,body{background:#fff!important}.sheet{margin:0!important;box-shadow:none!important}}</style></head><body>'+
+  '<div class="pbar"><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><span>اختر الورق A4 وأوقف «الرؤوس والتذييلات»</span></div><div id="printArea">'+html+'</div></body></html>');
+ d.close();w.focus();}
+/* يطبع html (أوراق التقارير): لمسي ← نافذة مستقلة، وإلا الطباعة المباشرة. يعيد true إن نجح التجهيز. */
+function printSheets(html,w,onErr){
+ if(w){try{fillWin(w,html);return true;}catch(e){try{w.close();}catch(_){}}}
+ $('#printArea').innerHTML=html;
+ setTimeout(()=>{try{window.print();}catch(e){onErr&&onErr();}},150);return true;}
 async function doPrint(){
- const pa=$('#printArea');let html='';
+ const w=prepWin();let html='';
+ try{
  if(S.printScope==='class'){
   const ids=S.students.filter(s=>s.class===S.cls&&['APPROVED','PUBLISHED'].includes(s.status));
-  if(!ids.length){say('لا تقارير معتمدة أو صادرة في هذا الفصل.','err');return;}
+  if(!ids.length){if(w)w.close();say('لا تقارير معتمدة أو صادرة في هذا الفصل.','err');return;}
   for(const s of ids){const r=await B.getReport(s.id);html+=sheetHtml(s.name,r.items||[],s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,s.status);}
- }else{const s=curStudent();if(!s)return;html=sheetHtml(s.name,S.items,s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,S.status);}
- pa.innerHTML=html;
- setTimeout(()=>{try{window.print();}catch(e){say('الطباعة غير متاحة هنا.','err');}},150);
+ }else{const s=curStudent();if(!s){if(w)w.close();return;}html=sheetHtml(s.name,S.items,s.classLabel||s.class,s.department,s.stage,s.gender,s.branch,S.status);}
+ }catch(e){if(w)try{w.close();}catch(_){}throw e;}
+ printSheets(html,w,()=>say('الطباعة غير متاحة هنا.','err'));
 }
 initTicker();
 boot().catch(e=>{document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px;color:#a02020">خطأ في التشغيل: '+esc(e.message)+'</p>');});
