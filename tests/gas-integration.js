@@ -28,7 +28,7 @@ const __props = {}; global.PropertiesService = { getScriptProperties: () => ({ g
 Utilities.computeHmacSha256Signature = (v, k) => Array.from(crypto.createHmac('sha256', k).update(v, 'utf8').digest()).map(b => b > 127 ? b - 256 : b);
 global.Logger = { log() {} }; global.HtmlService = {};
 global.ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } };
-eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_overview,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
+eval(fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8') + '\n;global.__apiFns={api_requestEdit,api_editRequests,api_ackEditRequests,api_bulkTransition,listStudents_,uniG_,ctxOfRow_,girlsAccounts_,signKey_,signatures_,genderOf_,enableTestMode,disableTestMode,api_switchList,api_switchUser,api_purgeReports,api_resetPins,api_adminLogin,api_health,api_overview,api_pinList,api_auditView,api_setPin,api_resetAllPins,generatePins,resetPin_,checkSetup,setup,selfTest,api_users,api_login,api_logout,api_me,api_students,api_library,api_getReport,api_saveReport,api_transition,api_stats,api_audit,api_boot,api_getReports,api_bulkApply,api_remind,api_feed,api_markPrinted,doPost};');
 global.__api = global.__apiFns;
 global.__doPost = body => __apiFns.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent();
 __api.setup();
@@ -235,7 +235,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.1.75'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.76'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -741,6 +741,29 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_audit(T('مدير النظام', '864209')).some(a => a.email === 'مدير النظام'), 'سجل مدير النظام يبقى كاملاً');
   ok(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes('n=1') && !JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'PRINT_BULK')).includes(sid), 'تدقيق PRINT_BULK بالعدد فقط بلا معرّفات');
   ok(__api.api_transition(M, sid, 'SUBMITTED', 'مراجعة').status === 'SUBMITTED' && me(sid).printed === false && __api.api_markPrinted(C, [sid]).skipped[0].reason === 'غير معتمد', 'الإعادة تمسح علامة طُبع، وغير المعتمد لا يُسجَّل'); }
+// طلب تعديل بعد الاعتماد (v12.1.76): الموجه وحده، فوري للمسودة، إشعار للوكيل بعدّاد، ملاحظة اختيارية
+{ const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
+  const C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916'), me = id => __api.api_students(C).find(x => x.id === id);
+  const sid = __api.api_students(C).filter(x => x.status === 'SUBMITTED' || x.status === 'DRAFT')[0].id;
+  if (me(sid).status === 'DRAFT') __api.api_transition(C, sid, 'SUBMITTED');
+  ok(/للتقرير المعتمد أو الصادر/.test(err(() => __api.api_requestEdit(C, sid, 'x'))), 'طلب التعديل: مرفوض لتقرير غير معتمد');
+  __api.api_transition(D, sid, 'APPROVED'); __api.api_markPrinted(C, [sid]);
+  ok(/للموجه فقط/.test(err(() => __api.api_requestEdit(D, sid, 'x'))) && /للموجه فقط/.test(err(() => __api.api_requestEdit(M, sid, 'x'))), 'طلب التعديل: للموجه فقط (لا الوكيل ولا المدير)');
+  ok(__api.api_editRequests(D).open === 0, 'العدّاد صفر قبل أي طلب');
+  const r = __api.api_requestEdit(C, sid, 'تصحيح عبارة');
+  ok(r.status === 'DRAFT' && me(sid).status === 'DRAFT' && me(sid).printed === false, 'طلب التعديل: يعود المعتمد للمسودة فوراً بلا موافقة ويُمسح «طُبع»');
+  const e1 = __api.api_editRequests(D);
+  ok(e1.open === 1 && e1.list[0].studentId === sid && e1.list[0].note === 'تصحيح عبارة' && e1.list[0].fromStatus === 'APPROVED' && e1.list[0].wasPrinted === true && !!e1.list[0].name && !!e1.list[0].classLabel && !!e1.list[0].department, 'الوكيل يرى الطلب: الاسم والصف والقسم والملاحظة وسبق الطباعة');
+  ok(__api.api_boot(D).editOpen === 1, 'api_boot يعيد عدّاد طلبات التعديل');
+  ok(__api.api_editRequests(M).list.length === 0 && __api.api_editRequests(C).list.length === 0, 'المدير (فرع فيه وكيل) والموجه لا يريان صندوق الطلبات');
+  __api.api_transition(C, sid, 'SUBMITTED'); __api.api_transition(D, sid, 'APPROVED'); __api.api_transition(C, sid, 'PUBLISHED');
+  const r2 = __api.api_requestEdit(C, sid, '');
+  ok(r2.status === 'DRAFT' && __api.api_editRequests(D).open === 2 && __api.api_editRequests(D).list[0].fromStatus === 'PUBLISHED' && __api.api_editRequests(D).list[0].note === '', 'طلب التعديل على الصادر، بلا ملاحظة (اختيارية)، والعدّاد يزيد');
+  const a1 = __api.api_ackEditRequests(D, [__api.api_editRequests(D).list[0].id]);
+  ok(a1.open === 1, 'تم الاطلاع: ينقص العدّاد بمقدار الطلب المحدد');
+  ok(__api.api_ackEditRequests(D, []).open === 0 && __api.api_boot(D).editOpen === 0, 'تم الاطلاع على الكل: العدّاد صفر');
+  ok(/EDIT_REQUEST/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'EDIT_REQUEST'))), 'التدقيق يسجّل EDIT_REQUEST');
+}
 ok(errs.filter(e => !/ERR_TUNNEL|fonts/.test(e)).length === 0, 'لا أخطاء JavaScript ' + JSON.stringify(errs));
   console.log(out.join('\n')); await b.close(); process.exit(out.some(x => x.startsWith('فشل')) ? 1 : 0);
 })().catch(e => { console.log(out.join('\n')); console.log('ERR', e.message); process.exit(1); });

@@ -70,6 +70,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 #pinsDlg .pmsg{min-height:26px;padding:6px 20px 12px;font-weight:700}#pinsDlg .pmsg.ok{color:var(--ok)}#pinsDlg .pmsg.err{color:#a02020}
 @media (max-width:760px){#pinsDlg .prow{grid-template-columns:1fr auto}#pinsDlg .pval{grid-column:1/-1}#pinsDlg .pact{grid-column:1/-1;justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){#pinsDlg .pspin{animation-duration:2s}#pinsDlg .pbar i{transition:none}}
+#editReqDlg{max-width:760px}#editReqDlg .bl{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px}#editReqDlg .erq{border:1px solid #e1c27a;background:#fffaf0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}#editReqDlg .erq.seen{border-color:#c9d6df;background:#f6f9fb;opacity:.85}#editReqDlg .erh{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:15px}#editReqDlg .ern{background:#fff;border:1px dashed #d8b45f;border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.6;width:100%}#editReqDlg .gc{background:#eaf3f9;color:#14425f;border-radius:6px;padding:1px 8px;font-size:12.5px;font-weight:700}#editReqDlg .bmsg{min-height:22px;font-weight:700}#editReqDlg .bmsg.ok{color:var(--ok)}#editReqDlg .bmsg.err{color:#a02020}
 #apprDlg{max-width:760px}#apprDlg .bl{max-height:340px;overflow:auto;border:1px solid #c3cfd8;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:2px}
 #apprDlg .rw{display:flex;flex-direction:column;gap:4px}#apprDlg .bl label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px}#apprDlg .gc{background:#eaf3f9;color:#14425f;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .bmsg{white-space:pre-line}
@@ -356,6 +357,7 @@ body{padding-bottom:52px}
 <dialog id="ovDlg" aria-label="تقرير الحالة الشامل" style="max-width:1100px"><div id="ovBody"></div><div class="row" style="margin-top:12px"><button class="btn pri" id="ovPrint" type="button">تصدير PDF</button><button class="btn" id="ovCsv" type="button">تصدير CSV</button><form method="dialog"><button class="btn">إغلاق</button></form></div></dialog>
 <dialog id="purgeDlg" aria-label="إعادة ضبط التقارير"><div id="purgeBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="stDlg" aria-label="قائمة التقارير"><div id="stBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
+<dialog id="editReqDlg" aria-label="طلبات تعديل التقارير"><div id="editReqBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="apprDlg" aria-label="تقارير بانتظار الاعتماد"><div id="apprBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="prDlg" aria-label="طباعة التقارير"><div id="prBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
 <dialog id="bulkDlg" aria-label="إجراءات جماعية"><div id="bulkBody"></div><form method="dialog" style="margin-top:12px"><button class="btn">إغلاق</button></form></dialog>
@@ -365,7 +367,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.1.75';
+const VERSION='v12.1.76';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -436,6 +438,14 @@ const Mock=(()=>{
    if(to==='PUBLISHED')r.pdfUrl='https://drive.example.test/demo/'+id+'.pdf (رابط تجريبي، محاكاة)';
    r.updated=new Date().toISOString();log('TRANSITION','R-'+id,from+' -> '+to+(reason?' | '+reason:''));
    return wait({status:to,pdfUrl:r.pdfUrl||''});}catch(e){return fail(e)}},
+  requestEdit(id,note){try{
+   if(ctx.role!=='counselor')throw new Error('طلب التعديل للموجه فقط.');const st=stu(id),r=db.reports[id];if(!r)throw new Error('لا يوجد تقرير.');
+   if(!['APPROVED','PUBLISHED'].includes(r.status))throw new Error('طلب التعديل للتقرير المعتمد أو الصادر فقط (الحالة الحالية: '+(ST_AR[r.status]||r.status)+').');
+   const from=r.status,printed=!!r.printedAt;r.status='DRAFT';r.approvedBy='';r.pdfUrl='';r.printedAt='';r.updated=new Date().toISOString();
+   (db.editReq=db.editReq||[]).push({id:'ER-'+Date.now(),ts:new Date().toISOString(),studentId:id,name:st.name,classLabel:st.class,department:st.department||'الأهلي',stage:st.stage,branchLabel:'',fromStatus:from,wasPrinted:printed,note:String(note||'').trim().slice(0,300),byName:ctx.name,seen:false});
+   log('EDIT_REQUEST','R-'+id,from+' -> DRAFT (طلب تعديل)');return this.stats().then(stats=>({status:'DRAFT',stats}));}catch(e){return fail(e)}},
+  editRequests(){const vis=x=>{try{stu(x.studentId);return true;}catch(e){return false;}};const l=(db.editReq||[]).filter(x=>vis(x)&&['deputy','admin'].includes(ctx.role)).reverse();return wait({open:l.filter(x=>!x.seen).length,list:l});},
+  ackEdit(ids){(db.editReq||[]).forEach(x=>{if(!ids||!ids.length||ids.includes(x.id))x.seen=true;});save();return this.editRequests();},
   stats(){const o={};['primary','middle','secondary'].forEach(k=>o[k]={total:0,NONE:0,DRAFT:0,SUBMITTED:0,REVIEWED:0,APPROVED:0,PUBLISHED:0});
    DEMO.students.forEach(s=>{const k=(db.reports[s.id]||{}).status||'NONE';o[s.stage].total++;o[s.stage][k]++;});return wait({stages:o});},
   getReports(ids){try{const o={};ids.forEach(id=>{stu(id);const r=db.reports[id];o[id]=r?{status:r.status,items:r.items}:{status:'NONE',items:[]};});return wait(o);}catch(e){return fail(e)}},
@@ -485,7 +495,7 @@ const Busy=(()=>{let n=0,t=null,since=0,el=null,t0=0,iv=null,ht=null,on=false,la
  const start=l=>{q.push(l||'');lab();clearTimeout(ht);ht=null;fz=0;if(++n===1&&!on){const now=performance.now();if(!(now-lastEnd<700))t0=now;clearTimeout(t);t=setTimeout(show,Math.max(0,150-(now-t0)));}};
  const end=l=>{const ix=q.lastIndexOf(l||'');if(ix>=0)q.splice(ix,1);lab();if(--n>0)return;n=0;det=null;q.length=0;lastEnd=performance.now();fz=lastEnd;if(on){tick();ht=setTimeout(()=>{if(n===0)hide();},Math.max(600,400-(Date.now()-since)));}else{clearTimeout(t);t=null;}};
  return{run:async(f,l)=>{start(l);try{return await f();}finally{end(l);}},set:(l,d,t)=>{det={l,d,t};lab();},active:()=>n>0};})();
-const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_overview:'إعداد تقرير الحالة الشامل',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_purgeReports:'إعادة ضبط التقارير',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب'};
+const TASK_AR={api_login:'تسجيل الدخول والتحقق من الرمز',api_adminLogin:'تسجيل دخول الإدارة والتحقق',api_users:'تحميل قائمة الحسابات',api_me:'تحميل بيانات حسابك',api_boot:'تحميل الطلاب ومكتبة العبارات والتوقيعات',api_students:'تحميل قائمة الطلاب',api_library:'تحميل مكتبة العبارات',api_getReport:'فتح تقرير الطالب',api_getReports:'قراءة التقارير المحددة',api_saveReport:'حفظ التقرير',api_audit:'تحميل سجل التدقيق',api_auditView:'تحميل سجل التدقيق',api_stats:'تحديث إحصاءات المتابعة',api_health:'فحص صحة النظام',api_overview:'إعداد تقرير الحالة الشامل',api_logout:'تسجيل الخروج',api_markPrinted:'تسجيل التقارير كمطبوعة',api_remind:'إرسال التذكير للوكيل',api_pinList:'تحميل رموز العبور',api_setPin:'تحديث رمز العبور',api_resetPins:'إعادة تعيين رموز العبور',api_resetAllPins:'إعادة تعيين كل رموز العبور',api_purgeReports:'إعادة ضبط التقارير',api_switchList:'تحميل قائمة التبديل',api_switchUser:'تبديل الحساب',api_requestEdit:'إرسال طلب التعديل',api_editRequests:'تحميل طلبات تعديل التقارير',api_ackEditRequests:'تسجيل الاطلاع على الطلبات'};
 const TO_AR={SUBMITTED:'إرسال للاعتماد',REVIEWED:'مراجعة التقرير',APPROVED:'اعتماد',DRAFT:'إعادة للمسودة',PUBLISHED:'تصدير (صدر)'};
 const taskLabel=(fn,a)=>{const n=Array.isArray(a[1])?a[1].length:0;
  if(fn==='api_transition')return (TO_AR[a[2]]||'تنفيذ إجراء')+' — تقرير واحد';
@@ -500,7 +510,7 @@ const mkBackend=call0=>{const call=(fn,...a)=>Busy.run(()=>call0(fn,...a),taskLa
   async login(u,p){const r=await call('api_login',u,p);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},
   async logout(){try{await au('api_logout');}catch(e){}token=null;try{sessionStorage.removeItem('dfa_tok');}catch(e){}},
   as:()=>au('api_me'),me:()=>au('api_me'),boot:()=>au('api_boot'),getReports:ids=>au('api_getReports',ids),bulkApply:(ids,items,ow)=>au('api_bulkApply',ids,items,ow),bulkTransition:(ids,to,r)=>au('api_bulkTransition',ids,to,r),markPrinted:ids=>au('api_markPrinted',ids),remind:()=>au('api_remind'),feed:()=>auq('api_feed'),pinList:()=>au('api_pinList'),auditView:o=>au('api_auditView',o),auditViewQ:o=>auq('api_auditView',o),health:()=>au('api_health'),overview:()=>au('api_overview'),switchList:()=>au('api_switchList'),async switchUser(u){const r=await au('api_switchUser',u);token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},async adminLogin(p,sec){const r=await call('api_adminLogin',p,sec||'');token=r.token;try{sessionStorage.setItem('dfa_tok',token);}catch(e){}return r.user;},setPin:(u,p)=>au('api_setPin',u,p),resetPins:us=>au('api_resetPins',us),resetAllPins:()=>au('api_resetAllPins',true),purge:o=>au('api_purgeReports',o),saveReportQ:(id,i)=>auq('api_saveReport',id,i),students:()=>au('api_students'),library:()=>au('api_library'),
-  getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
+  getReport:id=>au('api_getReport',id),saveReport:(id,i)=>au('api_saveReport',id,i),transition:(id,t,r)=>au('api_transition',id,t,r),requestEdit:(id,n)=>au('api_requestEdit',id,n),editRequests:()=>au('api_editRequests'),ackEdit:ids=>au('api_ackEditRequests',ids),audit:()=>au('api_audit'),stats:()=>au('api_stats'),reset(){}};};
 const Gas=mkBackend(gasCall);
 const Remote=API_URL?mkBackend(remoteCall):null;
 const B=(typeof google!=='undefined'&&google.script)?Gas:(Remote&&!/[?&]demo=1/.test(location.search))?Remote:Mock;
@@ -879,10 +889,11 @@ function applySec(){const f=S.secFilter;S.students=(S.user&&S.user.role==='admin
 async function loadAll(){
  S.feed=null;
  if(B.boot){ // استدعاء واحد؛ وإن كان الخادم المنشور أقدم (بلا api_boot) نعود للاستدعاءات المنفصلة
-  try{const r=await B.boot();S.user=r.user;S.exp=r.user.ttl?Date.now()+r.user.ttl*1000:0;S.swList=null;if(r.user.test&&r.user.test.canSwitch){try{S.swList=await B.switchList();}catch(e){S.swList=null;}}S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
+  try{const r=await B.boot();S.user=r.user;S.exp=r.user.ttl?Date.now()+r.user.ttl*1000:0;S.swList=null;if(r.user.test&&r.user.test.canSwitch){try{S.swList=await B.switchList();}catch(e){S.swList=null;}}S.editOpen=r.editOpen||0;S.allStudents=r.students;applySec();S.lib=r.library;S.stats=r.stats;Guard.set(S.user.role!=='admin');return;}
   catch(e){if(!/طلب غير مسموح|api_boot|not a function/.test(e.message))throw e;}
  }
- S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();}
+ S.user=await B.me();Guard.set(S.user.role!=='admin');S.allStudents=await B.students();applySec();S.lib=await B.library();S.stats=await B.stats();
+ S.editOpen=0;if(['deputy','principal','admin'].includes(S.user.role)&&B.editRequests){try{S.editOpen=(await B.editRequests()).open||0;}catch(e){}}}
 /** بعد أي فشل جماعي: تُجلب الحالات من الخادم فتختفي القوائم القديمة (تقارير اعتُمدت من جهاز/تبويب آخر أو تغيّرت حالتها). */
 async function syncAfterFail(){try{await saveChain;const keep=[S.cls,S.cur,S.items,S.status];await loadAll();[S.cls,S.cur,S.items,S.status]=keep;}catch(e){}}
 /** نقلة جماعية بدفعات (5) مع عدّاد حقيقي «k من N» داخل مربع الانتظار الحاجب. تقف عند أول فشل فعلي؛ «مسبقاً» ليس فشلاً. وبعد أي توقف أو «مسبقاً» تُجلب الحالات من الخادم. */
@@ -971,6 +982,38 @@ async function stepStu(d,todoOnly){const l=clsList(),k=l.findIndex(s=>s.id===S.c
  let n=null;if(todoOnly){for(let i=1;i<=l.length;i++){const c=l[(k+i)%l.length];if(c.id!==S.cur&&t.includes(c.status)){n=c;break;}}}else n=l[k+d];
  if(n)await pick(n.id);}
 function nextTodoAfter(id){const l=clsList(),k=l.findIndex(s=>s.id===id),t=todoSt(S.user);for(let i=1;i<=l.length;i++){const c=l[(k+i)%l.length];if(c.id!==id&&t.includes(c.status))return c;}return null;}
+/* ═════════ طلب تعديل بعد الاعتماد (الموجه) وصندوق «طلبات تعديل التقارير» (الوكيل) ═════════ */
+async function reqEdit(){
+ const cs=curStudent();if(!cs)return;const note=(($('#editNote')||{}).value||'').trim(),dp=femUser()?'الوكيلة':'الوكيل';
+ if(!confirm('سيعود تقرير «'+cs.name+'» إلى المسودة فوراً، ويصل '+dp+' إشعار باسم الطالب وصفه وقسمه. متابعة؟'))return;
+ try{const r=await B.requestEdit(S.cur,note);S.status=r.status;cs.status=r.status;cs.printed=false;S.pdfUrl='';S.stats=r.stats||await B.stats();S.editNote='';
+  say('أُعيد التقرير إلى المسودة وأُبلغ '+dp+' بطلب التعديل. عدّل ما تريد ثم أرسله للاعتماد من جديد.','ok');}
+ catch(e){say(e.message,'err');}
+ render();}
+const editPill=u=>{if(!(u.role==='deputy'||((u.role==='principal'||u.role==='admin')&&(S.editOpen||0)>0)))return '';const n=S.editOpen||0;
+ return '<button class="pl'+(n?' alert':'')+'" id="editReqOpen" type="button" aria-label="طلبات تعديل التقارير"><b>'+n+'</b> طلبات تعديل التقارير</button>';};
+const FROM_AR={APPROVED:'معتمداً',PUBLISHED:'صادراً'};
+const EDS={rows:[],msg:'',kind:''};
+function renderEditReq(){
+ const b=$('#editReqBody');if(!b)return;const fem=femUser(),open=EDS.rows.filter(x=>!x.seen).length;
+ const fmt=t=>String(t||'').replace('T',' ').slice(0,16);
+ b.innerHTML='<h3 style="margin:0 0 6px">طلبات تعديل التقارير</h3><div class="sub" style="margin:0 0 8px">طلبات من '+(fem?'الموجهة':'الموجه')+' لتعديل تقارير بعد اعتمادها أو تصديرها. عاد كل تقرير إلى المسودة، وتنتظر إعادة إرساله للاعتماد.</div>'+
+  '<div class="row" style="margin-bottom:6px"><span class="sub">غير المقروء: <b>'+open+'</b> من '+EDS.rows.length+'</span>'+(open?'<button class="btn" id="edAckAll" type="button">تم الاطلاع على الكل</button>':'')+'<button class="btn" id="edRefresh" type="button">تحديث</button></div>'+
+  '<div class="bl">'+(EDS.rows.length?EDS.rows.map(x=>'<div class="erq'+(x.seen?' seen':'')+'"><div class="erh"><b>'+esc(x.name_en&&/diploma|دبلوما/i.test(x.department)?x.name_en:x.name)+'</b><span class="gc">'+L(x.classLabel)+'</span><span class="gc">'+esc(x.department)+'</span><span class="gc">'+esc(STAGE_AR[x.stage]||x.stage)+'</span></div>'+
+   '<div class="sub" style="margin:2px 0">كان '+(FROM_AR[x.fromStatus]||esc(x.fromStatus))+(x.wasPrinted?' وسبق طباعته':'')+' · طلب '+esc(x.byName||'')+' · '+esc(fmt(x.ts))+'</div>'+
+   (x.note?'<div class="ern">'+esc(x.note)+'</div>':'<div class="sub">بلا ملاحظة.</div>')+
+   (x.seen?'<div class="sub">✓ تم الاطلاع</div>':'<button class="btn" data-ack="'+esc(x.id)+'" type="button">تم الاطلاع</button>')+'</div>').join(''):'<div class="sub" style="padding:10px">لا توجد طلبات تعديل.</div>')+'</div>'+
+  '<div class="bmsg '+EDS.kind+'" id="edMsg">'+esc(EDS.msg)+'</div>';
+ b.querySelectorAll('[data-ack]').forEach(x=>x.onclick=()=>edAck([x.dataset.ack]));
+ const aa=$('#edAckAll');if(aa)aa.onclick=()=>edAck([]);const rf=$('#edRefresh');if(rf)rf.onclick=()=>edLoad();}
+async function edLoad(){try{const r=await B.editRequests();EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='';EDS.kind='';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
+async function edAck(ids){try{const r=await B.ackEdit(ids);EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='تم تسجيل الاطلاع.';EDS.kind='ok';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
+function syncEditPill(){const b=$('#editReqOpen');if(b){const n=S.editOpen||0;b.className='pl'+(n?' alert':'');const i=b.querySelector('b');if(i)i.textContent=n;}}
+async function openEditReq(){EDS.msg='';renderEditReq();openDlg($('#editReqDlg'));await edLoad();}
+/* تحديث العدّاد دورياً للوكيل/المدير دون إعادة رسم الصفحة (إلا إذا ظهر الزر لأول مرة) */
+let _edTimer=null;
+function startEditPoll(){clearInterval(_edTimer);if(!S.user||!['deputy','principal','admin'].includes(S.user.role))return;
+ _edTimer=setInterval(async()=>{if(document.hidden||!S.user)return;try{const r=await B.editRequests(),was=S.editOpen||0;S.editOpen=r.open||0;if($('#editReqOpen'))syncEditPill();else if(S.editOpen!==was)render();}catch(e){}},90000);}
 async function go(to){
  if(S.saveFail){say('لم يكتمل حفظ آخر تعديل. اضغط «إعادة محاولة الحفظ» أولاً ثم أرسل.','err');return render();}
  if(pendingSaves>0){say('جاري إكمال الحفظ قبل الإرسال…','');await Promise.race([saveChain,new Promise(r=>setTimeout(r,60000))]);
@@ -1111,6 +1154,9 @@ function actionsHtml(){
  Object.keys(t).forEach(to=>{if(!allow(to))return;const ret=to==='DRAFT'||(to==='SUBMITTED'&&back);if(ret)needR=true;out.push('<button class="btn'+(ret?'':' pri')+'" data-go="'+to+'">'+lbl[to]+'</button>');});
  let reason='';
  if(needR)reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
+ if(u==='counselor'&&['APPROVED','PUBLISHED'].includes(st)){const dp=femUser()?'الوكيلة':'الوكيل';
+  out.push('<button class="btn" id="reqEdit" type="button" style="border-color:#b9770e;color:#7a4b00">طلب تعديل</button>');
+  reason='<input id="editNote" maxlength="300" placeholder="ملاحظة ل'+dp+' (اختيارية): ما المطلوب تعديله؟" value="'+esc(S.editNote||'')+'" aria-label="ملاحظة طلب التعديل" style="flex:1 1 220px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px"><div class="sub" style="flex:1 1 100%;margin:0">يعود التقرير إلى المسودة فوراً دون انتظار موافقة '+dp+'، ويصله إشعار باسم الطالب وصفه وقسمه.</div>';}
  if(S.saveFail)out.unshift('<button class="btn pri" id="retrySave" type="button" style="background:#a02020">إعادة محاولة الحفظ</button>');
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
@@ -1409,7 +1455,7 @@ function render(){
  $('#app').innerHTML=
  "<header class=\"hero\"><img class=\"emb\" src=\"assets/wm_white.png\" alt=\"\" aria-hidden=\"true\"><div class=\"logo\"><img src=\"assets/logo.png\" alt=\"شعار مدارس دار الفرسان الأهلية\"></div>"+heroDeptLogo()+
  "<div class=\"tt\"><div class=\"row\"><span class=\"chip2\">العام الدراسي "+esc(yearBoth(false))+"</span><span class=\"chip2 w\">"+esc(periodTxt())+"</span></div><h1>منصة تقارير الأداء السلوكي</h1><div class=\"sub2\">مدارس دار الفرسان الأهلية · "+esc(heroDeptName())+"</div>"+
- "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+sessHtml()+testSwHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+(["principal","admin"].includes(u.role)&&!B.isMock?"<button class=\"btn pri\" id=\"ovTop\" type=\"button\" title=\"أعداد التقارير حسب حالتها لكل مدرسة ومرحلة وقسم\">📊 تقرير الحالة الشامل</button>":"")+"<button class=\"btn\" id=\"help\" title=\"دليل مختصر لدورك بحسب دورة إصدار التقرير\">؟ دليل دوري</button><button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
+ "<div class=\"ctl\">"+(B.isMock&&u.role==="admin"?"<button class=\"btn\" id=\"reset\">تصفير التجربة</button>":"")+"<span class=\"badge\">"+esc(u.name)+" · "+ROLE_AR[u.role]+" · "+stageLabel(u)+"</span>"+apprPill(u)+editPill(u)+sessHtml()+testSwHtml()+badgesFor(u).map(b=>"<span class=\"pl "+b[2]+"\"><b>"+b[1]+"</b> "+b[0]+"</span>").join("")+(["principal","admin"].includes(u.role)&&!B.isMock?"<button class=\"btn pri\" id=\"ovTop\" type=\"button\" title=\"أعداد التقارير حسب حالتها لكل مدرسة ومرحلة وقسم\">📊 تقرير الحالة الشامل</button>":"")+"<button class=\"btn\" id=\"help\" title=\"دليل مختصر لدورك بحسب دورة إصدار التقرير\">؟ دليل دوري</button><button class=\"btn\" id=\"logout\" title=\"تسجيل الخروج والعودة إلى الصفحة الرئيسية\">عودة للرئيسية</button></div></div>"+
  "<div class=\"prog\"><div class=\"row\" style=\"justify-content:space-between;font-weight:700\"><span>المعتمد/الصادر ضمن نطاقك</span><span>"+done+" من "+vis.length+"</span></div><div class=\"bar\"><i style=\"width:"+pct+"%\"></i></div></div></header>"+
  usersBarHtml()+remBanner()+dashHtml()+monHtml()+adminPanelHtml()+maintHtml()+
  '<div class="cols">'+
@@ -1454,7 +1500,7 @@ function bind(){
  const rs=$('#reset');if(rs)rs.onclick=async()=>{B.reset();await loadAll();S.cur=null;S.items=[];S.status='NONE';render();const f=S.students.find(s=>s.class===S.cls);if(f)await pick(f.id);};
  const sc=$('#scope');if(sc)sc.onchange=()=>{S.printScope=sc.value;};
  const pr=$('#print');if(pr)pr.onclick=doPrint;drvBind('drv');
- const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;
+ const bk=$('#bulk');if(bk)bk.onclick=openBulk;const pm=$('#pmulti');if(pm)pm.onclick=openPrintSel;const ao=$('#apprOpen');if(ao)ao.onclick=openAppr;const eo=$('#editReqOpen');if(eo)eo.onclick=openEditReq;const re=$('#reqEdit');if(re)re.onclick=reqEdit;const en=$('#editNote');if(en)en.oninput=()=>{S.editNote=en.value;};startEditPoll();
  app.querySelectorAll('[data-asec]').forEach(b=>b.onclick=async()=>{S.secFilter=b.dataset.asec;applySec();S.cls=classes()[0];S.cur=null;S.items=[];S.status='NONE';S.q='';render();const f=S.students.find(x=>x.class===S.cls);if(f)await pick(f.id);});
  const tov=$('#t-overview');if(tov)tov.onclick=openOverview;const tp=$('#t-pins');if(tp)tp.onclick=openPins;const tg=$('#t-purge');if(tg)tg.onclick=openPurge;const ta=$('#t-audit');if(ta)ta.onclick=()=>{const a=$('#audit');if(a)a.click();};
  const th=$('#t-health');if(th)th.onclick=async()=>{const o=$('#hres');o.textContent='جاري الفحص…';try{const r=await B.health();o.textContent=(r||[]).join('\n')||'لا ملاحظات.';}catch(e){o.textContent=e.message;}};const pn=$('#pins');if(pn)pn.onclick=openPins;refreshSensBadge();

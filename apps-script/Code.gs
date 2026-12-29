@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.75';
+var VERSION = 'v12.1.76';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -144,7 +144,8 @@ var HDR = {
   Reports:  { id: ['id'], studentId: ['studentId'], year: ['year'], period: ['period'], status: ['status'], createdBy: ['createdBy'], createdAt: ['createdAt'],
               updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'], printedAt: ['printedAt'] },
   Items:    { reportId: ['reportId'], category: ['category'], text: ['text'], source: ['source'], order: ['order'] },
-  Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] }
+  Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] },
+  EditRequests: { id: ['id'], ts: ['ts'], studentId: ['studentId'], branch: ['branch'], fromStatus: ['fromStatus'], wasPrinted: ['wasPrinted'], note: ['note'], by: ['by'], byName: ['byName'], seen: ['seen'], seenBy: ['seenBy'], seenAt: ['seenAt'] }
 };
 var HDR_ORDER = {
   Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active', 'branch', 'gender'],
@@ -153,7 +154,8 @@ var HDR_ORDER = {
   Config: ['key', 'value', 'note'],
   Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl', 'printedAt'],
   Items: ['reportId', 'category', 'text', 'source', 'order'],
-  Audit: ['ts', 'email', 'action', 'target', 'detail']
+  Audit: ['ts', 'email', 'action', 'target', 'detail'],
+  EditRequests: ['id', 'ts', 'studentId', 'branch', 'fromStatus', 'wasPrinted', 'note', 'by', 'byName', 'seen', 'seenBy', 'seenAt']
 };
 
 var DEPT_MAP = { 'الأهلي': 'ahli', 'الاهلي': 'ahli', 'ahli': 'ahli', 'الدبلوما الأمريكية': 'diploma', 'الدبلوما': 'diploma', 'diploma': 'diploma',
@@ -896,7 +898,7 @@ function api_library(token) { return library_(ctx_(token)); }
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
   return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token), test: testInfo_(token), remind: remindFor_(ctx) },
-           students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st) };
+           students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st), editOpen: editList_(ctx, studs).open };
 }
 
 function testInfo_(token) {
@@ -928,7 +930,7 @@ function api_audit(token) {
 var AUDIT_TABS = {
   sec: ['PURGE_REPORTS', 'PURGE_PIN_FAIL', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
   login: ['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN', 'LOGOUT', 'LOGIN_FAIL', 'LOGIN_LOCK'],
-  rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND']
+  rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND', 'EDIT_REQUEST', 'EDIT_SEEN']
 };
 function auditSens_(action, actorRole) {
   if (['SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS'].indexOf(action) >= 0 && actorRole === 'principal') return 'مدير/مديرة غيّر رمز عبور';
@@ -1159,6 +1161,74 @@ function api_bulkTransition(token, ids, to, reason) {
 }
 
 function api_transition(token, studentId, to, reason) { return transition_(ctx_(token), studentId, to, reason); }
+
+/* ───────────── طلب تعديل تقرير بعد اعتماده/تصديره (v12.1.76) ─────────────
+ * الموجه وحده يطلب: يعود التقرير المعتمد/الصادر للمسودة فوراً دون موافقة الوكيل، وتُسجَّل ملاحظة اختيارية.
+ * يصل الطلب لوكيل المرحلة (وللمدير/ـة في فرع بلا وكيل، ولمدير النظام) في ورقة EditRequests، بعدّاد غير المقروء. */
+function editSheet_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('EditRequests');
+  if (!sh) {
+    sh = ss.insertSheet('EditRequests');
+    var heads = HDR_ORDER.EditRequests.map(function (k) { return HDR.EditRequests[k][0]; });
+    sh.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold'); sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function api_requestEdit(token, studentId, note) {
+  var ctx = ctx_(token);
+  if (ctx.role !== 'counselor') throw new Error('طلب التعديل للموجه فقط.');
+  studentId = trim_(studentId); note = trim_(note).slice(0, 300);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var stu = studentFor_(ctx, studentId);
+    var rep = table_('Reports').filter(function (r) { return trim_(r.studentId) === studentId && repOf_(r, period_()); })[0];
+    if (!rep) throw new Error('لا يوجد تقرير.');
+    if (rep.status !== 'APPROVED' && rep.status !== 'PUBLISHED') throw new Error('طلب التعديل للتقرير المعتمد أو الصادر فقط (الحالة الحالية: ' + ({ DRAFT: 'مسودة', SUBMITTED: 'بانتظار الوكيل', REVIEWED: 'بانتظار المدير' }[rep.status] || rep.status) + ').');
+    var from = rep.status, printed = !!(colOf_('Reports', 'printedAt') && trim_(rep.printedAt));
+    var upd = { status: 'DRAFT', updatedAt: new Date(), approvedBy: '' }; if (colOf_('Reports', 'printedAt')) upd.printedAt = '';
+    setCells_('Reports', rep._row, upd);
+    editSheet_();
+    appendObj_('EditRequests', { id: 'ER-' + Utilities.getUuid().slice(0, 8), ts: new Date(), studentId: studentId, branch: branchOf_(stu.branch), fromStatus: from, wasPrinted: printed ? '1' : '', note: note, by: ctx.username, byName: ctx.name, seen: '' });
+    bust_('Reports');
+    audit_(ctx.username, 'EDIT_REQUEST', rep.id, from + ' -> DRAFT (طلب تعديل)' + (printed ? ' [سبق طباعته]' : '') + (note ? ' | ' + note : ''));
+    return { status: 'DRAFT', stats: stats_(ctx) };
+  } finally { lock.releaseLock(); }
+}
+/** طلبات التعديل الظاهرة للمستخدم: الوكيل (طلاب مرحلته)، والمدير/ـة في فرع بلا وكيل فقط، ومدير النظام للكل. */
+function editList_(ctx, studs) {
+  if (['deputy', 'principal', 'admin'].indexOf(ctx.role) < 0 || !SpreadsheetApp.getActive().getSheetByName('EditRequests')) return { open: 0, list: [] };
+  var vis = {}; (studs || visibleStudents_(ctx)).forEach(function (s) { vis[trim_(s.id)] = s; });
+  var out = [], open = 0;
+  table_('EditRequests').reverse().forEach(function (r) {
+    var s = vis[trim_(r.studentId)]; if (!s) return;
+    if (ctx.role === 'principal' && !noDep_(s)) return;
+    var seen = trim_(r.seen) === '1'; if (!seen) open++;
+    if (out.length >= 100) return;
+    var b = branchOf_(s.branch), bi = BRANCHES[b] || { label: b }, ts = r.ts instanceof Date ? Utilities.formatDate(r.ts, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") : trim_(r.ts);
+    out.push({ id: trim_(r.id), ts: ts, studentId: trim_(r.studentId), name: trim_(s.name), name_en: trim_(s.name_en), classLabel: (trim_(s.grade) + ' ' + trim_(s.section)).trim(), department: trim_(s.department), stage: stageOf_(s),
+               branchLabel: bi.label, fromStatus: trim_(r.fromStatus), wasPrinted: trim_(r.wasPrinted) === '1', note: trim_(r.note), byName: trim_(r.byName), seen: seen });
+  });
+  return { open: open, list: out };
+}
+function api_editRequests(token) { return editList_(ctx_(token)); }
+/** «تم الاطلاع»: يُعلّم الطلبات المحددة (أو كل غير المقروء إن لم تُحدَّد) مقروءة. */
+function api_ackEditRequests(token, ids) {
+  var ctx = ctx_(token);
+  if (['deputy', 'principal', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (!SpreadsheetApp.getActive().getSheetByName('EditRequests')) return { open: 0, list: [] };
+    var mine = {}; editList_(ctx).list.forEach(function (x) { if (!x.seen) mine[x.id] = 1; });
+    var want = (ids && ids.length) ? ids.map(trim_) : Object.keys(mine), n = 0, now = new Date();
+    table_('EditRequests').forEach(function (r) {
+      var id = trim_(r.id); if (want.indexOf(id) < 0 || !mine[id]) return;
+      setCells_('EditRequests', r._row, { seen: '1', seenBy: ctx.username, seenAt: now }); n++;
+    });
+    if (n) audit_(ctx.username, 'EDIT_SEEN', 'EditRequests', 'n=' + n);
+    return editList_(ctx);
+  } finally { lock.releaseLock(); }
+}
+
 
 /** يتحقق من نقلة واحدة ويحسب ما سيُكتب دون كتابته (يشترك فيه التنفيذ الفردي والجماعي). يرمي خطأً (e.same=true إن كان التقرير في الحالة المطلوبة أصلاً). */
 function transitionCore_(ctx, stu, rep, to, reason) {
@@ -1516,7 +1586,7 @@ function selfTest() {
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_requestEdit: api_requestEdit, api_editRequests: api_editRequests, api_ackEditRequests: api_ackEditRequests, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)
