@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.78';
+var VERSION = 'v12.2.0';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -147,7 +147,9 @@ var HDR = {
               updatedAt: ['updatedAt'], reviewedBy: ['reviewedBy'], approvedBy: ['approvedBy'], pdfUrl: ['pdfUrl'], printedAt: ['printedAt'] },
   Items:    { reportId: ['reportId'], category: ['category'], text: ['text'], source: ['source'], order: ['order'] },
   Audit:    { ts: ['ts'], email: ['email'], action: ['action'], target: ['target'], detail: ['detail'] },
-  EditRequests: { id: ['id'], ts: ['ts'], studentId: ['studentId'], branch: ['branch'], fromStatus: ['fromStatus'], wasPrinted: ['wasPrinted'], note: ['note'], by: ['by'], byName: ['byName'], seen: ['seen'], seenBy: ['seenBy'], seenAt: ['seenAt'] }
+  EditRequests: { id: ['id'], ts: ['ts'], studentId: ['studentId'], branch: ['branch'], fromStatus: ['fromStatus'], wasPrinted: ['wasPrinted'], note: ['note'], by: ['by'], byName: ['byName'], seen: ['seen'], seenBy: ['seenBy'], seenAt: ['seenAt'] },
+  Tickets: { id: ['id'], ts: ['ts'], type: ['type'], status: ['status'], version: ['version'], by: ['by'], byName: ['byName'], role: ['role'], branch: ['branch'], preview: ['preview'], lastBy: ['lastBy'], lastAt: ['lastAt'], userReadAt: ['userReadAt'], adminReadAt: ['adminReadAt'], msgCount: ['msgCount'] },
+  TicketMsgs: { tid: ['tid'], ts: ['ts'], who: ['who'], by: ['by'], byName: ['byName'], text: ['text'] }
 };
 var HDR_ORDER = {
   Students: ['id', 'department', 'stage', 'grade', 'section', 'name', 'name_en', 'active', 'branch', 'gender'],
@@ -157,7 +159,9 @@ var HDR_ORDER = {
   Reports: ['id', 'studentId', 'year', 'period', 'status', 'createdBy', 'createdAt', 'updatedAt', 'reviewedBy', 'approvedBy', 'pdfUrl', 'printedAt'],
   Items: ['reportId', 'category', 'text', 'source', 'order'],
   Audit: ['ts', 'email', 'action', 'target', 'detail'],
-  EditRequests: ['id', 'ts', 'studentId', 'branch', 'fromStatus', 'wasPrinted', 'note', 'by', 'byName', 'seen', 'seenBy', 'seenAt']
+  EditRequests: ['id', 'ts', 'studentId', 'branch', 'fromStatus', 'wasPrinted', 'note', 'by', 'byName', 'seen', 'seenBy', 'seenAt'],
+  Tickets: ['id', 'ts', 'type', 'status', 'version', 'by', 'byName', 'role', 'branch', 'preview', 'lastBy', 'lastAt', 'userReadAt', 'adminReadAt', 'msgCount'],
+  TicketMsgs: ['tid', 'ts', 'who', 'by', 'byName', 'text']
 };
 
 var DEPT_MAP = { 'الأهلي': 'ahli', 'الاهلي': 'ahli', 'ahli': 'ahli', 'الدبلوما الأمريكية': 'diploma', 'الدبلوما': 'diploma', 'diploma': 'diploma',
@@ -743,10 +747,12 @@ function switchTargets_(o) {
 }
 function api_switchList(token) {
   var o = switchOrigin_(token).ctx;
+  if (!featureOn_(o, 'switch_user')) return [];
   return switchTargets_(o).map(function (r) { var ri = roleInfo_(r.role); return { username: trim_(r.username), role: ri.role, branch: branchOf_(r.branch), self: trim_(r.username) === o.username }; });
 }
 function api_switchUser(token, username) {
   var so = switchOrigin_(token), o = so.ctx, u = trim_(username);
+  if (u !== o.username) requireFeature_(o, 'switch_user');  // العودة لحسابه الأصلي مسموحة دائماً
   var t = switchTargets_(o).filter(function (r) { return trim_(r.username) === u; })[0];
   if (!t) throw new Error('الحساب خارج صلاحيتك.');
   var ctx = ctxFor_(u), secs = tokLeft_(token); if (secs <= 0) throw new Error('انتهت الجلسة، سجّل الدخول من جديد.');
@@ -789,6 +795,7 @@ function api_adminLogin(pin, section) {
 /** تقرير الحالة الشامل (مدير النظام: كل المدارس، ومدير/مديرة المدرسة: فرعه فقط): أعداد التقارير حسب الحالة لكل مدرسة (فرع) ← مرحلة ← قسم (مسار) للفترة الحالية. أعداد فقط، بلا أسماء طلاب. */
 function api_overview(token) {
   var ctx = pinCtx_(token);  // مدير النظام: كل المدارس. مدير/مديرة المدرسة: فرعه فقط.
+  requireFeature_(ctx, 'overview');
   var st = statusMap_(), by = {};
   tableC_('Students', 300).filter(function (s) { return truthy_(s.active); }).forEach(function (s) {
     var b = branchOf_(s.branch), sg = stageOf_(s) || 'other', d = norm_(DEPT_MAP, s.department) || 'other', k = b + '|' + sg + '|' + d;
@@ -836,7 +843,7 @@ function stageOf_(s) { return norm_(STAGE_MAP, s.stage); }
 
 /* ───────────── واجهة برمجية (تُستدعى من الصفحة؛ الوسيط الأول دائماً token) ───────────── */
 
-function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(c) }; }
+function api_me(token) { var c = ctx_(token); return { name: c.name, role: c.role, stage: c.stages.join('+'), department: c.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(c), features: featuresFor_(c), ticketOpen: ticketOpen_(c) }; }
 
 function api_students(token) { return listStudents_(ctx_(token)); }
 
@@ -900,14 +907,14 @@ function api_library(token) { return library_(ctx_(token)); }
 /** كل ما تحتاجه الواجهة بعد الدخول في استدعاء واحد (بدل me + students + library + stats). */
 function api_boot(token) {
   var ctx = ctx_(token), studs = visibleStudents_(ctx), st = statusMap_();
-  return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), ttl: tokLeft_(token), test: testInfo_(token), remind: remindFor_(ctx) },
+  return { user: { username: ctx.username, name: ctx.name, role: ctx.role, stage: ctx.stages.join('+'), department: ctx.departments.join('+'), period: periodInfo_(), version: VERSION, signatures: signatures_(), branches: ctx_branches_(ctx), features: featuresFor_(ctx), ticketOpen: ticketOpen_(ctx), ttl: tokLeft_(token), test: testInfo_(token), remind: remindFor_(ctx) },
            students: listStudents_(ctx, studs, st), library: library_(ctx), stats: stats_(ctx, studs, st), editOpen: editList_(ctx, studs).open };
 }
 
 function testInfo_(token) {
   var until = testMode_();
   try { var rec = tokRec_(token), o = ctxFor_(rec.origin || rec.username);
-    return { until: until, canSwitch: o.role === 'admin' || o.role === 'principal', origin: o.username, always: true };  // تبديل دائم لمدير النظام وللمدير/المديرة ضمن فرعهما
+    return { until: until, canSwitch: o.role === 'admin' || (o.role === 'principal' && featureOn_(o, 'switch_user')), origin: o.username, always: true };  // تبديل دائم لمدير النظام وللمدير/المديرة ضمن فرعهما
   } catch (e) { return until ? { until: until, canSwitch: false } : null; }
 }
 
@@ -931,7 +938,7 @@ function api_audit(token) {
 /* ───────── عرض سجل التدقيق لمدير النظام بتبويبات (أمن الحسابات / الدخول / حركة التقارير) ─────────
  * لا رموز ولا أسماء طلاب: الأهداف معرّفات داخلية. «حدث حساس» = مدير/مديرة غيّر رمزاً، قفل دخول، تبديل مستخدم، وضع الاختبار. */
 var AUDIT_TABS = {
-  sec: ['PURGE_REPORTS', 'PURGE_PIN_FAIL', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF'],
+  sec: ['PURGE_REPORTS', 'PURGE_PIN_FAIL', 'SET_PIN', 'RESET_PINS', 'RESET_ALL_PINS', 'SET_ADMIN_PIN', 'VIEW_PINS', 'SWITCH_USER', 'LOGIN_FAIL', 'LOGIN_LOCK', 'TEST_MODE_ON', 'TEST_MODE_OFF', 'FEATURE_SET'],
   login: ['LOGIN', 'ADMIN_LOGIN', 'LANDING_LOGIN', 'LOGOUT', 'LOGIN_FAIL', 'LOGIN_LOCK'],
   rep: ['TRANSITION', 'BULK_APPLY', 'PRINT_BULK', 'REMIND', 'EDIT_REQUEST', 'EDIT_SEEN']
 };
@@ -1080,7 +1087,7 @@ function getReports_(ctx, ids) {
 }
 
 /** تطبيق العبارات نفسها (من المكتبة فقط) على مجموعة طلاب كمسودات. لا يمس المُرسَل/المعتمد، ولا يستبدل مسودة إلا بتأكيد overwrite. */
-function api_bulkApply(token, studentIds, items, overwrite) { return bulkApply_(ctx_(token), studentIds, items, overwrite === true); }
+function api_bulkApply(token, studentIds, items, overwrite) { var ctx = ctx_(token); requireFeature_(ctx, 'bulk_actions'); return bulkApply_(ctx, studentIds, items, overwrite === true); }
 function bulkApply_(ctx, ids, items, overwrite) {
   if (['counselor', 'deputy', 'admin', 'classlead'].indexOf(ctx.role) < 0) throw new Error('لا صلاحية للتعديل.');
   if (!ids || !ids.length) throw new Error('اختر طلاباً أولاً.');
@@ -1139,7 +1146,7 @@ function bulkApply_(ctx, ids, items, overwrite) {
 
 /** نقلة جماعية (إرسال/مراجعة/اعتماد/إعادة) لمجموعة طلاب: كل طالب يمرّ بالتحقق نفسه في transition_ (الدور، الحالة، السبب، الاكتمال). */
 function api_bulkTransition(token, ids, to, reason) {
-  var ctx = ctx_(token);
+  var ctx = ctx_(token); requireFeature_(ctx, 'bulk_actions');
   if (!ids || !ids.length) throw new Error('اختر تقارير أولاً.');
   if (ids.length > 60) throw new Error('الحد الأقصى 60 تقريراً في المرة الواحدة.');
   var done = [], failed = [], same = [], seen = {}, audits = [];
@@ -1180,6 +1187,7 @@ function editSheet_() {
 function api_requestEdit(token, studentId, note) {
   var ctx = ctx_(token);
   if (ctx.role !== 'counselor') throw new Error('طلب التعديل للموجه فقط.');
+  requireFeature_(ctx, 'request_edit');
   studentId = trim_(studentId); note = trim_(note).slice(0, 300);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -1284,7 +1292,7 @@ function transition_(ctx, studentId, to, reason) {
 
 /** تسجيل «طُبع» بعد تأكيد المستخدم. علامة مستقلة: لا تغيّر الحالة. للموجه/الوكيل/المهندس، المعتمد والصادر فقط، حتى 200 تقرير. */
 function api_markPrinted(token, ids) {
-  var ctx = ctx_(token);
+  var ctx = ctx_(token); requireFeature_(ctx, 'print_export');
   if (['counselor', 'deputy', 'admin'].indexOf(ctx.role) < 0) throw new Error('غير مصرّح.');
   ids = (ids || []).map(trim_).filter(Boolean);
   if (!ids.length) throw new Error('لا تقارير محددة.');
@@ -1586,10 +1594,177 @@ function selfTest() {
 
 /* ───────────── واجهة JSON للصفحة المستضافة على GitHub Pages ───────────── */
 
+
+/* ───────────── مفاتيح الخصائص (v12.2.0) ─────────────
+ * مدير النظام يفعّل/يعطّل ميزة لدور أو لفرع أو للجميع. تُخزَّن في Config بالمفتاح «ميزة:<المعرّف>» وقيمتها JSON: {"off":1,"r":[أدوار],"b":[فروع]}.
+ * الإنفاذ في الخادم (إخفاء الزر وحده لا يكفي). مدير النظام لا يتأثر أبداً (لئلا يُقفل على نفسه). غياب المفتاح أو تلف قيمته = الميزة تعمل. */
+var FEATURES = {
+  request_edit: { label: 'طلب تعديل التقرير بعد اعتماده', note: 'زر «طلب تعديل» للموجه على التقرير المعتمد أو الصادر', roles: ['counselor'] },
+  bulk_actions: { label: 'الإجراءات الجماعية', note: 'تطبيق عبارات موحّدة، والإرسال والاعتماد والإعادة الجماعية (بما فيها «اعتماد الكل»)', roles: ['counselor', 'classlead', 'deputy', 'principal'] },
+  print_export: { label: 'طباعة المحدد وتسجيل «طُبع»', note: 'زر «طباعة المحدد» وتسجيل علامة الطباعة (الطباعة الفردية لا تتأثر)', roles: ['counselor', 'deputy'] },
+  switch_user: { label: 'تبديل المستخدم', note: 'قائمة التبديل لمدير/مديرة المدرسة ضمن فرعه', roles: ['principal'] },
+  overview: { label: 'تقرير الحالة الشامل', note: 'للمدير/ـة (لفرعه فقط)', roles: ['principal'] },
+  messages: { label: 'مراسلة مدير النظام', note: 'إرسال الملاحظات والتحسينات وطلبات الترقية ومتابعة حالتها', roles: ['counselor', 'classlead', 'deputy', 'principal'] }
+};
+var FEATURE_PREFIX = 'ميزة:';
+function featureCfg_() {
+  var c = cget_('cfg_feat'); if (c) return c;
+  var out = {};
+  try {
+    table_('Config').forEach(function (r) {
+      var k = trim_(r.key); if (k.indexOf(FEATURE_PREFIX) !== 0) return;
+      var id = k.slice(FEATURE_PREFIX.length); if (!FEATURES[id]) return;
+      try { var v = JSON.parse(trim_(r.value) || '{}'); out[id] = { off: v.off ? 1 : 0, r: [].concat(v.r || []).filter(function (x) { return FEATURES[id].roles.indexOf(x) >= 0; }), b: [].concat(v.b || []).filter(function (x) { return !!BRANCHES[x]; }) }; } catch (e) {}
+    });
+  } catch (e) {}
+  cput_('cfg_feat', out, 60);
+  return out;
+}
+function featureOn_(ctx, id) {
+  if (!FEATURES[id] || ctx.role === 'admin') return true;
+  var f = featureCfg_()[id]; if (!f) return true;
+  if (f.off) return false;
+  if (f.r.indexOf(ctx.role) >= 0) return false;
+  if (f.b.length) { var bs = ctx.branches || []; if (bs.length && bs.indexOf('all') < 0 && bs.every(function (b) { return f.b.indexOf(b) >= 0; })) return false; }
+  return true;
+}
+function requireFeature_(ctx, id) { if (!featureOn_(ctx, id)) throw new Error('هذه الخاصية معطّلة مؤقتاً من إدارة النظام (' + FEATURES[id].label + ').'); }
+function featuresFor_(ctx) { var o = {}; Object.keys(FEATURES).forEach(function (id) { o[id] = featureOn_(ctx, id); }); return o; }
+function cfgSet_(key, value, note) {
+  var row = table_('Config').filter(function (r) { return trim_(r.key) === key; })[0];
+  if (row) setCells_('Config', row._row, { value: value }); else appendObj_('Config', { key: key, value: value, note: note || '' });
+}
+function featuresView_() {
+  var cfg = featureCfg_();
+  return { features: Object.keys(FEATURES).map(function (id) { var f = cfg[id] || { off: 0, r: [], b: [] };
+              return { id: id, label: FEATURES[id].label, note: FEATURES[id].note, roles: FEATURES[id].roles, off: !!f.off, r: f.r, b: f.b }; }),
+           branches: Object.keys(BRANCHES).map(function (k) { return { key: k, label: BRANCHES[k].label }; }) };
+}
+function api_featuresGet(token) { adminCtx_(token); return featuresView_(); }
+/** st = {off:bool, r:[أدوار معطّلة], b:[فروع معطّلة]} */
+function api_featuresSet(token, id, st) {
+  var c = adminCtx_(token); id = trim_(id);
+  if (!FEATURES[id]) throw new Error('ميزة غير معروفة.');
+  st = st || {};
+  var v = { off: st.off ? 1 : 0, r: [].concat(st.r || []).filter(function (x) { return FEATURES[id].roles.indexOf(x) >= 0; }), b: [].concat(st.b || []).filter(function (x) { return !!BRANCHES[x]; }) };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    cfgSet_(FEATURE_PREFIX + id, JSON.stringify(v), 'مفتاح خاصية (يُدار من لوحة الخصائص — لا تعدّله يدوياً)');
+    cdel_('cfg_feat');
+    audit_(c.username, 'FEATURE_SET', id, v.off ? 'معطّلة للجميع' : (v.r.length || v.b.length ? 'معطّلة: أدوار=' + v.r.join('+') + ' فروع=' + v.b.join('+') : 'مفعّلة للجميع'));
+    return featuresView_();
+  } finally { lock.releaseLock(); }
+}
+
+/* ───────────── مراسلة مدير النظام: الملاحظات والتحسينات وطلبات الترقية (v12.2.0) ─────────────
+ * ورقتان تُنشآن تلقائياً: Tickets (الطلب وحالته) وTicketMsgs (سلسلة الردود). المستخدم يرى طلباته فقط، ومدير النظام يرى الكل.
+ * الحالات: جديد ← تحت المراجعة ← جاري العمل ← تم (برقم الإصدار) · يحتاج توضيحاً · مرفوض (بسبب). لا يدخل نص الطلب سجل التدقيق (قد يحوي أسماء). */
+var TICKET_TYPES = { note: 'ملاحظة', improve: 'اقتراح تحسين', upgrade: 'طلب ترقية خدمة', bug: 'بلاغ خلل' };
+var TICKET_STATUS = { NEW: 'جديد', REVIEW: 'تحت المراجعة', WORKING: 'جاري العمل على ملاحظتكم', NEEDINFO: 'يحتاج توضيحاً منكم', DONE: 'تم', REJECTED: 'مرفوض' };
+var TICKET_OPEN_MAX = 5, TICKET_TEXT_MAX = 1000, TICKET_MSG_MAX = 60;
+function tkSheets_() {
+  var ss = SpreadsheetApp.getActive();
+  ['Tickets', 'TicketMsgs'].forEach(function (n) {
+    if (ss.getSheetByName(n)) return;
+    var sh = ss.insertSheet(n), heads = HDR_ORDER[n].map(function (k) { return HDR[n][k][0]; });
+    sh.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold'); sh.setFrozenRows(1);
+  });
+}
+function tkExists_() { var ss = SpreadsheetApp.getActive(); return !!(ss.getSheetByName('Tickets') && ss.getSheetByName('TicketMsgs')); }
+function tkIso_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Riyadh', "yyyy-MM-dd'T'HH:mm:ss") : trim_(v); }
+function tkNum_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function tkClosed_(st) { return st === 'DONE' || st === 'REJECTED'; }
+function tkText_(t, what) { t = trim_(t); if (t.length < 5) throw new Error(what + ' قصير جداً.'); if (t.length > TICKET_TEXT_MAX) throw new Error(what + ' أطول من ' + TICKET_TEXT_MAX + ' حرف.'); return t; }
+function tkRow_(id) { return table_('Tickets').filter(function (r) { return trim_(r.id) === trim_(id); })[0]; }
+function tkAccess_(ctx, r) {
+  if (!r) throw new Error('الطلب غير موجود.');
+  if (ctx.role !== 'admin' && trim_(r.by) !== ctx.username) throw new Error('غير مصرّح.');
+}
+function tkOut_(ctx, r) {
+  var bi = BRANCHES[branchOf_(r.branch)] || { label: trim_(r.branch) }, st = trim_(r.status) || 'NEW', lastBy = trim_(r.lastBy), lastAt = tkNum_(r.lastAt);
+  var unread = ctx.role === 'admin' ? (lastBy === 'user' && lastAt > tkNum_(r.adminReadAt)) : (lastBy === 'admin' && lastAt > tkNum_(r.userReadAt));
+  return { id: trim_(r.id), ts: tkIso_(r.ts), type: trim_(r.type), typeLabel: TICKET_TYPES[trim_(r.type)] || trim_(r.type), status: st, statusLabel: TICKET_STATUS[st] || st, version: trim_(r.version),
+           byName: trim_(r.byName), role: trim_(r.role), branchLabel: bi.label, preview: trim_(r.preview), lastBy: lastBy, lastAt: lastAt, unread: unread, msgCount: tkNum_(r.msgCount) };
+}
+function tkList_(ctx) {
+  if (!tkExists_()) return { open: 0, list: [] };
+  var rows = table_('Tickets').filter(function (r) { return ctx.role === 'admin' || trim_(r.by) === ctx.username; }).map(function (r) { return tkOut_(ctx, r); });
+  rows.sort(function (a, b) { return b.lastAt - a.lastAt; });
+  var open = rows.filter(function (x) { return x.unread; }).length;
+  return { open: open, list: rows.slice(0, 150) };
+}
+/** عدّاد غير المقروء للصفحة بعد الدخول (0 إن عُطّلت الخاصية). */
+function ticketOpen_(ctx) { try { return featureOn_(ctx, 'messages') || ctx.role === 'admin' ? tkList_(ctx).open : 0; } catch (e) { return 0; } }
+function tkMsgs_(id) {
+  return table_('TicketMsgs').filter(function (m) { return trim_(m.tid) === trim_(id); }).map(function (m) { return { ts: tkIso_(m.ts), who: trim_(m.who), byName: trim_(m.byName), text: trim_(m.text) }; });
+}
+function tkDetail_(ctx, id) { var r = tkRow_(id); tkAccess_(ctx, r); return { ticket: tkOut_(ctx, r), messages: tkMsgs_(id) }; }
+/** ختم زمني متزايد دائماً (يتفادى تساوي المللي ثانية بين قراءة وحدث لاحق فيضيع الإشعار). */
+function tkStamp_(r) { return Math.max(Date.now(), tkNum_(r.lastAt), tkNum_(r.userReadAt), tkNum_(r.adminReadAt)) + 1; }
+function tkMarkRead_(ctx, r) { var t = Math.max(Date.now(), tkNum_(r.lastAt)); setCells_('Tickets', r._row, ctx.role === 'admin' ? { adminReadAt: t } : { userReadAt: t }); }
+function api_ticketList(token) { var ctx = ctx_(token); if (ctx.role !== 'admin') requireFeature_(ctx, 'messages'); return tkList_(ctx); }
+function api_ticketCreate(token, type, text) {
+  var ctx = ctx_(token);
+  if (ctx.role === 'admin') throw new Error('مدير النظام يستقبل الطلبات ولا يرسلها.');
+  requireFeature_(ctx, 'messages');
+  type = trim_(type); if (!TICKET_TYPES[type]) throw new Error('اختر نوع الطلب.');
+  text = tkText_(text, 'نص الطلب');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    tkSheets_();
+    var mine = table_('Tickets').filter(function (r) { return trim_(r.by) === ctx.username && !tkClosed_(trim_(r.status) || 'NEW'); });
+    if (mine.length >= TICKET_OPEN_MAX) throw new Error('لديك ' + mine.length + ' طلبات مفتوحة؛ انتظر الرد عليها أو أغلق بعضها قبل إرسال طلب جديد.');
+    var id = 'TK-' + Utilities.getUuid().slice(0, 8), now = Date.now(), br = ctx.branches && ctx.branches.length === 1 ? ctx.branches[0] : '';
+    appendObj_('Tickets', { id: id, ts: new Date(), type: type, status: 'NEW', version: '', by: ctx.username, byName: ctx.name, role: ctx.role, branch: br, preview: text.replace(/\s+/g, ' ').slice(0, 90), lastBy: 'user', lastAt: now, userReadAt: now, adminReadAt: 0, msgCount: 1 });
+    appendObj_('TicketMsgs', { tid: id, ts: new Date(), who: 'user', by: ctx.username, byName: ctx.name, text: text });
+    audit_(ctx.username, 'TICKET_NEW', id, type);
+    return { id: id, list: tkList_(ctx) };
+  } finally { lock.releaseLock(); }
+}
+function api_ticketGet(token, id) {
+  var ctx = ctx_(token); if (ctx.role !== 'admin') requireFeature_(ctx, 'messages');
+  var r = tkRow_(id); tkAccess_(ctx, r); tkMarkRead_(ctx, r);
+  return { detail: tkDetail_(ctx, id), open: tkList_(ctx).open };
+}
+function api_ticketReply(token, id, text) {
+  var ctx = ctx_(token); if (ctx.role !== 'admin') requireFeature_(ctx, 'messages');
+  text = tkText_(text, 'الرد');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var r = tkRow_(id); tkAccess_(ctx, r);
+    var n = tkNum_(r.msgCount); if (n >= TICKET_MSG_MAX) throw new Error('بلغت المحادثة الحدّ الأقصى للرسائل (' + TICKET_MSG_MAX + ').');
+    var isAdmin = ctx.role === 'admin', st = trim_(r.status) || 'NEW', now = tkStamp_(r), upd = { lastBy: isAdmin ? 'admin' : 'user', lastAt: now, msgCount: n + 1 };
+    if (isAdmin) { upd.adminReadAt = now; if (st === 'NEW') upd.status = 'REVIEW'; }
+    else { upd.userReadAt = now; if (tkClosed_(st) || st === 'NEEDINFO') { upd.status = tkClosed_(st) ? 'NEW' : 'REVIEW'; if (tkClosed_(st)) upd.version = ''; } }
+    appendObj_('TicketMsgs', { tid: trim_(id), ts: new Date(), who: isAdmin ? 'admin' : 'user', by: ctx.username, byName: ctx.name, text: text });
+    setCells_('Tickets', r._row, upd);
+    audit_(ctx.username, 'TICKET_REPLY', trim_(id), isAdmin ? 'admin' : 'user');
+    return { detail: tkDetail_(ctx, id), open: tkList_(ctx).open };
+  } finally { lock.releaseLock(); }
+}
+/** مدير النظام: تغيير حالة الطلب. «تم» تُسجَّل برقم الإصدار (الافتراضي إصدار الخادم الحالي). «مرفوض» و«يحتاج توضيحاً» تتطلبان ملاحظة تصل لصاحب الطلب. */
+function api_ticketStatus(token, id, status, version, note) {
+  var ctx = adminCtx_(token); status = trim_(status);
+  if (!TICKET_STATUS[status] || status === 'NEW') throw new Error('حالة غير صالحة.');
+  note = trim_(note);
+  if ((status === 'REJECTED' || status === 'NEEDINFO') && note.length < 5) throw new Error('اكتب ملاحظة تصل لصاحب الطلب (' + (status === 'REJECTED' ? 'سبب الرفض' : 'ما المطلوب توضيحه') + ').');
+  if (note.length > TICKET_TEXT_MAX) throw new Error('الملاحظة أطول من ' + TICKET_TEXT_MAX + ' حرف.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var r = tkRow_(id); tkAccess_(ctx, r);
+    var n = tkNum_(r.msgCount), now = tkStamp_(r), ver = status === 'DONE' ? (trim_(version).slice(0, 30) || VERSION) : '';
+    var line = 'الحالة: ' + TICKET_STATUS[status] + (status === 'DONE' ? ' (الإصدار ' + ver + ')' : '') + (note ? ' — ' + note : '');
+    appendObj_('TicketMsgs', { tid: trim_(id), ts: new Date(), who: 'system', by: ctx.username, byName: ctx.name, text: line });
+    setCells_('Tickets', r._row, { status: status, version: ver, lastBy: 'admin', lastAt: now, adminReadAt: now, msgCount: n + 1 });
+    audit_(ctx.username, 'TICKET_STATUS', trim_(id), status + (ver ? ' ' + ver : ''));
+    return { detail: tkDetail_(ctx, id), open: tkList_(ctx).open };
+  } finally { lock.releaseLock(); }
+}
+
 // الدوال المسموح استدعاؤها عن بعد (قائمة بيضاء). الوسيط الأول للمحمية دائماً token.
 var API_MAP = { api_users: api_users, api_login: api_login, api_logout: api_logout, api_me: api_me, api_students: api_students,
                 api_library: api_library, api_getReport: api_getReport, api_saveReport: api_saveReport, api_transition: api_transition,
-                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_requestEdit: api_requestEdit, api_editRequests: api_editRequests, api_ackEditRequests: api_ackEditRequests, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports };
+                api_stats: api_stats, api_audit: api_audit, api_auditView: api_auditView, api_boot: api_boot, api_requestEdit: api_requestEdit, api_editRequests: api_editRequests, api_ackEditRequests: api_ackEditRequests, api_getReports: api_getReports, api_bulkApply: api_bulkApply, api_bulkTransition: api_bulkTransition, api_remind: api_remind, api_markPrinted: api_markPrinted, api_feed: api_feed, api_pinList: api_pinList, api_adminLogin: api_adminLogin, api_health: api_health, api_overview: api_overview, api_switchList: api_switchList, api_switchUser: api_switchUser, api_setPin: api_setPin, api_resetAllPins: api_resetAllPins, api_resetPins: api_resetPins, api_purgeReports: api_purgeReports, api_featuresGet: api_featuresGet, api_featuresSet: api_featuresSet, api_ticketList: api_ticketList, api_ticketCreate: api_ticketCreate, api_ticketGet: api_ticketGet, api_ticketReply: api_ticketReply, api_ticketStatus: api_ticketStatus };
 
 /**
  * يستقبل POST بنص JSON: {"fn":"api_login","args":["اسم","رمز"]} (Content-Type: text/plain لتجنّب طلب preflight)
