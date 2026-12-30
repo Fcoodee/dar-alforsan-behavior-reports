@@ -304,6 +304,7 @@ body{padding-bottom:52px}
  #printArea>.sheet:last-child{break-after:auto;page-break-after:auto}
  @page{size:A4;margin:0}
 }
+.dt tr.ovs th,.dt tr.ovs td:not(.apc){background:#cfe0ec!important;color:#0d3047;font-weight:800;font-size:14.5px;border-top:3px solid #14577a;border-bottom:2px solid #14577a}.dt tr.ovg th,.dt tr.ovg td:not(.apc){background:#14425f!important;color:#fff;font-weight:800;font-size:15.5px;border-top:4px double #fff;border-color:#14425f}.dt tr.ovg td.apc{color:#fff;background:linear-gradient(to left,#2e9a55 var(--p,0%),#1d6b3a var(--p,0%))}
 .dt th.apc{background:#1d6b3a;color:#fff}.dt td.apc{font-weight:800;color:#14532d;border-inline:2px solid #1d6b3a;background:linear-gradient(to left,#a9dcb7 var(--p,0%),#e8f5ec var(--p,0%))}
 .gx{font-size:11px;font-weight:700;background:#fbecc8;color:#5c4306;border-radius:6px;padding:1px 6px;margin-inline-start:4px}
 .land{text-align:center;padding:26px 16px;display:flex;flex-direction:column;align-items:center}
@@ -1315,7 +1316,7 @@ function ovHtml(r,forPrint){
  const m=ovMatrix(r),pi=r&&r.period?(r.period.label||r.period.name||''):'';
  return '<div style="display:flex;align-items:center;gap:10px;margin:0 0 4px"><img src="assets/platform_logo.png" alt="" style="width:44px;height:44px;object-fit:contain"><div><div class="sub" style="margin:0;font-weight:700">منصة تقارير الأداء السلوكي</div><h3 style="margin:0">تقرير الحالة الشامل — المدرسة / المرحلة / القسم</h3></div></div><div class="sub" style="margin-bottom:8px">'+(pi?'الفترة: '+esc(pi)+' · ':'')+'أعداد التقارير فقط (لا أسماء طلاب). «أُرسلت (إجمالي)» = بانتظار الوكيل + بانتظار المدير + معتمد + صدر.</div>'+
   '<div class="wrap" style="justify-content:flex-start"><table class="dt'+(forPrint?' ovp':'')+'"><thead><tr>'+m.head.map((h,i)=>i===m.head.length-1?'<th class="apc">'+esc(h)+'</th>':'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
-  m.rows.map(x=>'<tr'+(x.k==='r'?'':' class="tot"')+'>'+x.c.map((v,i)=>i<3?'<th scope="row">'+esc(v)+'</th>':i===x.c.length-1?'<td class="apc" style="--p:'+parseInt(v)+'%">'+esc(String(v))+'</td>':'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+  m.rows.map(x=>'<tr'+(x.k==='r'?'':x.k==='s'?' class="tot ovs"':' class="tot ovg"')+'>'+x.c.map((v,i)=>i<3?'<th scope="row">'+esc(v)+'</th>':i===x.c.length-1?'<td class="apc" style="--p:'+parseInt(v)+'%">'+esc(String(v))+'</td>':'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
 function ovPdf(){
  const r=S.ov;if(!r)return;const m=ovMatrix(r),lines=[];let last='';
  m.rows.forEach(x=>{if(x.k==='r'&&x.c[0]!==last){lines.push({k:'h',t:x.c[0],b:x.b});last=x.c[0];}lines.push(x);});
