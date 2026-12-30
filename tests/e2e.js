@@ -96,7 +96,7 @@ async function dd(b,url,tag){
  await p.goto(url);await p.waitForSelector('#lf');
  ok(await p.$('#lu')===null&&await p.$('#lp')===null,tag+' لا حقول اسم مستخدم/كلمة مرور في وضع القائمة');
  const nt=await p.textContent('#ticker');
- ok(nt.includes('آخر التحديثات')&&nt.includes('12-11-2026')&&nt.includes('إطلاق النسخة v11.0')&&nt.includes('08-11-2026')&&nt.includes('اكتملت التهيئة لجميع الأقسام'),tag+' شريط التحديثات: التاريخ والتحديث تباعاً من 12-11 إلى 08-11');
+ ok(nt.includes('آخر التحديثات')&&nt.includes('12-11-2026')&&nt.includes('إطلاق النسخة v11.0')&&nt.includes('09-11-2026')&&nt.includes('اكتملت تهيئة قواعد بيانات الأقسام'),tag+' شريط التحديثات: التاريخ والتحديث تباعاً من 12-11 إلى 09-11');
  const tk=async()=>p.evaluate(()=>{const e=document.getElementById('ticker'),t=document.getElementById('tkt');return{top:Math.round(e.getBoundingClientRect().top),x:t.getBoundingClientRect().left,anim:getComputedStyle(t).animationName,state:getComputedStyle(t).animationPlayState,dur:getComputedStyle(t).animationDuration,h:Math.round(e.getBoundingClientRect().height)};});
  let k1=await tk();await p.waitForTimeout(500);let k2=await tk();
  ok(k1.top<=1&&k1.h<=60&&k1.anim==='tkmove'&&k1.state==='running'&&k1.x!==k2.x,tag+' شريط التحديثات أعلى الصفحة ومتحرك بلا توقف ('+Math.round(k1.x)+'→'+Math.round(k2.x)+'، المدة '+k1.dur+')');
