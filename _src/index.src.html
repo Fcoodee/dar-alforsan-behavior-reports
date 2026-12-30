@@ -1159,7 +1159,7 @@ function actionsHtml(){
  if(needR)reason='<input id="reason" placeholder="سبب الإعادة (مطلوب عند الإعادة)" value="'+esc(S.reason)+'" aria-label="سبب الإعادة" style="flex:1 1 200px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px">';
  if(u==='counselor'&&['APPROVED','PUBLISHED'].includes(st)){const dp=femUser()?'الوكيلة':'الوكيل';
   out.push('<button class="btn" id="reqEdit" type="button" style="border-color:#b9770e;color:#7a4b00">طلب تعديل</button>');
-  reason='<input id="editNote" maxlength="300" placeholder="ملاحظة ل'+dp+' (اختيارية): ما المطلوب تعديله؟" value="'+esc(S.editNote||'')+'" aria-label="ملاحظة طلب التعديل" style="flex:1 1 220px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px"><div class="sub" style="flex:1 1 100%;margin:0">يعود التقرير إلى المسودة فوراً دون انتظار موافقة '+dp+'، ويصله إشعار باسم الطالب وصفه وقسمه.</div>';}
+  reason='<input id="editNote" maxlength="300" placeholder="ملاحظة ل'+dp+' المرحلة (اختيارية): توضح أسباب التعديل" value="'+esc(S.editNote||'')+'" aria-label="ملاحظة طلب التعديل" style="flex:1 1 220px;min-height:44px;border:1px solid #9fb0bd;border-radius:8px;padding:0 12px"><div class="sub" style="flex:1 1 100%;margin:0">يعود التقرير إلى المسودة فوراً دون انتظار موافقة '+dp+'، ويصله إشعار باسم الطالب وصفه وقسمه.</div>';}
  if(S.saveFail)out.unshift('<button class="btn pri" id="retrySave" type="button" style="background:#a02020">إعادة محاولة الحفظ</button>');
  return '<div class="row">'+out.join('')+reason+'</div>';
 }
