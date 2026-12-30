@@ -274,7 +274,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await login('وكيل المتوسط', ''); await p.waitForSelector('.hero');
   ok((await p.textContent('.hero .pl.act b')) === '0' && (await p.$$eval('[data-cls]', e => e.every(x => /المتوسط/.test(x.textContent)))), 'وكيل المتوسط معزول عن الابتدائي');
   // المراسلة (v12.1.79): واجهة المستخدم العادي (وكيل المتوسط): زر المراسلة، طلب جديد، متابعة الحالة
-  { ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textContent('#tkOpen')), 'المراسلة: زر «مراسلة الإدارة» ظاهر للمستخدم');
+  { if (process.env.SHOT) await p.locator('header.hero').screenshot({ path: process.env.SHOT + '/hdr_dep.png' });
+ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textContent('#tkOpen')), 'المراسلة: زر «مراسلة الإدارة» ظاهر للمستخدم');
     await p.click('#tkOpen'); await p.waitForSelector('#tkNew');
     ok(/لا توجد طلبات بعد/.test(await p.textContent('#tkBody')), 'المراسلة: قائمة فارغة في البداية');
     await p.click('#tkNew'); await p.waitForSelector('#tkText');
@@ -519,7 +520,8 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
   // لوحة الخصائص والمراسلة (v12.1.79): واجهة مدير النظام
-  { await pp.click('#t-feat'); await pp.waitForSelector('#featBody .fc'); if (process.env.SHOT) await pp.locator('#featDlg').screenshot({ path: process.env.SHOT + '/feat.png' });
+  { if (process.env.SHOT) await pp.locator('header.hero').screenshot({ path: process.env.SHOT + '/hdr_admin.png' });
+    await pp.click('#t-feat'); await pp.waitForSelector('#featBody .fc'); if (process.env.SHOT) await pp.locator('#featDlg').screenshot({ path: process.env.SHOT + '/feat.png' });
     ok((await pp.$$('#featBody .fc')).length === 6 && /لوحة الخصائص/.test(await pp.textContent('#featBody')), 'لوحة الخصائص: ست ميزات بإعدادات الدور والفرع');
     const sv = async (id, fn) => { await pp.evaluate(([id, fn]) => { const c = document.querySelector('#featBody [data-fid="' + id + '"]'); c.querySelector('[data-foff]').checked = fn; document.querySelector('#featMsg').textContent = ''; c.querySelector('[data-fsave]').click(); }, [id, fn]); await pp.waitForFunction(() => /حُفظ إعداد/.test(document.querySelector('#featMsg').textContent)); };
     await sv('request_edit', true);

@@ -137,6 +137,19 @@ header.hero>*{position:relative}header.hero>.emb{position:absolute}
 .hero .ctl .badge{background:rgba(255,255,255,.2);color:#fff}
 .hero .ctl select,.hero .ctl .btn{color:var(--ink)}
 .hero .ctl label{color:#d6ecf7}
+/* شارات وأزرار الشريط العلوي: نص داكن على خلفية فاتحة (كان يرث الأبيض من الترويسة فلا يُقرأ) */
+.hero .ctl .pl{background:#fff;color:#14425f;border:1.5px solid #fff;font-size:13.5px;font-weight:700;padding:3px 12px;line-height:1.7}
+.hero .ctl .pl b{color:#0d3047;font-size:14.5px}
+.hero .ctl button.pl{cursor:pointer;font-family:inherit}
+.hero .ctl .pl.ok{background:#dcf3e2;color:#14532d;border-color:#b9d3bf}.hero .ctl .pl.act{background:#fff1c9;color:#5c4306;border-color:#e3cf9a}
+.hero .ctl .pl.alert{background:#fff3cd;color:#7a4b00;border:2px solid #d99a1e;font-weight:800}
+.hero .ctl .pl.msg{background:#7cc4e4;color:#08283b;border-color:#fff;font-weight:800}.hero .ctl .pl.msg b{background:#08283b;color:#fff;border-radius:999px;padding:0 7px;margin-inline-start:4px}
+.hero .ctl .pl.msg.alert{background:#fff3cd;color:#7a4b00;border:2px solid #d99a1e}.hero .ctl .pl.msg.alert b{background:#d99a1e;color:#fff}
+.hero .ctl .tsw,.hero .ctl .tsw span{color:#6b3f00}.hero .ctl label.tsw{background:#fff4df}
+/* زر تقرير الحالة الشامل: لون مميّز عن بقية الأزرار */
+#ovTop,#t-overview{background:linear-gradient(135deg,#ffd166,#f4a300)!important;color:#3d2600!important;border:2px solid #fff!important;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+#ovTop:hover,#t-overview:hover{filter:brightness(1.06)}
+
 
 
 .ub{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
@@ -1032,8 +1045,8 @@ const tkRoleLine=x=>esc(x.byName||'')+' · '+esc(ROLE_AR[x.role]||x.role||'')+(x
 const tkPill=u=>{if(B.isMock||!B.ticketList)return '';const n=S.tkOpen||0;
  if(u.role==='admin')return n>0?'<button class="pl alert" id="tkOpen" type="button" aria-label="طلبات ملاحظات جديدة"><b>'+n+'</b> طلبات جديدة</button>':'';
  if(!feat('messages'))return '';
- return '<button class="pl'+(n?' alert':'')+'" id="tkOpen" type="button" aria-label="المراسلة مع مدير النظام">✉ مراسلة الإدارة'+(n?' <b>'+n+'</b>':'')+'</button>';};
-function syncTkPill(){const n=S.tkOpen||0,b=$('#tkOpen');if(b&&S.user&&S.user.role!=='admin'){b.className='pl'+(n?' alert':'');b.innerHTML='✉ مراسلة الإدارة'+(n?' <b>'+n+'</b>':'');}
+ return '<button class="pl msg'+(n?' alert':'')+'" id="tkOpen" type="button" aria-label="المراسلة مع مدير النظام">✉ مراسلة الإدارة'+(n?' <b>'+n+'</b>':'')+'</button>';};
+function syncTkPill(){const n=S.tkOpen||0,b=$('#tkOpen');if(b&&S.user&&S.user.role!=='admin'){b.className='pl msg'+(n?' alert':'');b.innerHTML='✉ مراسلة الإدارة'+(n?' <b>'+n+'</b>':'');}
  const sb=$('#tkB');if(sb){sb.hidden=!n;sb.textContent=n||'';}}
 let _tkTimer=null;
 function startTkPoll(){clearInterval(_tkTimer);if(!S.user||B.isMock||!B.ticketListQ||(S.user.role!=='admin'&&!feat('messages')))return;
