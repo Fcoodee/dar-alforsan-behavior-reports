@@ -374,7 +374,7 @@ body{padding-bottom:52px}
 <script>
 'use strict';
 /* ═════════ قواعد العمل (مطابقة لـ apps-script/Code.gs) ═════════ */
-const VERSION='v12.2.0';
+const VERSION='v12.1.79';
 /* العام الدراسي: يُذكر دائماً بالهجري والميلادي معاً. الميلادي مشتق من الهجري (تقريبي للسنة) */
 const toAr=t=>String(t).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const yearG=()=>String(DEMO.year).split('-').map(h=>Math.floor(+h*0.970229+621.574)).join('-');
@@ -528,7 +528,7 @@ const S={user:null,students:[],lib:[],cls:null,cur:null,items:[],status:'NONE',p
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const L=c=>'<bdi>'+esc(c)+'</bdi>';
-const feat=id=>!(S.user&&S.user.features&&S.user.features[id]===false); // مفاتيح الخصائص (v12.2.0): الخادم هو المنفِّذ، والواجهة تُخفي الزر فقط
+const feat=id=>!(S.user&&S.user.features&&S.user.features[id]===false); // مفاتيح الخصائص (v12.1.79): الخادم هو المنفِّذ، والواجهة تُخفي الزر فقط
 const fmtDate=(loc,o)=>{try{return new Intl.DateTimeFormat(loc,Object.assign({timeZone:'Asia/Riyadh'},o)).format(new Date());}catch(e){return '';}};
 function clockHtml(){return ''+(h=>h?'<span>'+h+'</span>':'')(fmtDate('ar-SA-u-ca-islamic-umalqura-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+(g=>g?'<span>الموافق '+g+'م</span>':'')(fmtDate('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',year:'numeric'}))+'<span style="font-weight:800">'+fmtDate('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',hour12:true})+'</span><span dir="ltr" style="opacity:.8" id="ver">'+VERSION+verNote()+'</span>';}
 function verNote(){const u=typeof S!=='undefined'&&S.user;return u&&u.role==='admin'&&!B.isMock?(u.version?(u.version===VERSION?'':' · الخادم '+u.version):' · الخادم قديم'):'';}
@@ -632,7 +632,7 @@ const Auth=(()=>{
 })();
 const todayStr=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).replace(/\//g,'-');
 const UPDATES=[ // [التاريخ، التحديث] — الأحدث أولاً
- ["30-12-2026","v12.2.0: مراسلة مدير النظام لإرسال الملاحظات والتحسينات وطلبات الترقية ومتابعة حالتها (جديد ← تحت المراجعة ← جاري العمل ← تم)، ولوحة خصائص لمدير النظام لتفعيل الميزات أو إيقافها بحسب الدور والفرع."],
+ ["30-12-2026","v12.1.79: مراسلة مدير النظام لإرسال الملاحظات والتحسينات وطلبات الترقية ومتابعة حالتها (جديد ← تحت المراجعة ← جاري العمل ← تم)، ولوحة خصائص لمدير النظام لتفعيل الميزات أو إيقافها بحسب الدور والفرع."],
  ["16-12-2026","طباعة المحدد: طباعة تقارير عدة طلاب (المعتمد/الصادر) في نافذة واحدة بصفحة لكل طالب، مع «طباعة كل المعتمد في مرحلتي» ودفعات 60، وعلامة «صدر · بانتظار الطباعة / طُبع» تُسجَّل بتأكيدك."],
  ["16-12-2026","إطلاق النسخة v12.1.22: استيراد السلامة بنات، وإضافة التوقيعات والختم (تظهر بعد الاعتماد فقط)، ومراقبة المدير والتذكير، وحالة «صدر»."],
  ["16-12-2026","«صدر» بدل «نشر»: الموجه أو الوكيل يصدّر التقرير المعتمد، والمدير/المديرة للمتابعة (إعادة للوكيل بسبب، وتذكير الوكيل)"],

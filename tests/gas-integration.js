@@ -245,7 +245,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(await p.evaluate(() => { const l = document.querySelector('link[rel=icon]'); return !!l && /^data:image\/png;base64,/.test(l.href) && !!document.querySelector('link[rel=apple-touch-icon]'); }), 'أيقونة الصفحة (favicon) موجودة ومضمّنة، وأيقونة الجوال');
   ok((await p.textContent('#ticker')).includes('إطلاق النسخة v11.1') && (await p.textContent('#ticker')).includes('05-12-2026'), 'شريط التحديثات: إطلاق النسخة v11.1 بتاريخ 05-12-2026');
   ok((await p.$('form.add')) === null && (await p.$('input[data-draft]')) === null, 'v11.0: لا حقول لإضافة عبارات إضافية');
-  ok((await p.textContent('#ver')).includes('v12.2.0'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
+  ok((await p.textContent('#ver')).includes('v12.1.79'), 'رقم الإصدار v12.1.35 ظاهر في الشريط السفلي');
   const cust = await p.evaluate(async () => { try { await B.saveReport(S.cur, [{ category: 'strength', text: 'عبارة من خارج المكتبة' }]); return 'accepted'; } catch (e) { return e.message; } });
   ok(cust.includes('غير متاحة'), 'الخادم يرفض أي عبارة خارج المكتبة: ' + cust);
   ok(shAr.includes('color:#308DB8') && shEn.includes('color:#6E289B') && shSp.includes('color:#0095C7'), 'لون اسم الطالب وفصله بلون شعار القسم (الأهلي/الدبلوما/التربية الخاصة)');
@@ -273,7 +273,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.click('[data-stu="' + id + '"]'); await p.waitForTimeout(300); await p.click('[data-go=APPROVED]'); await p.waitForTimeout(500);
   await login('وكيل المتوسط', ''); await p.waitForSelector('.hero');
   ok((await p.textContent('.hero .pl.act b')) === '0' && (await p.$$eval('[data-cls]', e => e.every(x => /المتوسط/.test(x.textContent)))), 'وكيل المتوسط معزول عن الابتدائي');
-  // المراسلة (v12.2.0): واجهة المستخدم العادي (وكيل المتوسط): زر المراسلة، طلب جديد، متابعة الحالة
+  // المراسلة (v12.1.79): واجهة المستخدم العادي (وكيل المتوسط): زر المراسلة، طلب جديد، متابعة الحالة
   { ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textContent('#tkOpen')), 'المراسلة: زر «مراسلة الإدارة» ظاهر للمستخدم');
     await p.click('#tkOpen'); await p.waitForSelector('#tkNew');
     ok(/لا توجد طلبات بعد/.test(await p.textContent('#tkBody')), 'المراسلة: قائمة فارغة في البداية');
@@ -515,7 +515,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     { const before = await pp.textContent('#audAt'); await pp.waitForTimeout(1100); await pp.click('#audRef'); await pp.waitForFunction(b => document.querySelector('#audAt') && document.querySelector('#audAt').textContent !== b, before, { timeout: 15000 }); ok(await pp.isVisible('#auditBody .atabs'), 'سجل التدقيق: زر «تحديث» يجلب الأحداث دون إغلاق النافذة'); }
     await pp.click('[data-at="rep"]'); await pp.waitForTimeout(500); ok((await pp.textContent('#auditBody')).includes('حصيلة يومية'), 'تبويب حركة التقارير: حصيلة يومية'); }
   await pp.click('#auditDlg button:has-text("إغلاق")');
-  // لوحة الخصائص والمراسلة (v12.2.0): واجهة مدير النظام
+  // لوحة الخصائص والمراسلة (v12.1.79): واجهة مدير النظام
   { await pp.click('#t-feat'); await pp.waitForSelector('#featBody .fc'); if (process.env.SHOT) await pp.locator('#featDlg').screenshot({ path: process.env.SHOT + '/feat.png' });
     ok((await pp.$$('#featBody .fc')).length === 6 && /لوحة الخصائص/.test(await pp.textContent('#featBody')), 'لوحة الخصائص: ست ميزات بإعدادات الدور والفرع');
     const sv = async (id, fn) => { await pp.evaluate(([id, fn]) => { const c = document.querySelector('#featBody [data-fid="' + id + '"]'); c.querySelector('[data-foff]').checked = fn; document.querySelector('#featMsg').textContent = ''; c.querySelector('[data-fsave]').click(); }, [id, fn]); await pp.waitForFunction(() => /حُفظ إعداد/.test(document.querySelector('#featMsg').textContent)); };
@@ -817,7 +817,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   ok(__api.api_ackEditRequests(D, []).open === 0 && __api.api_boot(D).editOpen === 0, 'تم الاطلاع على الكل: العدّاد صفر');
   ok(/EDIT_REQUEST/.test(JSON.stringify(__api.api_audit(T('مدير النظام', '864209')).filter(a => a.action === 'EDIT_REQUEST'))), 'التدقيق يسجّل EDIT_REQUEST');
 }
-// مفاتيح الخصائص (v12.2.0): الإنفاذ في الخادم بحسب الدور والفرع، ومدير النظام لا يتأثر
+// مفاتيح الخصائص (v12.1.79): الإنفاذ في الخادم بحسب الدور والفرع، ومدير النظام لا يتأثر
 { const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
   const A = T('مدير النظام', '864209'), C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), M = T('مدير المدرسة', '482916');
   const all = __api.api_featuresGet(A); ok(all.features.length === 6 && all.features.every(f => !f.off && !f.r.length && !f.b.length), 'الخصائص: كلها مفعّلة افتراضياً');
@@ -843,7 +843,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   __api.api_featuresSet(A, 'overview', {}); __api.api_featuresSet(A, 'bulk_actions', {});
   ok(__api.api_featuresGet(A).features.every(f => !f.off && !f.r.length && !f.b.length) && JSON.stringify(__api.api_audit(A).filter(a => a.action === 'FEATURE_SET')).includes('FEATURE_SET'), 'الخصائص: عادت كلها مفعّلة، والتدقيق يسجّل FEATURE_SET');
 }
-// مراسلة مدير النظام (v12.2.0): الطلبات والحالات والردود والعدّادات
+// مراسلة مدير النظام (v12.1.79): الطلبات والحالات والردود والعدّادات
 { const T = (u, p) => __api.api_login(u, p).token, err = f => { try { f(); return ''; } catch (e) { return e.message; } };
   const A = T('مدير النظام', '864209'), C = T('موجه الابتدائي', '1111'), D = T('وكيل الابتدائي', '2222'), SECRET = 'تحتاج الواجهة زر تصدير إضافي للطلاب';
   const n0 = __api.api_ticketList(A).list.length, o0 = __api.api_ticketList(A).open;
