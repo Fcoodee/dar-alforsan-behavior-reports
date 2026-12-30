@@ -1095,7 +1095,7 @@ function renderEditReq(){
  const fp=ED_G.filter(([g])=>edOpts(g).length>1).map(([g,t])=>'<div class="edf"><b>'+t+':</b>'+edOpts(g).map(v=>'<button type="button" class="btn fch" data-fg="'+g+'" data-fv="'+esc(v)+'" aria-pressed="'+(EDS.f[g].includes(v))+'">'+esc(edLbl(g,v))+'</button>').join('')+'</div>').join('');
  const fmt=t=>String(t||'').replace('T',' ').slice(0,16);
  b.innerHTML='<h3 style="margin:0 0 6px">طلبات تعديل التقارير</h3><div class="sub" style="margin:0 0 8px">طلبات من '+(fem?'الموجهة':'الموجه')+' لتعديل تقارير بعد اعتمادها أو تصديرها. عاد كل تقرير إلى المسودة، وتنتظر إعادة إرساله للاعتماد.</div>'+
-  (fp?'<div class="edfp" role="group" aria-label="تصفية الطلبات">'+fp+(edFilterOn()?'<button type="button" class="btn" id="edFClr">مسح التصفية</button>':'')+'</div>':'')+'<div class="row" style="margin-bottom:6px"><span class="sub">غير المقروء: <b>'+open+'</b> من '+rows.length+(edFilterOn()?' (المعروض بعد التصفية من '+EDS.rows.length+')':'')+'</span>'+(open?'<button class="btn" id="edAckAll" type="button">'+(edFilterOn()?'تم الاطلاع على المعروض':'تم الاطلاع على الكل')+'</button>':'')+'<button class="btn" id="edRefresh" type="button">تحديث</button>'+(rows.length?'<button class="btn" id="edPdf" type="button" title="طباعة قائمة الطلبات أو حفظها PDF بهوية التقارير مع التاريخ والوقت">🖨 طباعة / PDF</button>':'')+'</div>'+
+  (fp?'<div class="edfp" role="group" aria-label="تصفية الطلبات">'+fp+(edFilterOn()?'<button type="button" class="btn" id="edFClr">مسح التصفية</button>':'')+'</div>':'')+'<div class="row" style="margin-bottom:6px"><span class="sub">غير المقروء: <b>'+open+'</b> من '+rows.length+(edFilterOn()?' (المعروض بعد التصفية من '+EDS.rows.length+')':'')+'</span>'+(open?'<button class="btn" id="edAckAll" type="button">'+(edFilterOn()?'تم الاطلاع على المعروض':'تم الاطلاع على الكل')+'</button>':'')+'<button class="btn" id="edRefresh" type="button">تحديث</button>'+(rows.length?'<button class="btn" id="edPdf" type="button" title="طباعة قائمة الطلبات بهوية التقارير مع التاريخ والوقت">🖨 طباعة</button><button class="btn" id="edPdfDl" type="button" title="تنزيل القائمة ملف PDF بهوية التقارير مع التاريخ والوقت">⬇ تحميل PDF</button>':'')+'</div>'+
   '<div class="bl">'+(rows.length?rows.map(x=>'<div class="erq'+(x.seen?' seen':'')+'"><div class="erh"><b>'+esc(x.name_en&&/diploma|دبلوما/i.test(x.department)?x.name_en:x.name)+'</b><span class="gc">'+L(x.classLabel)+'</span><span class="gc">'+esc(x.department)+'</span><span class="gc">'+esc(STAGE_AR[x.stage]||x.stage)+'</span></div>'+
    '<div class="sub" style="margin:2px 0">كان '+(FROM_AR[x.fromStatus]||esc(x.fromStatus))+(x.wasPrinted?' وسبق طباعته':'')+' · طلب '+esc(x.byName||'')+' · '+esc(fmt(x.ts))+'</div>'+
    (x.note?'<div class="ern">'+esc(x.note)+'</div>':'<div class="sub">بلا ملاحظة.</div>')+
@@ -1104,10 +1104,10 @@ function renderEditReq(){
  b.querySelectorAll('[data-ack]').forEach(x=>x.onclick=()=>edAck([x.dataset.ack]));
  b.querySelectorAll('[data-fg]').forEach(x=>x.onclick=()=>{const a=EDS.f[x.dataset.fg],v=x.dataset.fv,i=a.indexOf(v);if(i<0)a.push(v);else a.splice(i,1);renderEditReq();});
  const fc=$('#edFClr');if(fc)fc.onclick=()=>{EDS.f={b:[],d:[],s:[]};renderEditReq();};
- const aa=$('#edAckAll');if(aa)aa.onclick=()=>edAck(edFilterOn()?rows.filter(x=>!x.seen).map(x=>x.id):[]);const rf=$('#edRefresh');if(rf)rf.onclick=()=>edLoad();const pf=$('#edPdf');if(pf)pf.onclick=edPdf;}
+ const aa=$('#edAckAll');if(aa)aa.onclick=()=>edAck(edFilterOn()?rows.filter(x=>!x.seen).map(x=>x.id):[]);const rf=$('#edRefresh');if(rf)rf.onclick=()=>edLoad();const pf=$('#edPdf');if(pf)pf.onclick=()=>edPdf();const pd=$('#edPdfDl');if(pd)pd.onclick=()=>edPdf(true);}
 async function edLoad(){try{const r=await B.editRequests();EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='';EDS.kind='';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
 async function edAck(ids){try{const r=await B.ackEdit(ids);EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='تم تسجيل الاطلاع.';EDS.kind='ok';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
-function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التقارير بهوية تقارير المنصة. الترويسة في الصفحة الأولى فقط، والتذييل (رموز التواصل) في الصفحة الأخيرة فقط؛ التقسيم بقياس ارتفاع الصفوف الفعلي لا بالتقدير.
+function edPdf(dl){ // طباعة/PDF لقائمة طلبات تعديل التقارير بهوية تقارير المنصة. الترويسة في الصفحة الأولى فقط، والتذييل (رموز التواصل) في الصفحة الأخيرة فقط؛ التقسيم بقياس ارتفاع الصفوف الفعلي لا بالتقدير.
  const rows=edVis();if(!rows.length)return;
  const fmt=t=>String(t||'').replace('T',' ').slice(0,16),fem=femUser(),who=esc(S.user.name||''),stamp=esc(printStamp(false));
  const nm=x=>x.name_en&&/diploma|دبلوما/i.test(x.department)?x.name_en:x.name;
@@ -1117,8 +1117,8 @@ function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التق�
   '<td class="nt">'+(x.note?esc(x.note):'<span>بلا ملاحظة</span>')+'</td><td>'+(x.seen?'✓':'—')+'</td></tr>';
  const THEAD='<thead><tr><th style="width:26px">م</th><th style="width:150px">الطالب والصف</th><th style="width:88px">القسم والمرحلة</th><th style="width:76px">كان التقرير</th><th style="width:104px">مقدّم الطلب والوقت</th><th>الملاحظة</th><th style="width:46px">الاطلاع</th></tr></thead>';
  const tbl=body=>'<table>'+THEAD+'<tbody>'+body+'</tbody></table>';
- const brand=(cont)=>'<div class="ph"><img src="assets/platform_logo.png" alt=""><div><div class="pn">منصة تقارير الأداء السلوكي</div><h2>طلبات تعديل التقارير'+(cont?' <small>(تابع)</small>':'')+'</h2></div></div><div class="sub">'+(scope?esc(scope)+' · ':'')+esc(yearBoth(false))+'</div>';
- const intro='<p>طلبات '+(fem?'الموجهات':'الموجهين')+' لتعديل تقارير بعد اعتمادها أو تصديرها؛ عاد كل تقرير إلى المسودة وينتظر إعادة إرساله للاعتماد. عدد الطلبات: <b>'+rows.length+'</b> · لم يُطّلع عليها: <b>'+unread+'</b>.'+(edFilterOn()?'<br><b>التصفية:</b> '+esc(edFilterText())+'.':'')+'</p>';
+ const brand=(cont)=>'<div class="ph"><img src="assets/platform_logo.png" alt=""><div><div class="pn">منصة تقارير الأداء السلوكي</div><h2>طلبات تعديل التقارير'+(cont?' <small>(تابع)</small>':'')+'</h2></div></div><div class="sub">'+(scope?esc(scope)+' · ':'')+esc(yearBoth(false))+'<br><span class="for">مخصّص لـ: '+(edFilterOn()?esc(edFilterText()):'كل المدارس والأقسام والمراحل')+'</span></div>';
+ const intro='<p>طلبات '+(fem?'الموجهات':'الموجهين')+' لتعديل تقارير بعد اعتمادها أو تصديرها؛ عاد كل تقرير إلى المسودة وينتظر إعادة إرساله للاعتماد. عدد الطلبات: <b>'+rows.length+'</b> · لم يُطّلع عليها: <b>'+unread+'</b>.'+'</p>';
  const css='@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:"Tajawal","Segoe UI","SF Arabic","Noto Sans Arabic",Tahoma,sans-serif;color:#16222d}'+
   '.pg{position:relative;width:794px;height:1122px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}'+
   '.fr{position:absolute;left:32px;top:32px;right:32px;bottom:33px;border:3px solid #1b1b1b}'+
@@ -1126,7 +1126,7 @@ function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التق�
   '.wm{position:absolute;left:0;top:0;width:794px;height:1022px;overflow:hidden}.wm img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.08}'+
   '.body{position:absolute;left:0;right:0;padding:0 46px;display:flex;flex-direction:column;gap:8px}.m{width:794px;padding:0 46px;display:flex;flex-direction:column;gap:8px}'+
   '.ph{display:flex;align-items:center;justify-content:center;gap:14px}.ph img{width:62px;height:62px;object-fit:contain}.ph .pn{font-size:14px;font-weight:700;color:#8a3b6b;text-align:right}.ph h2{text-align:right}h2 small{font-size:14px;color:#4a5b69;font-weight:700}'+
-  'h2{margin:0;text-align:center;font-size:22px;font-weight:800;color:#14577a}.sub{text-align:center;font-size:14px;font-weight:700;color:#8a3b6b}p{margin:0;font-size:12px;line-height:1.65;text-align:justify;font-weight:500;color:#101c27}'+
+  'h2{margin:0;text-align:center;font-size:22px;font-weight:800;color:#14577a}.sub{text-align:center;font-size:14px;font-weight:700;color:#8a3b6b}.sub .for{display:inline-block;margin-top:3px;font-size:13px;color:#14425f;background:#eef4f8;border:1px solid #c9d6df;border-radius:8px;padding:2px 10px}p{margin:0;font-size:12px;line-height:1.65;text-align:justify;font-weight:500;color:#101c27}'+
   'table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}th{background:#14577a;color:#fff;padding:5px 3px;font-weight:800;text-align:center;border:1px solid #14577a;font-size:11px;line-height:1.3}td{padding:5px 4px;border:1px solid #9fb0bd;text-align:center;vertical-align:middle;line-height:1.45;overflow-wrap:anywhere}'+
   'tbody tr:nth-child(even) td{background:rgba(20,87,122,.05)}td span{color:#4a5b69;font-size:10.5px}td.nm{text-align:right}td.nm b{color:#14425f}td.nt{text-align:right;font-weight:500}'+
   '.foot{display:flex;justify-content:space-between;font-size:12px;color:#4a5b69}.ps{text-align:center;font-size:11px;color:#4a5b69}.pgn{position:absolute;left:46px;right:46px;top:1050px;display:flex;justify-content:space-between;font-size:10.5px;color:#4a5b69}';
@@ -1148,9 +1148,24 @@ function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التق�
     (last?'':'<div class="pgn"><span>'+stamp+'</span><span>صفحة '+(n+1)+' من '+N+'</span></div>')+'</section>';}).join('');
   f.dataset.pages=N;
  };
- const go=()=>{try{build();}catch(e){}try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}setTimeout(()=>f.remove(),5000);};
+ const go=()=>{try{build();}catch(e){}
+  if(dl){edDownload(f,css,rows.length);return;}
+  try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}setTimeout(()=>f.remove(),5000);};
  const imgs=[...d.images].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.onload=im.onerror=r;}));
  Promise.race([Promise.all(imgs.concat([d.fonts?d.fonts.ready:Promise.resolve()])),new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(go,250));}
+async function edDownload(f,css,n){ // تحميل PDF فعلي (بلا نافذة طباعة): كل صفحة تُرسم صورة ثم تُجمع في ملف واحد
+ try{
+  const d=f.contentDocument,secs=[...d.querySelectorAll('section.pg')];
+  let c=css;for(const m of [...new Set([...css.matchAll(/url\((assets\/[^)]+)\)/g)].map(x=>x[1]))])c=c.split('url('+m+')').join('url('+await Exp.dataUrl(m)+')');
+  c=c.replace(/@page\{[^}]*\}/,'');
+  await Busy.run(async()=>{
+   const js=[];Busy.set('تجهيز ملف PDF',0,secs.length);
+   for(let i=0;i<secs.length;i++){const sec=secs[i].cloneNode(true);sec.style.cssText='width:794px;height:1122px';js.push(await Exp.toJpeg(sec.outerHTML,c));Busy.set('تجهيز ملف PDF',i+1,secs.length);}
+   const t=new Date(),z=x=>String(x).padStart(2,'0');
+   Exp.save(new Blob([Exp.pdfN(js)],{type:'application/pdf'}),'edit-requests-'+t.getFullYear()+z(t.getMonth()+1)+z(t.getDate())+'-'+z(t.getHours())+z(t.getMinutes())+'.pdf');
+  },'تجهيز ملف PDF');
+ }catch(e){const m=$('#edMsg');if(m){m.textContent=e.message||'تعذّر إنشاء الملف. جرّب زر الطباعة ثم «حفظ كـ PDF».';m.className='bmsg err';}}
+ setTimeout(()=>f.remove(),1000);}
 function syncEditPill(){const b=$('#editReqOpen');if(b){const n=S.editOpen||0;b.className='pl'+(n?' alert':'');const i=b.querySelector('b');if(i)i.textContent=n;}}
 async function openEditReq(){EDS.msg='';renderEditReq();openDlg($('#editReqDlg'));await edLoad();}
 /* تحديث العدّاد دورياً للوكيل/المدير دون إعادة رسم الصفحة (إلا إذا ظهر الزر لأول مرة) */
@@ -1736,10 +1751,10 @@ const Exp=(()=>{
  async function dataUrl(path){if(imgs[path])return imgs[path];const u=(window.__ASSETS&&window.__ASSETS[path])||path;const b=await(await fetch(u)).blob();
   return imgs[path]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b);});}
  async function inline(html){const ps=[...new Set([...html.matchAll(/src="(assets\/[^"]+)"/g)].map(m=>m[1]))];for(const p of ps)html=html.split('src="'+p+'"').join('src="'+await dataUrl(p)+'"');return html;}
- async function toJpeg(html){
+ async function toJpeg(html,cssOv){
   const tmp=document.createElement('div');tmp.innerHTML=await inline(html);
   const xml=new XMLSerializer().serializeToString(tmp.firstElementChild);
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W*SC+'" height="'+H*SC+'" viewBox="0 0 '+W+' '+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml" style="width:'+W+'px;height:'+H+'px"><style><![CDATA['+cssText()+']]></style>'+xml+'</div></foreignObject></svg>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W*SC+'" height="'+H*SC+'" viewBox="0 0 '+W+' '+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml" style="width:'+W+'px;height:'+H+'px"><style><![CDATA['+(cssOv!=null?cssOv:cssText())+']]></style>'+xml+'</div></foreignObject></svg>';
   const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=()=>rej(new Error('تعذر رسم التقرير في هذا المتصفح.'));im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
   const cv=document.createElement('canvas');cv.width=W*SC;cv.height=H*SC;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0);
   const blob=await new Promise((res,rej)=>{try{cv.toBlob(b=>b?res(b):rej(new Error('تعذر إنشاء الصورة.')),'image/jpeg',0.92);}catch(e){rej(new Error('هذا المتصفح لا يسمح بالتصدير؛ استخدم Chrome أو Edge.'));}});
@@ -1755,6 +1770,19 @@ const Exp=(()=>{
   const c='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';obj(5,'<</Length '+c.length+'>>\nstream\n'+c+'\nendstream');
   const xr=off;push('xref\n0 6\n0000000000 65535 f \n');for(let n=1;n<=5;n++)push(String(offs[n]).padStart(10,'0')+' 00000 n \n');
   push('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF\n');
+  const out=new Uint8Array(off);let q=0;parts.forEach(u=>{out.set(u,q);q+=u.length;});return out;}
+ function pdfN(js){ // PDF متعدد الصفحات: صورة JPEG لكل صفحة A4
+  const enc=new TextEncoder(),parts=[],offs=[],n=js.length;let off=0;
+  const push=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);off+=u.length;};
+  push(new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10]));
+  const obj=(k,body)=>{offs[k]=off;push(k+' 0 obj\n');push(body);push('\nendobj\n');};
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,'<</Type/Pages/Kids['+js.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']/Count '+n+'>>');
+  js.forEach((j,i)=>{const pg=3+i*3,im=pg+1,ct=pg+2,c='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+   obj(pg,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 '+im+' 0 R>>>>/Contents '+ct+' 0 R>>');
+   offs[im]=off;push(im+' 0 obj\n<</Type/XObject/Subtype/Image/Width '+j.w+'/Height '+j.h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+j.bytes.length+'>>\nstream\n');push(j.bytes);push('\nendstream\nendobj\n');
+   obj(ct,'<</Length '+c.length+'>>\nstream\n'+c+'\nendstream');});
+  const tot=3+n*3,xr=off;push('xref\n0 '+tot+'\n0000000000 65535 f \n');for(let k=1;k<tot;k++)push(String(offs[k]).padStart(10,'0')+' 00000 n \n');
+  push('trailer\n<</Size '+tot+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF\n');
   const out=new Uint8Array(off);let q=0;parts.forEach(u=>{out.set(u,q);q+=u.length;});return out;}
  const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};
@@ -1784,7 +1812,7 @@ const Exp=(()=>{
   else{blob=new Blob([zip(files)],{type:'application/zip'});name='reports-'+stamp+'.zip';}
   if(download)save(blob,name);
   return{count:files.length,skipped,blob,name,files};}
- return{run,zip,pdf,toJpeg};
+ return{run,zip,pdf,pdfN,toJpeg,dataUrl,save};
 })();
 
 /* ═════════ إجراءات جماعية: تطبيق عبارات موحّدة على مجموعة + تصدير PDF لكل طالب ═════════ */
