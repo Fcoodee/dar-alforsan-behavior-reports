@@ -12,7 +12,7 @@
  * لا يحتوي هذا الملف أي بيانات طلاب أو رموز دخول. البيانات تُدخل في الشيت فقط.
  */
 
-var VERSION = 'v12.1.79';
+var VERSION = 'v12.1.80';
 var YEAR = '1448-1449';
 // الفترات: دورتان في كل فصل دراسي. الفترة الحالية تُضبط من ورقة Config (المفتاح «الفترة الحالية»)؛ الافتراضي S1P1.
 // issue = تاريخ إصدار التقرير الافتراضي (ISO) وفق التقويم الرسمي لوزارة التعليم 1448: S1P1 آخر يوم قبل إجازة الخريف (الخميس 19-11-2026)، S1P2 آخر يوم دراسة قبل إجازة منتصف العام (الخميس 7-1-2027).
@@ -1786,9 +1786,17 @@ function doPost(e) {
 
 /* ───────────── تطبيق الويب ───────────── */
 
+/* v12.1.80: رابط Apps Script لا يعرض المنصة بعد الآن؛ المدخل الوحيد هو رابط GitHub Pages (PLATFORM_URL). doPost (الواجهة البرمجية) يعمل كما هو. */
+var PLATFORM_URL = 'https://fcoodee.github.io/dar-alforsan-behavior-reports/';
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('منصة تقارير الأداء السلوكي — دار الفرسان')
+  var u = PLATFORM_URL;
+  var html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base target="_top"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#eef2f5;font-family:Tahoma,Arial,sans-serif;color:#16222d;text-align:center}'
+    + '.c{max-width:420px;margin:16px;padding:26px 22px;background:#fff;border:1px solid #d3dce3;border-radius:14px}h1{font-size:18px;margin:0 0 8px;color:#14577a}p{margin:0 0 16px;line-height:1.8;font-size:15px}'
+    + 'a{display:inline-block;padding:12px 22px;background:#1b6a96;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:16px}</style></head><body><div class="c"><h1>منصة تقارير الأداء السلوكي</h1>'
+    + '<p>تعمل المنصة الآن من الرابط الرسمي الجديد. اضغط الزر أدناه لفتحها، وننصح بحفظه في المفضلة.</p><a href="' + u + '" target="_top" rel="noopener">فتح المنصة</a></div>'
+    + '<script>try{window.top.location.replace(' + JSON.stringify(u) + ');}catch(e){}</script></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('منصة تقارير الأداء السلوكي — دار الفرسان')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setFaviconUrl('https://fcoodee.github.io/dar-alforsan-behavior-reports/assets/favicon.png')
+    .setFaviconUrl(PLATFORM_URL + 'assets/favicon.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
