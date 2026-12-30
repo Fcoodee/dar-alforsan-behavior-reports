@@ -497,7 +497,7 @@ const TMO_MSG='انتهت مهلة الاتصال بالخادم (بطء الش�
 const remoteCall=async(fn,...a)=>{
  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),tmoMs(fn));
  try{let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a}),signal:ctl.signal});}
-  catch(e){if(e&&e.name==='AbortError')throw new Error(TMO_MSG);throw new Error('تعذر الاتصال بالخادم. تحقق من الاتصال، وأن وصول نشر Apps Script هو «أي شخص» بلا تسجيل Google.');}
+  catch(e){if(e&&e.name==='AbortError')throw new Error(TMO_MSG);throw new Error('تعذر الاتصال بقاعدة البيانات. تحقق من الاتصال.');}
   let j;try{j=await r.json();}catch(e){if(e&&e.name==='AbortError')throw new Error(TMO_MSG);throw new Error('استجابة غير صالحة من الخادم.');}
   if(!j.ok)throw new Error(j.error||'خطأ في الخادم.');return j.value;}
  finally{clearTimeout(tm);}};
@@ -581,10 +581,10 @@ function maintHtml(){
  if(S.user.role!=='admin')return '';
  const a=agg(S.stats,STG);
  return '<section class="card" style="border-right:5px solid #5c4306"><h2 style="margin:0 0 8px;font-size:17px">ملاحظات الصيانة (لمهندس النظام فقط)</h2><ul style="margin:0;padding-inline-start:20px;line-height:1.9;font-size:13.5px">'+
-  '<li>وضع التشغيل: '+(B.isMock?'محاكاة محلية تُخزَّن في متصفح هذا الجهاز (localStorage)؛ البيانات افتراضية بالكامل.':'متصل بالشيت عبر Apps Script.')+'</li>'+
-  '<li>الدخول: قفل متصفح يقرأ access.txt (PBKDF2). لا يحمي بيانات حقيقية؛ الإنتاج بحسابات Google عبر Apps Script.</li>'+
+  '<li>وضع التشغيل: '+(B.isMock?'محاكاة محلية تُخزَّن في متصفح هذا الجهاز (localStorage)؛ البيانات افتراضية بالكامل.':'متصل بقاعدة البيانات.')+'</li>'+
+  '<li>الدخول: بحساب الدور ورمز العبور، ويتحقق منه الخادم عند كل دخول. رمز القسم في صفحة الهبوط قفل واجهة فقط.</li>'+
   '<li>الحجم الحالي: '+a.total+' طالباً · تقارير بدأت: '+(a.total-a.NONE)+' · معتمدة/صادرة: '+finOk(a)+'.</li>'+
-  '<li>الأدوات: زر «تصفير التجربة» و«سجل التدقيق» في الرأس. التصفير يمسح التقارير المحلية في هذا المتصفح فقط.</li></ul></section>';}
+  '<li>الأدوات: رموز العبور، سجل التدقيق، تقرير الحالة الشامل، لوحة الخصائص، وإعادة ضبط التقارير (في «أدوات اللوحة»).</li></ul></section>';}
 function dashHtml(){
  const u=S.user,st=stagesFor(u),tot=agg(S.stats,st);
  const fem=!!(u.branches&&u.branches.length&&u.branches.every(b=>b.gender==='f')),rl=(fem?{counselor:'الموجهة الطلابية',deputy:'وكيلة شؤون الطلاب',principal:'مديرة المدرسة'}:{})[u.role]||ROLE_AR[u.role];
@@ -1106,33 +1106,48 @@ function renderEditReq(){
  const aa=$('#edAckAll');if(aa)aa.onclick=()=>edAck([]);const rf=$('#edRefresh');if(rf)rf.onclick=()=>edLoad();const pf=$('#edPdf');if(pf)pf.onclick=edPdf;}
 async function edLoad(){try{const r=await B.editRequests();EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='';EDS.kind='';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
 async function edAck(ids){try{const r=await B.ackEdit(ids);EDS.rows=r.list||[];S.editOpen=r.open||0;EDS.msg='تم تسجيل الاطلاع.';EDS.kind='ok';}catch(e){EDS.msg=e.message;EDS.kind='err';}renderEditReq();syncEditPill();}
-function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التقارير بهوية تقارير المنصة (نفس ترويسة وتذييل «تقرير الحالة الشامل») مع التاريخ والوقت
+function edPdf(){ // طباعة/PDF لقائمة طلبات تعديل التقارير بهوية تقارير المنصة. الترويسة في الصفحة الأولى فقط، والتذييل (رموز التواصل) في الصفحة الأخيرة فقط؛ التقسيم بقياس ارتفاع الصفوف الفعلي لا بالتقدير.
  const rows=EDS.rows.slice();if(!rows.length)return;
  const fmt=t=>String(t||'').replace('T',' ').slice(0,16),fem=femUser(),who=esc(S.user.name||''),stamp=esc(printStamp(false));
  const nm=x=>x.name_en&&/diploma|دبلوما/i.test(x.department)?x.name_en:x.name;
- const wt=x=>20+15*Math.max(2,Math.ceil(String(x.note||'').length/30)),CAP=700;  // ارتفاع الصف التقريبي بالبكسل وسعة الصفحة
- const pages=[];let cur=[],h=0;rows.forEach((x,i)=>{const w=wt(x);if(cur.length&&h+w>CAP){pages.push(cur);cur=[];h=0;}cur.push({x,n:i+1});h+=w;});if(cur.length)pages.push(cur);
  const unread=rows.filter(x=>!x.seen).length,scope=[...new Set(rows.map(x=>x.department).filter(Boolean))].join(' · ');
- const tr=r=>{const x=r.x;return '<tr><td>'+r.n+'</td><td class="nm"><b>'+esc(nm(x))+'</b><br><span>'+esc(x.classLabel||'')+'</span></td><td>'+esc(x.department||'')+'<br><span>'+esc(STAGE_AR[x.stage]||x.stage||'')+'</span></td>'+
+ const tr=(x,n)=>'<tr><td>'+n+'</td><td class="nm"><b>'+esc(nm(x))+'</b><br><span>'+esc(x.classLabel||'')+'</span></td><td>'+esc(x.department||'')+'<br><span>'+esc(STAGE_AR[x.stage]||x.stage||'')+'</span></td>'+
   '<td>'+(FROM_AR[x.fromStatus]||esc(x.fromStatus||''))+(x.wasPrinted?'<br><span>سبق طباعته</span>':'')+'</td><td>'+esc(x.byName||'')+'<br><span dir="ltr">'+esc(fmt(x.ts))+'</span></td>'+
-  '<td class="nt">'+(x.note?esc(x.note):'<span>بلا ملاحظة</span>')+'</td><td>'+(x.seen?'✓':'—')+'</td></tr>';};
- const pg=(rs,n)=>'<section class="pg"><img class="bg" src="assets/bg.png" alt=""><div class="wm"><img src="assets/wm.png" alt=""></div><div class="body">'+
-  '<div class="ph"><img src="assets/platform_logo.png" alt=""><div><div class="pn">منصة تقارير الأداء السلوكي</div><h2>طلبات تعديل التقارير</h2></div></div><div class="sub">'+(scope?esc(scope)+' · ':'')+esc(yearBoth(false))+'</div>'+
-  (n===0?'<p>طلبات '+(fem?'الموجهات':'الموجهين')+' لتعديل تقارير بعد اعتمادها أو تصديرها؛ عاد كل تقرير إلى المسودة وينتظر إعادة إرساله للاعتماد. عدد الطلبات: <b>'+rows.length+'</b> · لم يُطّلع عليها: <b>'+unread+'</b>.</p>':'')+
-  '<table><thead><tr><th style="width:26px">م</th><th style="width:130px">الطالب والصف</th><th style="width:92px">القسم والمرحلة</th><th style="width:78px">كان التقرير</th><th style="width:104px">مقدّم الطلب والوقت</th><th>الملاحظة</th><th style="width:44px">الاطلاع</th></tr></thead><tbody>'+rs.map(tr).join('')+'</tbody></table>'+
-  '<div class="foot"><span>أُعدّ بواسطة: '+who+'</span><span>صفحة '+(n+1)+' من '+pages.length+'</span></div><div class="ps">'+stamp+'</div></div></section>';
+  '<td class="nt">'+(x.note?esc(x.note):'<span>بلا ملاحظة</span>')+'</td><td>'+(x.seen?'✓':'—')+'</td></tr>';
+ const THEAD='<thead><tr><th style="width:26px">م</th><th style="width:150px">الطالب والصف</th><th style="width:88px">القسم والمرحلة</th><th style="width:76px">كان التقرير</th><th style="width:104px">مقدّم الطلب والوقت</th><th>الملاحظة</th><th style="width:46px">الاطلاع</th></tr></thead>';
+ const tbl=body=>'<table>'+THEAD+'<tbody>'+body+'</tbody></table>';
+ const brand=(cont)=>'<div class="ph"><img src="assets/platform_logo.png" alt=""><div><div class="pn">منصة تقارير الأداء السلوكي</div><h2>طلبات تعديل التقارير'+(cont?' <small>(تابع)</small>':'')+'</h2></div></div><div class="sub">'+(scope?esc(scope)+' · ':'')+esc(yearBoth(false))+'</div>';
+ const intro='<p>طلبات '+(fem?'الموجهات':'الموجهين')+' لتعديل تقارير بعد اعتمادها أو تصديرها؛ عاد كل تقرير إلى المسودة وينتظر إعادة إرساله للاعتماد. عدد الطلبات: <b>'+rows.length+'</b> · لم يُطّلع عليها: <b>'+unread+'</b>.</p>';
  const css='@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:"Tajawal","Segoe UI","SF Arabic","Noto Sans Arabic",Tahoma,sans-serif;color:#16222d}'+
-  '.pg{position:relative;width:794px;height:1122px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}.bg{position:absolute;left:0;top:0;width:794px;height:1123px}'+
+  '.pg{position:relative;width:794px;height:1122px;overflow:hidden;background:#fff;page-break-after:always}.pg:last-child{page-break-after:auto}'+
+  '.fr{position:absolute;left:32px;top:32px;right:32px;bottom:33px;border:3px solid #1b1b1b}'+
+  '.ha,.fa{position:absolute;left:38px;width:718px;background:url(assets/bg.png) no-repeat;background-size:794px 1123px}.ha{top:40px;height:100px;background-position:-38px -40px}.fa{top:1030px;height:54px;background-position:-38px -1030px}'+
   '.wm{position:absolute;left:0;top:0;width:794px;height:1022px;overflow:hidden}.wm img{position:absolute;left:57px;top:390px;width:680px;height:381px;opacity:.08}'+
-  '.body{position:absolute;left:0;right:0;top:150px;height:860px;padding:0 40px;display:flex;flex-direction:column;gap:8px}'+
-  '.ph{display:flex;align-items:center;justify-content:center;gap:14px}.ph img{width:62px;height:62px;object-fit:contain}.ph .pn{font-size:14px;font-weight:700;color:#8a3b6b;text-align:right}.ph h2{text-align:right}'+
+  '.body{position:absolute;left:0;right:0;padding:0 46px;display:flex;flex-direction:column;gap:8px}.m{width:794px;padding:0 46px;display:flex;flex-direction:column;gap:8px}'+
+  '.ph{display:flex;align-items:center;justify-content:center;gap:14px}.ph img{width:62px;height:62px;object-fit:contain}.ph .pn{font-size:14px;font-weight:700;color:#8a3b6b;text-align:right}.ph h2{text-align:right}h2 small{font-size:14px;color:#4a5b69;font-weight:700}'+
   'h2{margin:0;text-align:center;font-size:22px;font-weight:800;color:#14577a}.sub{text-align:center;font-size:14px;font-weight:700;color:#8a3b6b}p{margin:0;font-size:12px;line-height:1.65;text-align:justify;font-weight:500;color:#101c27}'+
   'table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}th{background:#14577a;color:#fff;padding:5px 3px;font-weight:800;text-align:center;border:1px solid #14577a;font-size:11px;line-height:1.3}td{padding:5px 4px;border:1px solid #9fb0bd;text-align:center;vertical-align:middle;line-height:1.45;overflow-wrap:anywhere}'+
   'tbody tr:nth-child(even) td{background:rgba(20,87,122,.05)}td span{color:#4a5b69;font-size:10.5px}td.nm{text-align:right}td.nm b{color:#14425f}td.nt{text-align:right;font-weight:500}'+
-  '.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:12px;color:#4a5b69}.ps{text-align:center;font-size:11px;color:#4a5b69}';
+  '.foot{display:flex;justify-content:space-between;font-size:12px;color:#4a5b69}.ps{text-align:center;font-size:11px;color:#4a5b69}.pgn{position:absolute;left:46px;right:46px;top:1050px;display:flex;justify-content:space-between;font-size:10.5px;color:#4a5b69}';
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:-9999px;width:900px;height:1200px;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلبات تعديل التقارير</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body>'+pages.map(pg).join('')+'</body></html>');d.close();
- const go=()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}setTimeout(()=>f.remove(),5000);};
+ const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلبات تعديل التقارير</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body><div class="m" id="mz" style="position:absolute;visibility:hidden;top:0;left:0">'+brand(0)+intro+tbl(rows.map((x,i)=>tr(x,i+1)).join(''))+'</div></body></html>');d.close();
+ const build=()=>{
+  const mz=d.getElementById('mz'),tb=mz.querySelector('table'),th=tb.querySelector('thead').offsetHeight,hs=[...tb.querySelectorAll('tbody tr')].map(e=>e.getBoundingClientRect().height);
+  const hb=mz.querySelector('.ph').offsetHeight+mz.querySelector('.sub').offsetHeight+16;          // ارتفاع العنوان (بلا المقدمة)
+  const top1=150,topN=50,over1=tb.offsetTop+th,overN=hb+th;                                        // بداية الجسم وارتفاع ما فوق الصفوف: الصفحة الأولى (عنوان+مقدمة+رأس الجدول) والتتمة
+  const botMid=1036,botLast=966;                                                                    // أسفل منطقة الصفوف: صفحة وسطى / الأخيرة (تترك مكان «أُعدّ بواسطة» والتذييل)
+  const pages=[];let cur=[],used=0,cap=botMid-top1-over1;
+  hs.forEach((h,i)=>{if(cur.length&&used+h>cap){pages.push(cur);cur=[];used=0;cap=botMid-topN-overN;}cur.push(i);used+=h;});pages.push(cur);
+  const last=pages[pages.length-1],capL=pages.length===1?botLast-top1-over1:botLast-topN-overN;
+  if(last.length>1&&last.reduce((a,i)=>a+hs[i],0)>capL){let u=last.reduce((a,i)=>a+hs[i],0);const mv=[];while(last.length>1&&u>capL){const i=last.pop();mv.unshift(i);u-=hs[i];}pages.push(mv);}   // الأخيرة تضيق بسبب التذييل: انقل الفائض لصفحة جديدة
+  const N=pages.length;
+  d.body.innerHTML=pages.map((ix,n)=>{const first=n===0,last=n===N-1;
+   return '<section class="pg"><div class="fr"></div><div class="wm"><img src="assets/wm.png" alt=""></div>'+(first?'<div class="ha"></div>':'')+(last?'<div class="fa"></div>':'')+
+    '<div class="body" style="top:'+(first?top1:topN)+'px">'+(first?brand(0)+intro:brand(1))+tbl(ix.map(i=>tr(rows[i],i+1)).join(''))+(last?'<div class="foot" style="margin-top:6px"><span>أُعدّ بواسطة: '+who+'</span><span>صفحة '+(n+1)+' من '+N+'</span></div><div class="ps">'+stamp+'</div>':'')+'</div>'+
+    (last?'':'<div class="pgn"><span>'+stamp+'</span><span>صفحة '+(n+1)+' من '+N+'</span></div>')+'</section>';}).join('');
+  f.dataset.pages=N;
+ };
+ const go=()=>{try{build();}catch(e){}try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}setTimeout(()=>f.remove(),5000);};
  const imgs=[...d.images].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.onload=im.onerror=r;}));
  Promise.race([Promise.all(imgs.concat([d.fonts?d.fonts.ready:Promise.resolve()])),new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(go,250));}
 function syncEditPill(){const b=$('#editReqOpen');if(b){const n=S.editOpen||0;b.className='pl'+(n?' alert':'');const i=b.querySelector('b');if(i)i.textContent=n;}}
