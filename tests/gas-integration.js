@@ -287,7 +287,10 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
     await p.click('#tkBody .tki'); await p.waitForSelector('#tkRepGo');
     ok(/نحتاج تقريراً مجمّعاً/.test(await p.textContent('#tkBody .msgs')), 'المراسلة: فتح الطلب يعرض المحادثة');
     await p.click('#tkDlg button:has-text("إغلاق")'); }
+  await login('موجه الابتدائي', ''); await p.waitForSelector('.hero');
+  ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textContent('#tkOpen')), 'المراسلة: زر «مراسلة الإدارة» ظاهر للموجه');
   await login('مدير المدرسة', '482916'); await p.waitForSelector('.hero');
+  ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textContent('#tkOpen')), 'المراسلة: زر «مراسلة الإدارة» ظاهر لمدير المدرسة');
   const allc = await p.$$eval('[data-cls]', e => e.map(x => x.textContent).join('|'));
   ok(/الابتدائي/.test(allc) && /المتوسط/.test(allc) && /الثانوي/.test(allc), 'المدير يرى شعب المراحل الثلاث');
   ok(await p.$('#drv') === null, 'المدير: لا أيقونة رفع Drive (للموجه والوكيل فقط)');
@@ -849,11 +852,13 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   const n0 = __api.api_ticketList(A).list.length, o0 = __api.api_ticketList(A).open;
   ok(__api.api_ticketList(C).list.length === 0, 'المراسلة: الموجه بلا طلبات في البداية');
   ok(/نوع الطلب/.test(err(() => __api.api_ticketCreate(C, 'zzz', SECRET))) && /قصير/.test(err(() => __api.api_ticketCreate(C, 'note', 'ab'))) && /يستقبل الطلبات/.test(err(() => __api.api_ticketCreate(A, 'note', SECRET))), 'المراسلة: التحقق من النوع والطول، ومدير النظام لا يرسل');
+  const M = T('مدير المدرسة', '482916');
+  ok(__api.api_boot(M).user.features.messages === true && !!__api.api_ticketCreate(M, 'bug', 'بلاغ من مدير المدرسة للتجربة').id, 'المراسلة: مدير المدرسة يرسل أيضاً');
   const t1 = __api.api_ticketCreate(C, 'improve', SECRET).id;
   ok(__api.api_ticketList(C).list.length === 1 && __api.api_ticketList(C).open === 0, 'المراسلة: المرسل يرى طلبه بلا إشعار على نفسه');
-  ok(__api.api_ticketList(A).open === o0 + 1 && __api.api_ticketList(A).list[0].unread && __api.api_boot(A).user.ticketOpen === o0 + 1, 'المراسلة: مدير النظام يرى الطلب غير مقروء وعدّاد boot');
+  ok(__api.api_ticketList(A).open === o0 + 2 && __api.api_ticketList(A).list[0].unread && __api.api_boot(A).user.ticketOpen === o0 + 2, 'المراسلة: مدير النظام يرى الطلب غير مقروء وعدّاد boot');
   ok(__api.api_ticketList(D).list.length === 0 && /غير مصرّح/.test(err(() => __api.api_ticketGet(D, t1))) && /غير مصرّح/.test(err(() => __api.api_ticketReply(D, t1, 'محاولة اطلاع'))), 'المراسلة: لا يرى المستخدم طلب غيره');
-  ok(__api.api_ticketGet(A, t1).open === o0 && __api.api_ticketGet(A, t1).detail.messages.length === 1, 'المراسلة: فتح الطلب يُعلّمه مقروءاً');
+  ok(__api.api_ticketGet(A, t1).open === o0 + 1 && __api.api_ticketGet(A, t1).detail.messages.length === 1, 'المراسلة: فتح الطلب يُعلّمه مقروءاً');
   const r1 = __api.api_ticketReply(A, t1, 'وصلتنا ملاحظتك ونراجعها');
   ok(r1.detail.ticket.status === 'REVIEW' && __api.api_ticketList(C).open === 1 && __api.api_boot(C).user.ticketOpen === 1, 'المراسلة: رد المدير يحوّل «جديد» إلى «تحت المراجعة» ويصل المرسل إشعار');
   ok(__api.api_ticketGet(C, t1).open === 0 && __api.api_ticketGet(C, t1).detail.messages.length === 2, 'المراسلة: المرسل يفتح الرد فينتهي الإشعار');
@@ -869,7 +874,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   for (let i = 0; i < 5; i++) __api.api_ticketCreate(C, 'note', 'ملاحظة رقم ' + i + ' للتجربة');
   ok(/طلبات مفتوحة/.test(err(() => __api.api_ticketCreate(C, 'note', 'ملاحظة سادسة للتجربة'))), 'المراسلة: سقف خمسة طلبات مفتوحة للمستخدم الواحد');
   __api.api_featuresSet(A, 'messages', { r: ['counselor'] });
-  ok(/معطّلة مؤقتاً/.test(err(() => __api.api_ticketCreate(C, 'note', 'ملاحظة بعد التعطيل'))) && /معطّلة مؤقتاً/.test(err(() => __api.api_ticketList(C))) && __api.api_boot(C).user.ticketOpen === 0 && __api.api_ticketList(A).list.length === n0 + 6, 'المراسلة: تعطيلها يمنع الموجه ولا يمس صندوق مدير النظام');
+  ok(/معطّلة مؤقتاً/.test(err(() => __api.api_ticketCreate(C, 'note', 'ملاحظة بعد التعطيل'))) && /معطّلة مؤقتاً/.test(err(() => __api.api_ticketList(C))) && __api.api_boot(C).user.ticketOpen === 0 && __api.api_ticketList(A).list.length === n0 + 7, 'المراسلة: تعطيلها يمنع الموجه ولا يمس صندوق مدير النظام');
   __api.api_featuresSet(A, 'messages', {});
   const au = JSON.stringify(__api.api_audit(A).filter(a => /^TICKET_/.test(a.action)));
   ok(/TICKET_NEW/.test(au) && /TICKET_STATUS/.test(au) && /TICKET_REPLY/.test(au) && !au.includes(SECRET), 'المراسلة: التدقيق يسجّل الأحداث دون نص الطلب');
