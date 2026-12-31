@@ -70,6 +70,7 @@ legend{font-weight:800;padding:0 6px;font-size:14px}
 #pinsDlg .pmsg{min-height:26px;padding:6px 20px 12px;font-weight:700}#pinsDlg .pmsg.ok{color:var(--ok)}#pinsDlg .pmsg.err{color:#a02020}
 @media (max-width:760px){#pinsDlg .prow{grid-template-columns:1fr auto}#pinsDlg .pval{grid-column:1/-1}#pinsDlg .pact{grid-column:1/-1;justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){#pinsDlg .pspin{animation-duration:2s}#pinsDlg .pbar i{transition:none}}
+.fd{border-radius:12px;overflow:hidden;border:1.5px solid var(--fc,#14577a);background:#fff}.fd>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:46px;background:var(--fb,#e8f1f7);color:var(--fx,#14425f);font-weight:800;font-size:16px;user-select:none}.fd>summary::-webkit-details-marker{display:none}.fd>summary:hover{filter:brightness(.97)}.fd>summary:focus-visible{outline:3px solid #f5b400;outline-offset:-3px}.fd .fi{font-size:19px}.fd .ft{flex:1}.fd .ft small{font-weight:500;color:#4a5b69;font-size:12.5px}.fd .fc{font-size:18px;transition:transform .2s}.fd[open]>summary .fc{transform:rotate(180deg)}.fd[open]>summary{border-bottom:1.5px solid var(--fc,#14577a)}.fd .fb{padding:12px 14px}.fd-mon{--fc:#14577a;--fb:#e3f0f8;--fx:#0f4a6a}.fd-adm{--fc:#6a3a8a;--fb:#f0e8f6;--fx:#4e2670}.fd-mnt{--fc:#5c4306;--fb:#f8f0dc;--fx:#5c4306}@media (prefers-reduced-motion:reduce){.fd .fc{transition:none}}
 #editReqDlg{max-width:760px}#editReqDlg .edfp{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:8px 10px;border:1px solid #c9d6df;border-radius:10px;background:#f6f9fb}#editReqDlg .edf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#editReqDlg .fch[aria-pressed=true]{background:#14577a;color:#fff;border-color:#14577a}#editReqDlg .bl{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px}#editReqDlg .erq{border:1px solid #e1c27a;background:#fffaf0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}#editReqDlg .erq.seen{border-color:#c9d6df;background:#f6f9fb;opacity:.85}#editReqDlg .erh{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:15px}#editReqDlg .ern{background:#fff;border:1px dashed #d8b45f;border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.6;width:100%}#editReqDlg .gc{background:#eaf3f9;color:#14425f;border-radius:6px;padding:1px 8px;font-size:12.5px;font-weight:700}#editReqDlg .bmsg{min-height:22px;font-weight:700}#editReqDlg .bmsg.ok{color:var(--ok)}#editReqDlg .bmsg.err{color:#a02020}
 #featDlg,#tkDlg{max-width:820px}#featDlg .fc{border:1px solid #c3cfd8;border-radius:10px;padding:10px 12px;margin:0 0 8px;background:#fafcfd;display:flex;flex-direction:column;gap:6px}#featDlg .fh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#featDlg .fh b{font-size:15.5px}#featDlg .fs{font-size:12px;font-weight:800;border-radius:999px;padding:1px 10px}#featDlg .fs.on{background:#dff3e5;color:#14532d}#featDlg .fs.part{background:#fff3cd;color:#7a4b00}#featDlg .fs.off{background:#fde2e2;color:#8a1c1c}#featDlg .fx{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px}#featDlg .fx label{display:flex;gap:5px;align-items:center;min-height:32px}
 #tkDlg .bl{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}#tkDlg .tki{border:1px solid #c3cfd8;border-radius:10px;padding:9px 12px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:3px;text-align:right;font:inherit;width:100%}#tkDlg .tki.unr{border-color:#d99a1e;background:#fffaf0}#tkDlg .tki:hover{filter:brightness(.98)}#tkDlg .tkh{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#tkDlg .tc{font-size:12px;font-weight:800;border-radius:999px;padding:1px 9px;background:#eaf3f9;color:#14425f}#tkDlg .tc.NEW{background:#e8eef5;color:#32485a}#tkDlg .tc.REVIEW{background:#fff3cd;color:#7a4b00}#tkDlg .tc.WORKING{background:#dbeafe;color:#123a5c}#tkDlg .tc.NEEDINFO{background:#fde8d0;color:#8a4300}#tkDlg .tc.DONE{background:#dff3e5;color:#14532d}#tkDlg .tc.REJECTED{background:#fde2e2;color:#8a1c1c}#tkDlg .dot{width:9px;height:9px;border-radius:50%;background:#d99a1e;display:inline-block}
@@ -567,24 +568,28 @@ function usersBarHtml(){
  return '<div class="card"><div class="sub" style="margin-bottom:8px">فريق العمل — أرقام المتابعة لكل دور (تظهر لك بصفتك مديراً):</div><div class="ub">'+
   window.TEAM.map(x=>'<div class="uc"><span class="un">'+esc(x.name)+'</span><span class="ur">'+ROLE_AR[x.role]+' · '+stageLabel(x)+'</span><span class="pills">'+
    badgesFor(x).map(b=>'<span class="pl '+b[2]+'"><b>'+b[1]+'</b> '+b[0]+'</span>').join('')+'</span></div>').join('')+'</div></div>';}
+/* أقسام مطوية افتراضياً (متابعة الإصدار · لوحة مدير النظام · ملاحظات الصيانة): <details> بلون وأيقونة لكل قسم، وتُحفظ حالة الفتح أثناء الجلسة فلا تنطوي عند إعادة الرسم */
+const FOLD={};
+const foldH=(key,cls,icon,title,badge,inner)=>'<details class="fd '+cls+'" data-fold="'+key+'"'+(FOLD[key]?' open':'')+'><summary><span class="fi" aria-hidden="true">'+icon+'</span><span class="ft">'+title+'</span>'+(badge||'')+'<span class="fc" aria-hidden="true">▾</span></summary><div class="fb">'+inner+'</div></details>';
+function bindFold(){document.querySelectorAll('details.fd[data-fold]').forEach(d=>{d.ontoggle=()=>{FOLD[d.dataset.fold]=d.open;};});}
 function adminPanelHtml(){
  if(!S.user||S.user.role!=='admin'||!S.allStudents)return '';
  const f=S.secFilter||'all',by={};
  S.allStudents.forEach(x=>{const k=x.branchLabel||x.branch||'—',o=by[k]||(by[k]={n:0,ok:0,wait:0});o.n++;if(['APPROVED','PUBLISHED'].includes(x.status))o.ok++;else if(['SUBMITTED','REVIEWED'].includes(x.status))o.wait++;});
  const seg=[['all','الكل'],['b','البنين'],['g','البنات']].map(([k,t])=>'<button type="button" class="btn'+(f===k?' sel':'')+'" data-asec="'+k+'" aria-pressed="'+(f===k)+'">'+t+'</button>').join('');
- return '<section class="card admp" aria-label="لوحة مدير النظام"><h2 style="margin:0 0 8px;font-size:18px">لوحة مدير النظام</h2><div class="tiles">'+
+ return '<section class="card admp" aria-label="لوحة مدير النظام">'+foldH('adm','fd-adm','🛠','لوحة مدير النظام','','<div class="tiles">'+
   '<div class="tile"><b>تبديل القسم</b><div class="row">'+seg+'</div><small>يصفّي قوائم الطلاب والفصول أدناه (الإحصاءات تشمل كل الأقسام).</small></div>'+
   '<div class="tile"><b>لمحة النظام</b><table class="dt"><thead><tr><th>الفرع</th><th>الطلاب</th><th>بانتظار</th><th>معتمد</th></tr></thead><tbody>'+Object.keys(by).map(k=>'<tr><th scope="row">'+esc(k)+'</th><td>'+by[k].n+'</td><td>'+by[k].wait+'</td><td>'+by[k].ok+'</td></tr>').join('')+'</tbody></table></div>'+
   (B.isMock?'':'<div class="tile"><b>الأدوات</b><div class="row"><button type="button" class="btn" id="t-pins">رموز العبور</button><button type="button" class="btn" id="t-audit">سجل التدقيق<span class="sensb" id="sensB" hidden></span></button><button type="button" class="btn" id="t-overview">تقرير الحالة الشامل</button><button type="button" class="btn" id="t-feat">⚙ لوحة الخصائص</button><button type="button" class="btn" id="t-tk">✉ الطلبات والملاحظات<span class="sensb" id="tkB" hidden></span></button><button type="button" class="btn" id="t-health">صحة النظام</button><button type="button" class="btn" id="t-purge" style="border-color:#a02020;color:#a02020">إعادة ضبط التقارير</button></div><pre id="hres" class="hres" aria-live="polite"></pre></div>')+
-  '</div></section>';}
+  '</div>')+'</section>';}
 function maintHtml(){
  if(S.user.role!=='admin')return '';
  const a=agg(S.stats,STG);
- return '<section class="card" style="border-right:5px solid #5c4306"><h2 style="margin:0 0 8px;font-size:17px">ملاحظات الصيانة (لمهندس النظام فقط)</h2><ul style="margin:0;padding-inline-start:20px;line-height:1.9;font-size:13.5px">'+
+ return '<section class="card">'+foldH('maint','fd-mnt','🔧','ملاحظات الصيانة <small>(لمهندس النظام فقط)</small>','','<ul style="margin:0;padding-inline-start:20px;line-height:1.9;font-size:13.5px">'+
   '<li>وضع التشغيل: '+(B.isMock?'وضع تجريبي محلي؛ البيانات افتراضية بالكامل.':'متصل بقاعدة البيانات.')+'</li>'+
   '<li>الدخول: بحساب الدور ورمز العبور، ويتحقق منه الخادم عند كل دخول. رمز القسم في صفحة الهبوط قفل واجهة فقط.</li>'+
   '<li>الحجم الحالي: '+a.total+' طالباً · تقارير بدأت: '+(a.total-a.NONE)+' · معتمدة/صادرة: '+finOk(a)+'.</li>'+
-  '<li>الأدوات: رموز العبور، سجل التدقيق، تقرير الحالة الشامل، لوحة الخصائص، وإعادة ضبط التقارير (في «أدوات اللوحة»).</li></ul></section>';}
+  '<li>الأدوات: رموز العبور، سجل التدقيق، تقرير الحالة الشامل، لوحة الخصائص، وإعادة ضبط التقارير (في «أدوات اللوحة»).</li></ul>')+'</section>';}
 function dashHtml(){
  const u=S.user,st=stagesFor(u),tot=agg(S.stats,st);
  const fem=!!(u.branches&&u.branches.length&&u.branches.every(b=>b.gender==='f')),rl=(fem?{counselor:'الموجهة الطلابية',deputy:'وكيلة شؤون الطلاب',principal:'مديرة المدرسة'}:{})[u.role]||ROLE_AR[u.role];
@@ -1332,11 +1337,11 @@ function feedList(){
 function monHtml(){
  const u=S.user;if(!u||!['principal','admin'].includes(u.role))return '';
  const n=S.students.filter(s=>s.status==='SUBMITTED').length;
- return '<section class="card mon" aria-label="متابعة الإصدار"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">متابعة الإصدار <small class="sub">(للاطلاع، بلا تدخل)</small></h3><span class="pl '+(n?'act':'ok')+'"><b>'+n+'</b> بانتظار الوكيل</span></div>'+
+ return '<section class="card mon" aria-label="متابعة الإصدار">'+foldH('mon','fd-mon','📡','متابعة الإصدار <small>(للاطلاع، بلا تدخل)</small>','<span class="pl '+(n?'act':'ok')+'"><b>'+n+'</b> بانتظار الوكيل</span>',
   '<div class="sub" style="margin:6px 0">الدورة: الموجه يرسل ← الوكيل يعتمد ← الموجه أو الوكيل يصدّر PDF. يمكنك التذكير هنا، أو إعادة تقرير للوكيل بسبب مكتوب من شاشة التقرير.</div>'+
-  '<div class="row"><button class="btn" id="monRem" type="button"'+(n?'':' disabled')+'>تذكير الوكيل</button><button class="btn" id="monRef" type="button">تحديث المتابعة</button><span class="sub" id="monMsg" role="status"></span></div><div id="monFeed">'+feedList()+'</div></section>';}
+  '<div class="row"><button class="btn" id="monRem" type="button"'+(n?'':' disabled')+'>تذكير الوكيل</button><button class="btn" id="monRef" type="button">تحديث المتابعة</button><span class="sub" id="monMsg" role="status"></span></div><div id="monFeed">'+feedList()+'</div>')+'</section>';}
 async function loadFeed(){S.feedBusy=1;try{S.feed=await B.feed();}catch(e){S.feed={err:1,rows:[]};}S.feedBusy=0;const m=$('#monFeed');if(m)m.innerHTML=feedList();}
-function bindMon(){
+function bindMon(){bindFold();
  const r=$('#monRem');if(r)r.onclick=async()=>{const m=$('#monMsg');try{const x=await B.remind();m.textContent=x.sent.length?'أُرسل التذكير ('+x.sent.map(z=>z.label+': '+z.count).join('، ')+').':x.wait.length?'سبق التذكير؛ المحاولة بعد '+x.wait[0].minutes+' دقيقة.':'لا تقارير بانتظار الوكيل.';loadFeed();}catch(e){m.textContent=e.message;}};
  const f=$('#monRef');if(f)f.onclick=loadFeed;
  if(S.user&&['principal','admin'].includes(S.user.role)&&!S.feed&&!S.feedBusy)loadFeed();}

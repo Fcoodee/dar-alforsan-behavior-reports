@@ -61,6 +61,7 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  await ctx.addInitScript(() => { new MutationObserver(() => { if (window.__keepFold) return; document.querySelectorAll('details.fd:not([open])').forEach(d => d.setAttribute('open', '')); }).observe(document, { childList: true, subtree: true }); });
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.exposeFunction('__call', (fn, args) => { try { return { v: JSON.parse(JSON.stringify(__api[fn](...args) ?? null)) }; } catch (e) { return { e: e.message }; } });
@@ -94,6 +95,12 @@ const secIn = async (pg, sec) => { await pg.click('.sec-card[data-sec=' + sec + 
   await p.keyboard.press('Escape'); await p.waitForSelector('.pinp', { state: 'detached' });
   await p.click('.sec-card[data-sec=b]'); await adminKeys('864209'); await p.waitForSelector('.hero', { timeout: 15000 });
   ok(await p.evaluate(() => S.user.role === 'admin') && await p.$('.admp') !== null, 'لوحة الهبوط: 864209 يدخل مدير النظام مباشرة إلى لوحة التحكم');
+  { await p.evaluate(() => { window.__keepFold = 1; document.querySelectorAll('details.fd').forEach(d => d.removeAttribute('open')); FOLD.adm = FOLD.mon = FOLD.maint = false; render(); });
+    const f = await p.evaluate(() => [...document.querySelectorAll('details.fd')].map(d => ({ k: d.dataset.fold, open: d.open, bg: getComputedStyle(d.querySelector('summary')).backgroundColor })));
+    ok(f.length === 3 && f.every(x => !x.open) && new Set(f.map(x => x.bg)).size === 3, 'الأقسام الثلاثة (متابعة الإصدار، لوحة مدير النظام، ملاحظات الصيانة) مطوية افتراضياً وكلٌّ بلون مميّز');
+    await p.click('details[data-fold=adm] > summary'); await p.waitForTimeout(150); await p.click('[data-asec=all]'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => document.querySelector('details[data-fold=adm]').open && !document.querySelector('details[data-fold=mon]').open), 'فتح قسم يبقى مفتوحاً بعد إعادة الرسم دون فتح البقية');
+    await p.evaluate(() => { delete window.__keepFold; }); }
   await p.click('[data-asec=g]'); await p.waitForTimeout(600);
   ok(await p.evaluate(() => S.students.length > 0 && S.students.every(x => ['salihiyah-g', 'salamah-g'].includes(x.branch))), 'تبديل القسم من الداخل: البنات فقط');
   await p.click('[data-asec=all]'); await p.waitForTimeout(400);
@@ -310,6 +317,7 @@ ok(!!(await p.$('#tkOpen')) && /مراسلة الإدارة/.test(await p.textCo
 
   // ───── صفحة GitHub Pages الرئيسية تقرأ من القاعدة عبر doPost (طلبات fetch مُعترَضة) ─────
   const pctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  await pctx.addInitScript(() => { new MutationObserver(() => { if (window.__keepFold) return; document.querySelectorAll('details.fd:not([open])').forEach(d => d.setAttribute('open', '')); }).observe(document, { childList: true, subtree: true }); });
   const pp = await pctx.newPage(); const perrs = []; const seen = [];
   pp.on('pageerror', e => perrs.push(e.message));
   let slowMs = 0, blockBoot = false, hangSave = false;

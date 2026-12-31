@@ -6,7 +6,7 @@ function serve(){return new Promise(r=>{const s=http.createServer((q,res)=>{cons
 async function login(p,u,pw){await p.fill('#lu',u);await p.fill('#lp',pw);await p.click('#lf button');await p.waitForTimeout(500);}
 async function relog(p,url,u,pw){await p.evaluate(()=>sessionStorage.clear());await p.goto(url);await p.waitForSelector('#lf');await login(p,u,pw);await p.waitForSelector('.hero');await p.waitForTimeout(300);}
 async function suite(b,url,tag){
- const ctx=await b.newContext({viewport:{width:1440,height:1100}});const p=await ctx.newPage();const errs=[];
+ const ctx=await b.newContext({viewport:{width:1440,height:1100}});await ctx.addInitScript(()=>{new MutationObserver(()=>{if(window.__keepFold)return;document.querySelectorAll('details.fd:not([open])').forEach(d=>d.setAttribute('open',''));}).observe(document,{childList:true,subtree:true});});const p=await ctx.newPage();const errs=[];
  p.on('pageerror',e=>errs.push(e.message));
  await p.goto(url);await p.waitForSelector('#lf');
  ok(await p.$('.sheet')===null&&await p.$('.hero')===null,tag+' المحتوى مخفي قبل الدخول');
@@ -92,7 +92,7 @@ async function suite(b,url,tag){
 // الدخول الحالي: قائمة منسدلة لنوع المستخدم (كلمات المرور مجمّدة)
 async function pick_(p,role,stage){await p.selectOption('#lr',role);if(stage)await p.selectOption('#ls',stage);await p.click('#lf button');await p.waitForSelector('.hero');await p.waitForTimeout(400);}
 async function dd(b,url,tag){
- const ctx=await b.newContext({viewport:{width:1440,height:1100}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ const ctx=await b.newContext({viewport:{width:1440,height:1100}});await ctx.addInitScript(()=>{new MutationObserver(()=>{if(window.__keepFold)return;document.querySelectorAll('details.fd:not([open])').forEach(d=>d.setAttribute('open',''));}).observe(document,{childList:true,subtree:true});});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto(url);await p.waitForSelector('#lf');
  ok(await p.$('#lu')===null&&await p.$('#lp')===null,tag+' لا حقول اسم مستخدم/كلمة مرور في وضع القائمة');
  const nt=await p.textContent('#ticker');
